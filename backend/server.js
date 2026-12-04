@@ -8,6 +8,8 @@ import { isTransactionEncryptionConfigured } from './utils/transactionCrypto.js'
 import { migrate, ensureBaseSchema } from './migrations/run.js'
 import { seed } from './seeders/seed.js'
 import { announceChanges } from './services/liveUpdates.js'
+import { repairProductImageLinks } from './utils/productImage.js'
+import { query } from './config/database.js'
 
 dotenv.config()
 
@@ -84,6 +86,12 @@ async function start() {
 
     console.log('Database preparation complete.')
     database.ready = true
+
+    // Items saved with a picture web link get a stored copy, so their pictures show on every
+    // screen. In the background: the server answers requests meanwhile.
+    repairProductImageLinks(query).catch((error) => {
+      console.error('[startup] Could not repair product pictures:', error.message)
+    })
   } catch (error) {
     // Keep serving: exiting here crashes every request on serverless hosts.
     database.error = error.message
