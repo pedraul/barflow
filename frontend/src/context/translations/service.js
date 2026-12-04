@@ -513,6 +513,13 @@ const entries = [
   ["Back to business login", "Subira ku kwinjira kw’ubucuruzi", "Retour à la connexion entreprise"],
   ["Main branch", "Ishami rikuru", "Succursale principale"],
   ["Main Branch will be created automatically", "Ishami rikuru rizahita rishyirwaho", "La succursale principale sera créée automatiquement"],
+  ["Business Accounts", "Konti z’ubucuruzi", "Comptes des entreprises"],
+  ["accounts in all businesses. An email or username can be used only once on BarFlow.", "konti mu bucuruzi bwose. Imeri cyangwa izina ryo kwinjira bikoreshwa rimwe gusa kuri BarFlow.", "comptes dans toutes les entreprises. Un e-mail ou un nom d’utilisateur ne peut servir qu’une seule fois sur BarFlow."],
+  ["Search name, email, username, phone, business...", "Shakisha izina, imeri, izina ryo kwinjira, telefoni, ubucuruzi...", "Rechercher nom, e-mail, nom d’utilisateur, téléphone, entreprise..."],
+  ["All businesses", "Ubucuruzi bwose", "Toutes les entreprises"],
+  ["No business", "Nta bucuruzi", "Aucune entreprise"],
+  ["No accounts found.", "Nta konti zabonetse.", "Aucun compte trouvé."],
+  ["Could not load accounts.", "Ntibyakunze kuzana konti.", "Impossible de charger les comptes."],
   ["Platform admin sign in", "Kwinjira k’umuyobozi wa platform", "Connexion administrateur de la plateforme"],
   ["BarFlow — Order · Manage · Grow", "BarFlow — Tumiza · Cunga · Kura", "BarFlow — Commander · Gérer · Grandir"],
   // Phone bottom tab bar

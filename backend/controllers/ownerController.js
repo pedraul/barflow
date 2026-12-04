@@ -304,14 +304,18 @@ async function findTakenLogin({ email, username, businessId, exceptUserId = null
   const other = rows[0]
   const field = cleanEmail && String(other.email || '').toLowerCase() === cleanEmail.toLowerCase() ? 'email' : 'username'
   if (String(other.business_id) !== String(businessId)) {
-    return { field, error: `This ${field} is already used by another BarFlow account. Use a different ${field}.` }
+    // Not shown to this owner: it belongs to another business. A super admin sees it under
+    // Business Accounts.
+    return { field, error: `This ${field} is already used by an account in another business on BarFlow. Use a different ${field}, or ask a BarFlow super admin to look it up under Business Accounts.` }
   }
   if (String(other.role || '').toLowerCase() === 'owner') {
     return { field, error: `This ${field} belongs to your own owner account. Each staff member needs their own ${field}.` }
   }
   const where = other.branch_name ? ` in the ${other.branch_name} branch` : ''
-  const state = other.is_active ? '' : ' It is deactivated: set the branch to "All branches" and the status filter to "Inactive" to find and activate it.'
-  return { field, error: `A staff account${where} already uses this ${field}.${state || ' Use a different one, or edit that account.'}` }
+  const state = other.is_active
+    ? ' Choose "All branches" at the top of the page to see it, then edit it or use a different one.'
+    : ' It is deactivated: choose "All branches" at the top of the page and set the status filter to "Inactive" to find and activate it.'
+  return { field, error: `A staff account${where} already uses this ${field}.${state}` }
 }
 
 // POST /api/v1/owner/users

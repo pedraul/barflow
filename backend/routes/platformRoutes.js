@@ -20,6 +20,7 @@ import {
   paymentStats,
   refundPayment,
   settlePayment,
+  listAccounts,
   listAdmins,
   createAdmin,
   updateAdmin,
@@ -83,6 +84,9 @@ router.post('/payments/:id/refund', refundPayment)
 router.post('/payments/:id/settle', settlePayment)
 
 // Platform admins (Users)
+// Every owner and staff account in every business
+router.get('/accounts', listAccounts)
+
 router.get('/admins', listAdmins)
 router.post('/admins', createAdmin)
 router.put('/admins/:id', updateAdmin)

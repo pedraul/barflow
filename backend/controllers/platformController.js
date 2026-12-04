@@ -829,6 +829,39 @@ export async function settlePayment(req, res) {
 // PLATFORM ADMINS (Users page)
 // ============================================================
 
+// Every owner and staff account in every business, plus any account whose business is gone.
+// Emails and usernames can be used only once on BarFlow, so this is where a super admin finds
+// the account holding one that an owner cannot see in their own staff list.
+export async function listAccounts(req, res) {
+  try {
+    const { rows } = await query(
+      `SELECT u.id, u.full_name, u.username, u.email, u.phone, u.role, u.is_active,
+              u.last_login, u.created_at, u.business_id,
+              biz.name AS business_name, br.name AS branch_name
+       FROM users u
+       LEFT JOIN businesses biz ON biz.id = u.business_id
+       LEFT JOIN branches br ON br.id = u.branch_id
+       ORDER BY biz.name NULLS FIRST, (LOWER(u.role::text) = 'owner') DESC, u.full_name`
+    )
+    res.json(rows.map((u) => ({
+      id: u.id,
+      fullName: u.full_name || '',
+      username: u.username || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      role: String(u.role || '').toLowerCase(),
+      isActive: u.is_active !== false,
+      lastLogin: u.last_login,
+      createdAt: u.created_at,
+      businessId: u.business_id,
+      businessName: u.business_name || '',
+      branchName: u.branch_name || '',
+    })))
+  } catch (error) {
+    res.status(500).json({ error: error.message })
+  }
+}
+
 export async function listAdmins(req, res) {
   try {
     const { rows } = await query('SELECT id, email, full_name, role, phone, is_active, last_login, permissions, created_at FROM platform_admins ORDER BY created_at ASC')
