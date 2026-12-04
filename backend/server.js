@@ -7,6 +7,7 @@ import { enforceHttps, securityHeaders } from './middleware/securityHeaders.js'
 import { isTransactionEncryptionConfigured } from './utils/transactionCrypto.js'
 import { migrate, ensureBaseSchema } from './migrations/run.js'
 import { seed } from './seeders/seed.js'
+import { announceChanges } from './services/liveUpdates.js'
 
 dotenv.config()
 
@@ -43,6 +44,8 @@ app.use('/api', (req, res, next) => {
   }
   next()
 })
+// After each successful change, tell the business's other open screens (web and app) to reload.
+app.use('/api', announceChanges)
 app.use('/api', apiRouter)
 
 // Prepare the database, then start the server

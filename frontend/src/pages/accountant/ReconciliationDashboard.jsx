@@ -12,6 +12,7 @@ import {
   createAdjustment,
 } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const ITEMS_PER_PAGE = 10
 const ACCOUNTS = ['Cash Till', 'Mobile Money', 'Bank / Card']
@@ -58,6 +59,8 @@ function Modal({ title, onClose, children, footer, wide = false }) {
 }
 
 export default function ReconciliationDashboard() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => { loadTransactions(); loadHistory() })
   const { t } = usePreferences()
   const [searchParams, setSearchParams] = useSearchParams()
   const initialStatus = searchParams.get('status')

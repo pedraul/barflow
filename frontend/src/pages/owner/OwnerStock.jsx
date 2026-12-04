@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const fmt = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
@@ -10,6 +11,8 @@ const fmt = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency:
  * Value = quantity in stock × cost price. Follows the branch picker.
  */
 export default function OwnerStock() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const { fetchRevenueDetails, activeBranchId } = useOwner()
   const [rows, setRows] = useState([])

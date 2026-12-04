@@ -1,9 +1,24 @@
 import React, { useState } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
+import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { login, platformLogin } from '../../api/endpoints'
 import { buildWorkspaceUrl } from '../../config/workspaceUrl'
 import { usePreferences } from '../../context/PreferencesContext'
+import { rememberedChoice, setRememberMe } from '../../config/rememberMe'
+
+// Solid person and lock icons, as in the BarFlow sign-in design.
+const PersonIcon = () => (
+  <svg className="login-field-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+    <circle cx="12" cy="7.2" r="4.7" />
+    <path d="M2.8 21.5c0-5 4.1-8.4 9.2-8.4s9.2 3.4 9.2 8.4c0 .6-.4.9-.9.9H3.7c-.5 0-.9-.3-.9-.9z" />
+  </svg>
+)
+const LockIcon = () => (
+  <svg className="login-field-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+    <path fillRule="evenodd" d="M7 9.5V7a5 5 0 0 1 10 0v2.5h.6c1.3 0 2.4 1.1 2.4 2.4v8.2c0 1.3-1.1 2.4-2.4 2.4H6.4A2.4 2.4 0 0 1 4 20.1v-8.2c0-1.3 1.1-2.4 2.4-2.4zm2.3 0h5.4V7a2.7 2.7 0 0 0-5.4 0zM12 13.6a1.7 1.7 0 0 0-.85 3.17v1.73a.85.85 0 0 0 1.7 0v-1.73A1.7 1.7 0 0 0 12 13.6z" />
+  </svg>
+)
 
 export default function Login() {
   const navigate = useNavigate()
@@ -13,6 +28,15 @@ export default function Login() {
   const [form, setForm] = useState({ username: '', password: '', email: '', password2: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
+  const [remember, setRemember] = useState(rememberedChoice)
+  const isAdmin = mode === 'admin'
+
+  const switchMode = (next) => {
+    setMode(next)
+    setError('')
+    setShowPassword(false)
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -21,6 +45,7 @@ export default function Login() {
     try {
       if (mode === 'admin') {
         const data = await platformLogin(form.email, form.password2)
+        setRememberMe(remember)
         if (data.requires2FA) {
           const params = new URLSearchParams({
             email: data.user?.email || form.email,
@@ -36,6 +61,7 @@ export default function Login() {
         navigate('/admin/dashboard')
       } else {
          const data = await login(form.username, form.password)
+         setRememberMe(remember)
          if (data.requires2FA) {
            const params = new URLSearchParams({
              tempToken: data.tempToken,
@@ -82,131 +108,81 @@ export default function Login() {
     }
   }
 
+  const identity = isAdmin ? form.email : form.username
+  const password = isAdmin ? form.password2 : form.password
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        {/* Brand */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-3 mb-2">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-400 flex items-center justify-center">
-              <span className="text-white font-bold text-lg">B</span>
-            </div>
-            <h1 className="text-5xl sm:text-6xl leading-none font-black uppercase">
-              <span className="text-yellow-300">BAR</span><span className="text-emerald-400">FLOW</span>
-            </h1>
+    <div className="login-screen">
+      <div className="login-card">
+        <img className="login-hero" src="/login-hero.webp" alt={t('BarFlow — Order · Manage · Grow')} />
+
+        <form onSubmit={handleSubmit} className="login-form">
+          {isAdmin && <p className="login-mode-label">{t('Platform admin sign in')}</p>}
+
+          {error && <div className="login-error" role="alert">{error}</div>}
+
+          <label className="login-field">
+            <PersonIcon />
+            <input
+              type={isAdmin ? 'email' : 'text'}
+              value={identity}
+              onChange={(e) => setForm(isAdmin ? { ...form, email: e.target.value } : { ...form, username: e.target.value })}
+              placeholder={isAdmin ? t('Admin Email') : t('Email or Username')}
+              aria-label={isAdmin ? t('Admin Email') : t('Email or Username')}
+              autoComplete="username"
+              autoCapitalize="none"
+              required
+            />
+          </label>
+
+          <label className="login-field">
+            <LockIcon />
+            <input
+              type={showPassword ? 'text' : 'password'}
+              value={password}
+              onChange={(e) => setForm(isAdmin ? { ...form, password2: e.target.value } : { ...form, password: e.target.value })}
+              placeholder={t('Password')}
+              aria-label={t('Password')}
+              autoComplete="current-password"
+              required
+            />
+            <button
+              type="button"
+              className="login-eye"
+              onClick={() => setShowPassword((shown) => !shown)}
+              aria-label={showPassword ? t('Hide password') : t('Show password')}
+              title={showPassword ? t('Hide password') : t('Show password')}
+            >
+              {showPassword ? <Eye aria-hidden="true" /> : <EyeOff aria-hidden="true" />}
+            </button>
+          </label>
+
+          <div className="login-row">
+            <label className="login-remember">
+              <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+              <span>{t('Remember Me')}</span>
+            </label>
+            <Link to="/forgot-password" className="login-link">{t('Forgot Password?')}</Link>
           </div>
-          <p className="text-slate-400 text-sm">{t('Multi-business management platform')}</p>
-        </div>
 
-        {/* Mode Toggle */}
-        <div className="flex bg-amber-200/40 rounded-xl p-1 mb-6">
-          <button
-            onClick={() => { setMode('business'); setError('') }}
-            className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
-              mode === 'business' ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-amber-50'
-            }`}
-          >
-            {t('Business Login')}
+          <button type="submit" disabled={loading} className="login-submit">
+            {loading ? t('Signing in...') : isAdmin ? t('Admin Log In') : t('Log In')}
           </button>
-          <button
-            onClick={() => { setMode('admin'); setError('') }}
-            className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
-              mode === 'admin' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            {t('Admin Login')}
-          </button>
-        </div>
 
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-6 shadow-xl space-y-4">
-          {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3">
-              {error}
-            </div>
+          {!isAdmin && (
+            <p className="login-signup">
+              {t("Don't have an account?")}{' '}
+              <Link to="/register" className="login-link">{t('Sign Up')}</Link>
+            </p>
           )}
 
-          {mode === 'business' ? (
-            <>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{t('Username / Email')}</label>
-                <input
-                  type="text"
-                  value={form.username}
-                  onChange={(e) => setForm({ ...form, username: e.target.value })}
-                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-                  placeholder={t('Enter your username')}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{t('Password')}</label>
-                <input
-                  type="password"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-                  placeholder={t('Enter your password')}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
-              >
-                {loading ? t('Signing in...') : t('Sign In')}
-              </button>
-              <p className="text-center text-sm text-slate-500">
-                {t("Don't have an account?")}{' '}
-                <Link to="/register" className="text-indigo-600 font-semibold hover:underline">
-                  {t('Register your business')}
-                </Link>
-              </p>
-              <p className="text-center text-sm text-slate-500">
-                <Link to="/forgot-password" className="text-indigo-600 font-semibold hover:underline">
-                  {t('Forgot Password?')}
-                </Link>
-              </p>
-            </>
-          ) : (
-            <>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{t('Admin Email')}</label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-                  placeholder="admin@barflow.com"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{t('Password')}</label>
-                <input
-                  type="password"
-                  value={form.password2}
-                  onChange={(e) => setForm({ ...form, password2: e.target.value })}
-                  className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
-                  placeholder={t('Enter admin password')}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 bg-slate-800 hover:bg-amber-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
-              >
-                {loading ? t('Signing in...') : t('Admin Sign In')}
-              </button>
-              <p className="text-center text-sm text-slate-500">
-                <Link to="/forgot-password" className="text-indigo-600 font-semibold hover:underline">
-                  {t('Forgot Password?')}
-                </Link>
-              </p>
-            </>
-          )}
+          {/* Switch between business and platform admin sign-in: a clear button, not a footnote. */}
+          <p className="login-footnote">
+            <button type="button" className="login-admin-switch" onClick={() => switchMode(isAdmin ? 'business' : 'admin')}>
+              {isAdmin ? <ArrowLeft aria-hidden="true" /> : <ShieldCheck aria-hidden="true" />}
+              <span>{isAdmin ? t('Back to business login') : t('Admin Login')}</span>
+            </button>
+          </p>
         </form>
       </div>
     </div>

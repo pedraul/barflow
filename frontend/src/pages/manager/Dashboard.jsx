@@ -1,14 +1,18 @@
 import React, { useMemo, useState, useEffect } from 'react'
+import { Bell } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useOrders } from '../../context/OrdersContext'
 import * as api from '../../api/endpoints'
 import { StatCard } from '../../components/ui/SharedComponents'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 
 export default function ManagerDashboard() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => fetchRevenue())
   const { t } = usePreferences()
   const { orders, refreshOrders, refreshing } = useOrders()
   const navigate = useNavigate()
@@ -57,8 +61,9 @@ export default function ManagerDashboard() {
           >
             {refreshing ? t('Refreshing...') : t('Refresh')}
           </button>
-          <button className="relative p-2 border border-slate-200 rounded-lg hover:bg-slate-50 transition">
-            <span className="absolute -top-1 -right-1 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">{t('3')}</span>
+          <button className="relative p-2 border border-slate-200 rounded-lg hover:bg-slate-50 transition" aria-label={t('Notifications')} title={t('Notifications')}>
+            <Bell size={18} aria-hidden="true" />
+            <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">{t('3')}</span>
           </button>
         </div>
       </div>

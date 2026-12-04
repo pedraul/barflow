@@ -8,6 +8,7 @@ import {
   ACCEPTED_DOCUMENTS, EXPENSE_TEMPLATE, MAX_UPLOAD_BYTES, downloadTextFile, fileToBase64,
   formatBytes, isSpreadsheet, readSpreadsheet, saveBlob, toExpenseRows,
 } from '../../utils/accountingFiles'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} RWF`
 const today = () => {
@@ -26,6 +27,8 @@ const apiError = (err, fallback) => err?.response?.data?.error || err?.message |
 const emptyForm = () => ({ category: 'Rent', description: '', amount: '', date: today(), method: 'cash', vendor: '', reference: '' })
 
 export default function Expenses() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const navigate = useNavigate()
   const [expenses, setExpenses] = useState([])

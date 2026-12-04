@@ -3,8 +3,11 @@ import OrderTableHeading from '../../components/OrderTableHeading'
 import { orderCardStyle } from '../../utils/orderStatus'
 import React, { useEffect, useState } from 'react'
 import * as api from '../../api/endpoints'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function OrderManagement() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => loadOrders())
   const { t } = usePreferences()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)

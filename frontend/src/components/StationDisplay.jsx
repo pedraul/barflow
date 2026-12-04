@@ -6,6 +6,7 @@ import { useOwner } from '../context/OwnerContext'
 import { usePreferences } from '../context/PreferencesContext'
 import OrderTableHeading from './OrderTableHeading'
 import { orderCardStyle, orderStatusColors } from '../utils/orderStatus'
+import { useLiveRefresh } from '../live/liveUpdates'
 
 function formatCurrency(amount) {
   return 'RWF ' + Number(amount).toLocaleString('en-US', {
@@ -44,6 +45,8 @@ export default function StationDisplay({
   readyLabel = '✓ Mark as Ready',
   showImage = false,
 }) {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => loadOrders())
   const { user } = useAuth()
   const { activeBranchId } = useOwner()
   const { t } = usePreferences()

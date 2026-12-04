@@ -1,5 +1,7 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import BackButton from '../../components/BackButton'
+import OperatorMobileNav from '../../components/OperatorMobileNav'
+import AppPreferences from '../../components/AppPreferences'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut } from 'lucide-react'
@@ -147,7 +149,11 @@ export default function OperatorReceiptSettings() {
         </button>
         <BackButton fallback="/operator/orders" />
         <div className="mobile-brand">BarFlow</div>
+        <div className="mobile-page-title">{t("Receipt Settings")}</div>
       </header>
+
+      {/* Phone bottom tabs (the Menu tab opens the drawer below) */}
+      <OperatorMobileNav menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} />
 
       {/* Desktop sidebar */}
       <aside className="operator-desktop-sidebar hidden md:flex w-64 bg-[#0B132B] text-slate-400 flex flex-col justify-between shrink-0">
@@ -236,6 +242,7 @@ export default function OperatorReceiptSettings() {
           </nav>
         </div>
 
+        <div className="drawer-preferences" onClick={(event) => event.stopPropagation()}><AppPreferences inline /></div>
         <div className="p-4 border-t border-slate-800">
           <button onClick={() => { navigate('/login') }} className="flex items-center gap-3 px-3 py-2.5 text-red-400 hover:bg-red-950/30 rounded-lg font-medium transition w-full">
             <LogOut size={18} />{t("Logout")}</button>

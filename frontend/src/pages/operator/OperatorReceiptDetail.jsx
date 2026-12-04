@@ -1,7 +1,9 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import React, { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { useGoBack } from '../../components/BackButton'
 import { fetchOperatorOrders, fetchOperatorDashboard } from '../../api/endpoints'
+import { useLiveTick } from '../../live/liveUpdates'
 
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
@@ -162,7 +164,9 @@ function Receipt({ data }) {
 export default function OperatorReceiptDetail() {
   const { t } = usePreferences()
   const { id } = useParams()
-  const navigate = useNavigate()
+  const goBack = useGoBack('/operator/receipts/printed')
+  // Goes up when someone else in the business changes data, so the receipt reloads.
+  const liveTick = useLiveTick()
   const [receipt, setReceipt] = useState(null)
   const [businessInfo, setBusinessInfo] = useState({
     name: 'BarFlow',
@@ -189,7 +193,7 @@ export default function OperatorReceiptDetail() {
       }
     }
     load()
-  }, [id])
+  }, [id, liveTick])
 
   useEffect(() => {
     const loadBusiness = async () => {
@@ -217,7 +221,7 @@ export default function OperatorReceiptDetail() {
   if (loading) return <div style={{ padding: 40, textAlign: 'center', color: '#6c757d' }}>{t("Loading receipt...")}</div>
   if (!receipt) return (
     <div style={{ padding: 40, textAlign: 'center', color: '#6c757d' }}>{t("Receipt not found.")}{' '}
-      <button className="secondary-action" onClick={() => navigate('/operator/receipts/printed')}>{t("Back")}</button>
+      <button className="secondary-action" onClick={goBack}>{t("Back")}</button>
     </div>
   )
 
@@ -273,7 +277,7 @@ export default function OperatorReceiptDetail() {
     <div className="operator-receipt-print-page min-h-screen bg-slate-100 flex items-center justify-center p-4 sm:p-8 font-sans text-[#0B132B]">
       <div className="flex flex-col items-center">
         <div className="flex items-center gap-3 mb-4 no-print">
-          <button className="secondary-action" onClick={() => navigate('/operator/receipts/' + (isPrinted ? 'printed' : 'draft'))}>{t("← Back")}</button>
+          <button className="secondary-action" onClick={goBack}>{t("← Back")}</button>
           <button className="pay-action" onClick={() => window.print()}>{t("🖨 Print Receipt")}</button>
         </div>
         <Receipt data={receiptData} />

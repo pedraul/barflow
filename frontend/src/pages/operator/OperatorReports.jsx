@@ -1,12 +1,17 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import BackButton from '../../components/BackButton'
+import OperatorMobileNav from '../../components/OperatorMobileNav'
+import AppPreferences from '../../components/AppPreferences'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { fetchOperatorRoutedReport } from '../../api/endpoints'
+import { useLiveRefresh } from '../../live/liveUpdates'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
 export default function OperatorReports() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load({ silent: true }))
   const { t } = usePreferences()
   const { logout } = useAuth()
   const navigate = useNavigate()
@@ -106,7 +111,11 @@ export default function OperatorReports() {
         </button>
         <BackButton fallback="/operator/orders" />
         <div className="mobile-brand">BarFlow</div>
+        <div className="mobile-page-title">{t("Routed orders")}</div>
       </header>
+
+      {/* Phone bottom tabs (the Menu tab opens the drawer below) */}
+      <OperatorMobileNav menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} />
 
       {/* Desktop sidebar */}
       <aside className="operator-desktop-sidebar hidden md:flex w-64 bg-[#0B132B] text-slate-400 flex flex-col justify-between shrink-0">
@@ -160,6 +169,7 @@ export default function OperatorReports() {
             </div>
           </nav>
         </div>
+        <div className="drawer-preferences" onClick={(event) => event.stopPropagation()}><AppPreferences inline /></div>
         <div className="p-4 border-t border-slate-800">
           <button onClick={() => { logout(); navigate('/login') }} className="flex items-center gap-3 px-3 py-2.5 text-red-400 hover:bg-red-950/30 rounded-lg font-medium transition w-full">{t("⎋ Logout")}</button>
         </div>

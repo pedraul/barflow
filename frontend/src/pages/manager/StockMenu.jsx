@@ -7,6 +7,7 @@ import {
 } from '../../api/endpoints'
 import compressImage from '../../utils/compressImage'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const emptyForm = {
   name: '',
@@ -20,6 +21,8 @@ const emptyForm = {
 }
 
 export default function ManagerStockMenu() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => loadProducts())
   const { t } = usePreferences()
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(false)

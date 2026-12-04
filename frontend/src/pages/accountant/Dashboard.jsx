@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchAccountantSummary } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })
 const compact = (value) => {
@@ -193,6 +194,8 @@ function ExpenseDonut({ breakdown, t, onAdd }) {
 }
 
 export default function AccountantDashboard() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load(true))
   const { t } = usePreferences()
   const navigate = useNavigate()
   const [data, setData] = useState(null)

@@ -3,11 +3,14 @@ import OrderStatusBadge from '../../components/OrderStatusBadge'
 import OrderTableHeading from '../../components/OrderTableHeading'
 import { orderCardStyle } from '../../utils/orderStatus'
 import BackButton from '../../components/BackButton'
+import OperatorMobileNav from '../../components/OperatorMobileNav'
+import AppPreferences from '../../components/AppPreferences'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { fetchOperatorOrders } from '../../api/endpoints'
 import api from '../../api/axios'
+import { useLiveTick } from '../../live/liveUpdates'
 import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut } from 'lucide-react'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
@@ -32,6 +35,8 @@ export default function OperatorReceipts() {
   const { t } = usePreferences()
   const navigate = useNavigate()
   const { token } = useAuth()
+  // Goes up when someone else in the business changes data, so the list reloads.
+  const liveTick = useLiveTick()
   const [tab, setTab] = useState('printed')
   const [receipts, setReceipts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -54,7 +59,7 @@ export default function OperatorReceipts() {
       }
     }
     load()
-  }, [token])
+  }, [token, liveTick])
 
   const printedReceipts = receipts.filter((r) => r.status === 'Served' || r.status === 'Paid')
 
@@ -77,7 +82,11 @@ export default function OperatorReceipts() {
         </button>
         <BackButton fallback="/operator/orders" />
         <div className="mobile-brand">BarFlow</div>
+        <div className="mobile-page-title">{t("Printed Receipts")}</div>
       </header>
+
+      {/* Phone bottom tabs (the Menu tab opens the drawer below) */}
+      <OperatorMobileNav menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} />
 
       {/* Desktop sidebar */}
       <aside className="operator-desktop-sidebar hidden md:flex w-64 bg-[#0B132B] text-slate-400 flex flex-col justify-between shrink-0">
@@ -164,6 +173,7 @@ export default function OperatorReceipts() {
           </nav>
         </div>
 
+        <div className="drawer-preferences" onClick={(event) => event.stopPropagation()}><AppPreferences inline /></div>
         <div className="p-4 border-t border-slate-800">
           <button onClick={() => { navigate('/login') }} className="flex items-center gap-3 px-3 py-2.5 text-red-400 hover:bg-red-950/30 rounded-lg font-medium transition w-full">
             <LogOut size={18} />{t("Logout")}</button>
