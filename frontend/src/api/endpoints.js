@@ -751,6 +751,12 @@ export async function settlePayment(id) {
 }
 
 // ===== PLATFORM: ADMINS (Users) =====
+// Every owner and staff account in every business (super admin only)
+export async function fetchPlatformAccounts() {
+  const { data } = await api.get('/platform/accounts')
+  return data
+}
+
 export async function fetchAdmins() {
   const { data } = await api.get('/platform/admins')
   return data

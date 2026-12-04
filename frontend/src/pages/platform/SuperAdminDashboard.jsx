@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { LayoutDashboard, Briefcase, PlusCircle, RefreshCw, CreditCard, Users, BarChart3, Settings, LogOut, Menu, HardDriveDownload, X } from 'lucide-react'
+import { LayoutDashboard, Briefcase, PlusCircle, RefreshCw, CreditCard, Users, UserSearch, BarChart3, Settings, LogOut, Menu, HardDriveDownload, X } from 'lucide-react'
 import { fetchPlatformStats, fetchBusinesses, fetchPlatformReports, fetchAdmins, createAdmin } from '../../api/endpoints'
 import { useToast } from '../../context/ToastContext'
 import { usePreferences, stripIcons } from '../../context/PreferencesContext'
@@ -22,6 +22,7 @@ import SubscriptionPlans from './SubscriptionPlans'
 import RegisterBusiness from './RegisterBusiness'
 import Payments from './Payments'
 import UsersPage from './Users'
+import BusinessAccounts from './BusinessAccounts'
 import Reports from './Reports'
 import PlatformSettings from './Settings'
 import BackupRestore from './BackupRestore'
@@ -231,6 +232,7 @@ export default function SuperAdminDashboard() {
             <div className="space-y-1">
               <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-2">{t('Management')}</p>
               <SidebarLink to="/admin/businesses" icon={<Briefcase size={16} />} label="Businesses" active={location.pathname === '/admin/businesses'} />
+              <SidebarLink to="/admin/accounts" icon={<UserSearch size={16} />} label="Business Accounts" active={location.pathname === '/admin/accounts'} />
               <SidebarLink to="/register" icon={<PlusCircle size={16} />} label="Business Registration" active={location.pathname === '/register'} />
               <SidebarLink to="/admin/plans" icon={<RefreshCw size={16} />} label="Subscriptions" active={location.pathname === '/admin/plans'} />
               <SidebarLink to="/admin/payments" icon={<CreditCard size={16} />} label="Payments" active={location.pathname === '/admin/payments'} />
@@ -307,6 +309,8 @@ export default function SuperAdminDashboard() {
               <Overview metrics={metrics} recentBusinesses={recentBusinesses} chartData={chartData} pendingVerification={pendingVerification} expiringSoon={expiringSoon} businesses={businesses} onViewBusiness={setViewing} onNavigate={navigate} onAddAdmin={() => setAdminOpen(true)} onExportReports={handleExportReports} exporting={exporting} />
             ) : location.pathname === '/admin/businesses' ? (
               <BusinessList />
+            ) : location.pathname === '/admin/accounts' ? (
+              <BusinessAccounts />
             ) : location.pathname === '/admin/plans' ? (
               <SubscriptionPlans />
             ) : location.pathname === '/admin/payments' ? (
