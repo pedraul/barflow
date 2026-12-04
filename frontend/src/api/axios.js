@@ -51,6 +51,10 @@ api.interceptors.response.use(
       (!error.response || [502, 503, 504].includes(error.response.status))
 
     if (!retryable || (config.__retryCount || 0) >= 2) {
+      // Pages show error.message: use the server's own explanation (e.g. why an item could
+      // not be saved) instead of "Request failed with status code 400".
+      const serverMessage = error.response?.data?.error || error.response?.data?.message
+      if (typeof serverMessage === 'string' && serverMessage.trim()) error.message = serverMessage
       return Promise.reject(error)
     }
 

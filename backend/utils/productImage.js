@@ -21,13 +21,18 @@ const MESSAGES = {
   notPicture: `That link opens a web page, not a picture. Open the picture itself and use "Copy image address", or ${USE_CHOOSE_IMAGE.charAt(0).toLowerCase()}${USE_CHOOSE_IMAGE.slice(1)}`,
   tooLarge: `That picture is too large to store (over 2 MB). ${USE_CHOOSE_IMAGE} It is made smaller automatically.`,
   heic: `That picture is in iPhone HEIC format, which browsers cannot show. ${USE_CHOOSE_IMAGE}`,
+  notFound: `There is no picture at that link (the site says it was not found). Use another link, or ${USE_CHOOSE_IMAGE.charAt(0).toLowerCase()}${USE_CHOOSE_IMAGE.slice(1)}`,
   download: (reason) => `Could not download a picture from that link (${reason}). ${USE_CHOOSE_IMAGE}`,
 }
 
+// `soft`: the link could not be checked (the site refused the server, was slow, or the
+// picture is big), but a browser may still show it, so the link is kept as given instead of
+// stopping the item from being saved. Other errors mean the link can never show a picture.
 export class ProductImageError extends Error {
-  constructor(message) {
+  constructor(message, { soft = false } = {}) {
     super(message)
     this.statusCode = 400
+    this.soft = soft
   }
 }
 
@@ -85,19 +90,23 @@ function download(link, redirectsLeft = MAX_REDIRECTS) {
       const status = response.statusCode || 0
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume()
-        if (!redirectsLeft) return reject(new ProductImageError(MESSAGES.download('too many redirects')))
+        if (!redirectsLeft) return reject(new ProductImageError(MESSAGES.download('too many redirects'), { soft: true }))
         return resolve(download(new URL(response.headers.location, url).href, redirectsLeft - 1))
+      }
+      if (status === 404 || status === 410) {
+        response.resume()
+        return reject(new ProductImageError(MESSAGES.notFound))
       }
       if (status !== 200) {
         response.resume()
-        return reject(new ProductImageError(MESSAGES.download(`the site answered ${status}`)))
+        return reject(new ProductImageError(MESSAGES.download(`the site answered ${status}`), { soft: true }))
       }
       const chunks = []
       let size = 0
       response.on('data', (chunk) => {
         size += chunk.length
         if (size > MAX_DOWNLOAD_BYTES) {
-          request.destroy(new ProductImageError(MESSAGES.tooLarge))
+          request.destroy(new ProductImageError(MESSAGES.tooLarge, { soft: true }))
           return
         }
         chunks.push(chunk)
@@ -109,7 +118,7 @@ function download(link, redirectsLeft = MAX_REDIRECTS) {
       }))
       response.on('error', reject)
     })
-    request.on('timeout', () => request.destroy(new ProductImageError(MESSAGES.download('the site took too long to answer'))))
+    request.on('timeout', () => request.destroy(new ProductImageError(MESSAGES.download('the site took too long to answer'), { soft: true })))
     request.on('error', reject)
   })
 }
@@ -179,22 +188,26 @@ function toDataUrl(file) {
   const type = pictureType(file.buffer, file.type)
   if (!type) return null
   if (type === 'image/heic') throw new ProductImageError(MESSAGES.heic)
-  if (file.buffer.length > MAX_STORED_BYTES) throw new ProductImageError(MESSAGES.tooLarge)
+  if (file.buffer.length > MAX_STORED_BYTES) throw new ProductImageError(MESSAGES.tooLarge, { soft: true })
   return `data:${type};base64,${file.buffer.toString('base64')}`
 }
 
 // Turns what the manager gave as a product picture into what is stored: '' for none, a
-// chosen image (data URL) as it is, and a web link as a downloaded copy of the picture.
-// Throws ProductImageError (status 400) with a message the manager can act on.
+// chosen image (data URL) as it is, and a web link as a downloaded copy of the picture. A
+// link that cannot be checked is kept as it is. Throws ProductImageError (status 400) with a
+// message the manager can act on only for links that can never show a picture.
 export async function storeProductImage(value) {
   const text = String(value ?? '').trim()
   if (!text) return ''
   if (/^data:image\//i.test(text)) return text
   if (/^(blob|file|content|filesystem):/i.test(text)) throw new ProductImageError(MESSAGES.deviceOnly)
-  if (!/^https?:\/\//i.test(text)) throw new ProductImageError(MESSAGES.notLink)
+  // "www.site.com/picture.jpg" typed without https://
+  const link = /^www\.[^\s/]+\.[a-z]{2,}/i.test(text) ? `https://${text}` : text
+  if (!/^https?:\/\/[^\s]+$/i.test(link)) throw new ProductImageError(MESSAGES.notLink)
+  const direct = unwrapSearchLink(link)
 
   try {
-    let file = await download(unwrapSearchLink(text))
+    let file = await download(direct)
     let stored = toDataUrl(file)
     if (!stored && file.type.includes('html')) {
       const picture = findPagePicture(file.buffer.subarray(0, 1024 * 1024).toString('utf8'), file.url)
@@ -206,8 +219,10 @@ export async function storeProductImage(value) {
     if (!stored) throw new ProductImageError(MESSAGES.notPicture)
     return stored
   } catch (error) {
-    if (error instanceof ProductImageError) throw error
-    throw new ProductImageError(MESSAGES.download(error.code === 'ENOTFOUND' ? 'the site was not found' : 'the site could not be reached'))
+    if (error instanceof ProductImageError && !error.soft) throw error
+    if (error?.code === 'ENOTFOUND') throw new ProductImageError(MESSAGES.download('the site was not found'))
+    // Could not check it from the server (refused, slow, unreachable or big): keep the link.
+    return direct
   }
 }
 
@@ -223,7 +238,7 @@ export async function repairProductImageLinks(runQuery) {
       results.set(row.image_url, await storeProductImage(row.image_url).catch(() => null))
     }
     const copy = results.get(row.image_url)
-    if (!copy) continue
+    if (!copy || !copy.startsWith('data:')) continue
     await runQuery('UPDATE products SET image_url = $1 WHERE id = $2 AND image_url = $3', [copy, row.id, row.image_url])
     stored += 1
   }
