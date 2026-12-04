@@ -2,6 +2,7 @@ import http from 'http'
 import https from 'https'
 import dns from 'dns'
 import net from 'net'
+import { createHash } from 'crypto'
 
 // Product pictures are kept in the database as data URLs, so every screen (website, app,
 // customer QR menu) shows them without depending on another website. A picture given as a
@@ -226,9 +227,71 @@ export async function storeProductImage(value) {
   }
 }
 
-// Items saved earlier with a web link get the same stored copy, so their pictures show
-// again. Links that cannot be downloaded are left as they are. Runs in the background.
-export async function repairProductImageLinks(runQuery) {
+// Fingerprint of a stored picture, kept in products.image_version (null for a web link or
+// no picture). Same value as substr(md5(image_url), 1, 12) in SQL.
+export function pictureVersion(image) {
+  const text = String(image || '')
+  return text.startsWith('data:') ? createHash('md5').update(text).digest('hex').slice(0, 12) : null
+}
+
+// SQL for a product's picture in lists and menus. A stored picture can be up to 2 MB and
+// lists are reloaded every few seconds, so they carry a short reference to it instead
+// ('stored:<product id>:<fingerprint>', turned into an address by pictureAddress). A web
+// link is sent as it is. `alias` is the products table's alias in the query ('' for none).
+export function productPictureSql(alias = 'p') {
+  const p = alias ? `${alias}.` : ''
+  return `CASE WHEN ${p}image_version IS NOT NULL THEN 'stored:' || ${p}id || ':' || ${p}image_version ELSE ${p}image_url END`
+}
+
+const STORED_REFERENCE = /^stored:([0-9a-f-]{36}):([0-9a-f]+)$/i
+
+// What a screen puts in <img src>: the stored picture's address on this server
+// (GET /api/products/:id/image, cached by browsers), or the web link as given.
+export function pictureAddress(req, value) {
+  const text = String(value || '')
+  const match = STORED_REFERENCE.exec(text)
+  if (!match) return text
+  const protocol = String(req.headers['x-forwarded-proto'] || req.protocol || 'http').split(',')[0].trim()
+  return `${protocol}://${req.get('host')}/api/products/${match[1]}/image?v=${match[2]}`
+}
+
+// The product whose picture a value points to, when it is one of this server's picture
+// addresses (an edited item sends back the address of the picture it already has).
+export function ownPictureProductId(value) {
+  try {
+    const match = /^\/api\/products\/([0-9a-f-]{36})\/image$/i.exec(new URL(String(value || '').trim()).pathname)
+    return match ? match[1] : null
+  } catch {
+    return null
+  }
+}
+
+// The picture file inside a stored picture (data URL), or null.
+export function readStoredPicture(image) {
+  const text = String(image || '')
+  const match = /^data:(image\/[\w.+-]+)((?:;[^;,]*)*),/i.exec(text)
+  if (!match) return null
+  const body = text.slice(match[0].length)
+  try {
+    const buffer = /;base64$/i.test(match[2]) ? Buffer.from(body, 'base64') : Buffer.from(decodeURIComponent(body))
+    return { type: match[1].toLowerCase(), buffer }
+  } catch {
+    return null
+  }
+}
+
+// Runs in the background at server start:
+// 1. every stored picture gets its fingerprint (pictures copied in from another database
+//    arrive without one), so lists send its address instead of the picture;
+// 2. items saved earlier with a web link get a stored copy, so their pictures show again.
+//    Links that cannot be downloaded are left as they are.
+export async function repairProductImages(runQuery) {
+  const fingerprint = `CASE WHEN image_url LIKE 'data:%' THEN substr(md5(image_url), 1, 12) END`
+  const { rowCount } = await runQuery(
+    `UPDATE products SET image_version = ${fingerprint} WHERE image_version IS DISTINCT FROM ${fingerprint}`
+  )
+  if (rowCount) console.log(`Product pictures: updated the fingerprint of ${rowCount} item(s).`)
+
   const { rows } = await runQuery(`SELECT id, image_url FROM products WHERE image_url ~* '^https?://'`)
   if (!rows.length) return
   const results = new Map()
@@ -239,7 +302,10 @@ export async function repairProductImageLinks(runQuery) {
     }
     const copy = results.get(row.image_url)
     if (!copy || !copy.startsWith('data:')) continue
-    await runQuery('UPDATE products SET image_url = $1 WHERE id = $2 AND image_url = $3', [copy, row.id, row.image_url])
+    await runQuery(
+      'UPDATE products SET image_url = $1, image_version = $2 WHERE id = $3 AND image_url = $4',
+      [copy, pictureVersion(copy), row.id, row.image_url]
+    )
     stored += 1
   }
   console.log(`Product pictures: stored a copy for ${stored} of ${rows.length} item(s) saved with a web link.`)

@@ -3,6 +3,7 @@ import { query } from '../config/database.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
 import authMiddleware from '../middleware/authMiddleware.js'
 import { getBranchContext } from '../middleware/branchContext.js'
+import { pictureAddress, productPictureSql } from '../utils/productImage.js'
 
 const router = Router()
 
@@ -24,7 +25,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
                   'quantity', oi.quantity,
                   'price', oi.unit_price,
                   'lineTotal', oi.line_total,
-                  'imageUrl', p.image_url
+                  'imageUrl', ${productPictureSql('p')}
                 )), '[]')
                 FROM order_items oi
                 JOIN products p ON p.id = oi.product_id
@@ -46,7 +47,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
       [scope.businessId, scope.branchId]
     )
 
-     res.json(rows.map(mapKitchenBarOrder))
+     res.json(rows.map((o) => mapKitchenBarOrder(o, req)))
    } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
    }
@@ -70,7 +71,7 @@ router.get('/bar-orders', authMiddleware, async (req, res) => {
                   'quantity', oi.quantity,
                   'price', oi.unit_price,
                   'lineTotal', oi.line_total,
-                  'imageUrl', p.image_url
+                  'imageUrl', ${productPictureSql('p')}
                 )), '[]')
                 FROM order_items oi
                 JOIN products p ON p.id = oi.product_id
@@ -92,7 +93,7 @@ router.get('/bar-orders', authMiddleware, async (req, res) => {
       [scope.businessId, scope.branchId]
     )
 
-    res.json(rows.map(mapKitchenBarOrder))
+    res.json(rows.map((o) => mapKitchenBarOrder(o, req)))
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
@@ -198,13 +199,13 @@ router.get('/completed', authMiddleware, async (req, res) => {
       [scope.businessId, scope.branchId]
     )
 
-    res.json(rows.map(mapKitchenBarOrder))
+    res.json(rows.map((o) => mapKitchenBarOrder(o, req)))
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
 })
 
-function mapKitchenBarOrder(o) {
+function mapKitchenBarOrder(o, req) {
   return {
     id: o.id,
     orderNumber: o.order_number,
@@ -222,7 +223,7 @@ function mapKitchenBarOrder(o) {
       quantity: Number(item.quantity),
       price: Number(item.price || 0),
       lineTotal: Number(item.lineTotal || item.price * item.quantity || 0),
-      imageUrl: item.imageUrl || '',
+      imageUrl: pictureAddress(req, item.imageUrl),
     })),
     createdAt: new Date(o.created_at).toLocaleString(),
     completedAt: o.completed_at ? new Date(o.completed_at).toLocaleString() : null,

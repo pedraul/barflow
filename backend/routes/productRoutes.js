@@ -3,9 +3,18 @@ import authMiddleware from '../middleware/authMiddleware.js'
 import roleMiddleware from '../middleware/roleMiddleware.js'
 import { query } from '../config/database.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
-import { storeProductImage } from '../utils/productImage.js'
+import {
+  ownPictureProductId,
+  pictureAddress,
+  pictureVersion,
+  productPictureSql,
+  readStoredPicture,
+  storeProductImage,
+} from '../utils/productImage.js'
 
 const router = Router()
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const managerOnly = [authMiddleware, roleMiddleware('manager')]
 
@@ -17,7 +26,7 @@ function cleanCategory(category) {
 
 // Keep one display name for a category even when older products contain
 // different casing or accidental whitespace (for example, "drinks" / "Drinks").
-function groupProductsByCategory(products) {
+function groupProductsByCategory(products, req) {
   const grouped = new Map()
   for (const product of products) {
     const category = cleanCategory(product.category)
@@ -27,7 +36,7 @@ function groupProductsByCategory(products) {
       id: product.id,
       name: product.name,
       price: Number(product.selling_price),
-      imageUrl: product.image_url || '',
+      imageUrl: pictureAddress(req, product.image_url),
       unit: product.stock_unit,
       quantity: Number(product.quantity) || 0,
     })
@@ -67,7 +76,7 @@ router.get('/public-menu', async (req, res) => {
     if (!branchId) return res.status(400).json({ error: 'No active branch is configured for this menu.' })
 
     const { rows } = await query(
-      `SELECT p.id, p.name, p.category, p.selling_price, p.image_url, p.stock_unit,
+      `SELECT p.id, p.name, p.category, p.selling_price, ${productPictureSql('p')} AS image_url, p.stock_unit,
               COALESCE(bs.quantity, 0) AS quantity
        FROM products p
        LEFT JOIN branch_stock bs ON bs.product_id = p.id AND bs.branch_id = $2
@@ -79,7 +88,7 @@ router.get('/public-menu', async (req, res) => {
     res.json({
       tableNumber,
       branchId,
-      categories: groupProductsByCategory(rows),
+      categories: groupProductsByCategory(rows, req),
     })
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -93,7 +102,7 @@ router.get('/', ...managerOnly, async (req, res) => {
     if (!branchId) return res.status(403).json({ error: 'This manager is not assigned to a branch.' })
     const { rows } = await query(
       `SELECT p.id, p.name, p.category, p.selling_price, p.cost_price, p.stock_unit,
-              p.low_stock_threshold, p.image_url, COALESCE(bs.quantity, 0) AS quantity,
+              p.low_stock_threshold, ${productPictureSql('p')} AS image_url, COALESCE(bs.quantity, 0) AS quantity,
               p.is_active, p.created_at
        FROM products p
        LEFT JOIN branch_stock bs ON bs.product_id = p.id AND bs.branch_id = $2
@@ -110,7 +119,7 @@ router.get('/', ...managerOnly, async (req, res) => {
         costPrice: Number(p.cost_price) || 0,
         unit: p.stock_unit || 'unit',
         minStockLevel: Number(p.low_stock_threshold) || 0,
-        imageUrl: p.image_url || '',
+        imageUrl: pictureAddress(req, p.image_url),
         quantity: Number(p.quantity) || 0,
         isActive: p.is_active,
         createdAt: p.created_at ? new Date(p.created_at).toISOString() : null,
@@ -120,6 +129,34 @@ router.get('/', ...managerOnly, async (req, res) => {
     res.status(500).json({ error: error.message })
   }
 })
+
+// A product's stored picture, for <img> on every screen. No sign-in: customers' QR menus show
+// the same pictures. Lists give the address with the picture's fingerprint (?v=), so browsers
+// keep the picture and download it again only after it changes (new fingerprint).
+router.get('/:id/image', async (req, res) => {
+  try {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).end()
+    const { rows } = await query('SELECT image_url, image_version FROM products WHERE id = $1', [req.params.id])
+    const picture = readStoredPicture(rows[0]?.image_url)
+    if (!picture) return res.status(404).end()
+    res.removeHeader('Pragma')
+    res.set('Cache-Control', req.query.v && req.query.v === rows[0].image_version
+      ? 'public, max-age=31536000, immutable'
+      : 'no-cache')
+    res.type(picture.type).send(picture.buffer)
+  } catch (error) {
+    res.status(500).json({ error: error.message })
+  }
+})
+
+// The stored picture of an item in this business when `value` is its picture address (an
+// edited item sends back the address of the picture it has), otherwise null.
+async function ownPicture(value, businessId) {
+  const productId = ownPictureProductId(value)
+  if (!productId) return null
+  const { rows } = await query('SELECT image_url FROM products WHERE id = $1 AND business_id = $2', [productId, businessId])
+  return rows.length ? rows[0].image_url || '' : null
+}
 
 router.post('/', ...managerOnly, async (req, res) => {
   try {
@@ -134,12 +171,12 @@ router.post('/', ...managerOnly, async (req, res) => {
     const branchId = req.user?.branchId
     if (!branchId) return res.status(403).json({ error: 'This manager is not assigned to a branch.' })
     // A picture given as a web link is downloaded and stored, so it shows on every screen.
-    const storedImage = await storeProductImage(imageUrl)
+    const storedImage = (await ownPicture(imageUrl, businessId)) ?? await storeProductImage(imageUrl)
     const { rows } = await query(
-      `INSERT INTO products (business_id, branch_id, name, category, selling_price, cost_price, stock_unit, low_stock_threshold, image_url, quantity)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-       RETURNING id, name, category, selling_price, cost_price, stock_unit, low_stock_threshold, image_url, quantity, is_active, created_at`,
-      [businessId, branchId, name, await reuseCategoryName(businessId, category), price, costPrice || 0, unit || 'unit', minStockLevel || 0, storedImage, quantity || 0]
+      `INSERT INTO products (business_id, branch_id, name, category, selling_price, cost_price, stock_unit, low_stock_threshold, image_url, image_version, quantity)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING id, name, category, selling_price, cost_price, stock_unit, low_stock_threshold, ${productPictureSql('')} AS image_url, quantity, is_active, created_at`,
+      [businessId, branchId, name, await reuseCategoryName(businessId, category), price, costPrice || 0, unit || 'unit', minStockLevel || 0, storedImage, pictureVersion(storedImage), quantity || 0]
     )
     const p = rows[0]
     await query(
@@ -168,7 +205,7 @@ await logAudit({
       costPrice: Number(p.cost_price) || 0,
       unit: p.stock_unit || 'unit',
       minStockLevel: Number(p.low_stock_threshold) || 0,
-      imageUrl: p.image_url || '',
+      imageUrl: pictureAddress(req, p.image_url),
       quantity: Number(p.quantity) || 0,
       isActive: p.is_active,
       createdAt: p.created_at ? new Date(p.created_at).toISOString() : null,
@@ -192,17 +229,23 @@ router.patch('/:id', ...managerOnly, async (req, res) => {
     if (costPrice !== undefined) { fields.push(`cost_price = $${idx++}`); params.push(costPrice) }
     if (unit !== undefined) { fields.push(`stock_unit = $${idx++}`); params.push(unit) }
     if (minStockLevel !== undefined) { fields.push(`low_stock_threshold = $${idx++}`); params.push(minStockLevel) }
-    if (imageUrl !== undefined) {
-      // A new web link is downloaded and stored (a bad link is refused with a reason). The
-      // picture the item already has is re-sent with every edit, so an old link that cannot
-      // be downloaded is kept rather than blocking the other changes.
-      const { rows: current } = await query('SELECT image_url FROM products WHERE id = $1 AND business_id = $2', [id, req.user?.businessId])
-      const currentImage = current[0]?.image_url || ''
-      const unchanged = current.length > 0 && currentImage === String(imageUrl || '').trim()
-      const storedImage = unchanged
-        ? await storeProductImage(imageUrl).catch(() => currentImage)
-        : await storeProductImage(imageUrl)
+    // The picture the item already has is re-sent with every edit: its own picture address
+    // leaves the picture as it is.
+    if (imageUrl !== undefined && String(ownPictureProductId(imageUrl)).toLowerCase() !== String(id).toLowerCase()) {
+      // Another item's picture is reused. A new web link is downloaded and stored (a bad link
+      // is refused with a reason); an old link that cannot be downloaded is kept rather than
+      // blocking the other changes.
+      let storedImage = await ownPicture(imageUrl, req.user?.businessId)
+      if (storedImage === null) {
+        const { rows: current } = await query('SELECT image_url FROM products WHERE id = $1 AND business_id = $2', [id, req.user?.businessId])
+        const currentImage = current[0]?.image_url || ''
+        const unchanged = current.length > 0 && currentImage === String(imageUrl || '').trim()
+        storedImage = unchanged
+          ? await storeProductImage(imageUrl).catch(() => currentImage)
+          : await storeProductImage(imageUrl)
+      }
       fields.push(`image_url = $${idx++}`); params.push(storedImage)
+      fields.push(`image_version = $${idx++}`); params.push(pictureVersion(storedImage))
     }
     if (quantity !== undefined && !req.user?.branchId) {
       return res.status(403).json({ error: 'This manager is not assigned to a branch.' })
@@ -217,7 +260,7 @@ router.patch('/:id', ...managerOnly, async (req, res) => {
     if (!branchId) return res.status(403).json({ error: 'This manager is not assigned to a branch.' })
     params.push(id, req.user?.businessId, branchId)
     const { rows } = await query(
-      `UPDATE products SET ${fields.join(', ')} WHERE id = $${idx} AND business_id = $${idx + 1} AND branch_id = $${idx + 2} RETURNING id, name, category, selling_price, cost_price, stock_unit, low_stock_threshold, image_url, quantity, is_active, created_at`,
+      `UPDATE products SET ${fields.join(', ')} WHERE id = $${idx} AND business_id = $${idx + 1} AND branch_id = $${idx + 2} RETURNING id, name, category, selling_price, cost_price, stock_unit, low_stock_threshold, ${productPictureSql('')} AS image_url, quantity, is_active, created_at`,
       params
     )
 
@@ -257,7 +300,7 @@ await logAudit({
       costPrice: Number(p.cost_price) || 0,
       unit: p.stock_unit || 'unit',
       minStockLevel: Number(p.low_stock_threshold) || 0,
-      imageUrl: p.image_url || '',
+      imageUrl: pictureAddress(req, p.image_url),
       quantity: Number(p.quantity) || 0,
       isActive: p.is_active,
       createdAt: p.created_at ? new Date(p.created_at).toISOString() : null,

@@ -6,6 +6,7 @@ import authMiddleware from '../middleware/authMiddleware.js'
 import { getBranchContext } from '../middleware/branchContext.js'
 import { resolveOrderStation } from '../utils/orderStation.js'
 import { sealTransactionBy } from '../services/transactionLedger.js'
+import { pictureAddress, productPictureSql } from '../utils/productImage.js'
 
 const router = Router()
 
@@ -35,7 +36,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
                   'quantity', oi.quantity,
                   'price', oi.unit_price,
                   'lineTotal', oi.line_total,
-                  'imageUrl', p.image_url,
+                  'imageUrl', ${productPictureSql('p')},
                   'category', p.category
                 )), '[]')
                 FROM order_items oi
@@ -51,7 +52,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
       [scope.businessId, scope.branchId]
     )
 
-    res.json(rows.map((o) => ({ ...mapOperatorOrder(o), source: o.source })))
+    res.json(rows.map((o) => ({ ...mapOperatorOrder(o, req), source: o.source })))
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
@@ -87,7 +88,7 @@ router.get('/orders/active', authMiddleware, async (req, res) => {
       [scope.businessId, scope.branchId]
     )
 
-    res.json(rows.map(mapOperatorOrder))
+    res.json(rows.map((o) => mapOperatorOrder(o, req)))
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
@@ -217,7 +218,7 @@ router.get('/orders/ready', authMiddleware, async (req, res) => {
                   'quantity', oi.quantity,
                   'price', oi.unit_price,
                   'lineTotal', oi.line_total,
-                  'imageUrl', p.image_url,
+                  'imageUrl', ${productPictureSql('p')},
                   'category', p.category
                 )), '[]')
                 FROM order_items oi
@@ -232,7 +233,7 @@ router.get('/orders/ready', authMiddleware, async (req, res) => {
       [scope.businessId, scope.branchId]
     )
 
-    res.json(rows.map((o) => ({ ...mapOperatorOrder(o), source: o.source, waiterId: o.user_id })))
+    res.json(rows.map((o) => ({ ...mapOperatorOrder(o, req), source: o.source, waiterId: o.user_id })))
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
@@ -434,7 +435,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
               u.full_name AS waiter_name,
         (
           SELECT COALESCE(json_agg(json_build_object(
-            'productId', oi.product_id, 'name', p.name, 'quantity', oi.quantity, 'price', oi.unit_price, 'lineTotal', oi.line_total, 'imageUrl', p.image_url, 'category', p.category
+            'productId', oi.product_id, 'name', p.name, 'quantity', oi.quantity, 'price', oi.unit_price, 'lineTotal', oi.line_total, 'imageUrl', ${productPictureSql('p')}, 'category', p.category
           )), '[]')
           FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = o.id
         ) AS items
@@ -489,14 +490,14 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
       businessRegistrationCode: business.length ? business[0].registration_code : '',
       businessTaxId: business.length ? business[0].tax_id : '',
       businessDescription: business.length ? business[0].description || '' : '',
-      orders: recent.rows.map((o) => ({ ...mapOperatorOrder(o), source: o.source })),
+      orders: recent.rows.map((o) => ({ ...mapOperatorOrder(o, req), source: o.source })),
     })
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
 })
 
-function mapOperatorOrder(o) {
+function mapOperatorOrder(o, req) {
   const createdAt = o.created_at ? new Date(o.created_at) : null
   return {
     id: o.id,
@@ -524,7 +525,7 @@ function mapOperatorOrder(o) {
       quantity: Number(item.quantity),
       price: Number(item.price),
       lineTotal: Number(item.lineTotal || item.price * item.quantity),
-      imageUrl: item.imageUrl || '',
+      imageUrl: pictureAddress(req, item.imageUrl),
       category: item.category || '',
     })),
     createdAt: createdAt && Number.isFinite(createdAt.getTime()) ? createdAt.toISOString() : null,

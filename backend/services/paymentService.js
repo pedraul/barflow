@@ -205,7 +205,7 @@ async function generateReceipt({ orderId, paymentMethod, amount, reference, busi
 
   // Get order items
   const itemsResult = await query(
-    `SELECT p.name, p.image_url, oi.quantity, oi.unit_price, oi.line_total
+    `SELECT p.name, oi.quantity, oi.unit_price, oi.line_total
      FROM order_items oi
      JOIN products p ON p.id = oi.product_id
      WHERE oi.order_id = $1`,
