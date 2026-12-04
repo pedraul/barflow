@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function AuditLogViewer() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => loadLogs())
   const { t } = usePreferences()
   const { fetchAuditLogs, fetchAuditLogsExport, loading } = useOwner()
   const [logs, setLogs] = useState([])

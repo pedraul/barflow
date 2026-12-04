@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react'
 import * as api from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 
 export default function Transfers() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [form, setForm] = useState({ name: '', phone: '', amount: '', purpose: '', method: 'mtn_momo' })
   const [transfers, setTransfers] = useState([])

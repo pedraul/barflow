@@ -5,10 +5,13 @@ import * as api from '../../api/endpoints'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
 export default function OwnerWaiterOrders() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => { if (selectedWaiter) loadOrders(selectedWaiter) })
   const { t } = usePreferences()
   const { fetchWaiters, fetchWaiterOrders, activeBranchId } = useOwner()
   const [waiters, setWaiters] = useState([])

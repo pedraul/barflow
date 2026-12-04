@@ -8,6 +8,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { fetchOperatorOrders } from '../../api/endpoints'
 import api from '../../api/axios'
+import { useLiveTick } from '../../live/liveUpdates'
 import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut } from 'lucide-react'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
@@ -32,6 +33,8 @@ export default function OperatorReceipts() {
   const { t } = usePreferences()
   const navigate = useNavigate()
   const { token } = useAuth()
+  // Goes up when someone else in the business changes data, so the list reloads.
+  const liveTick = useLiveTick()
   const [tab, setTab] = useState('printed')
   const [receipts, setReceipts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -54,7 +57,7 @@ export default function OperatorReceipts() {
       }
     }
     load()
-  }, [token])
+  }, [token, liveTick])
 
   const printedReceipts = receipts.filter((r) => r.status === 'Served' || r.status === 'Paid')
 

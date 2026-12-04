@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences, stripIcons } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function PayrollManagement() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => loadPayments())
   const { t } = usePreferences()
   const { fetchSalaries, processPayout, checkPayrollPayout, startPayrollPayout, loading } = useOwner()
   const [payments, setPayments] = useState([])

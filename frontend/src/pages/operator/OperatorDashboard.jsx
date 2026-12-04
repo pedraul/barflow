@@ -13,6 +13,7 @@ import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, 
 import { SidebarLink, StatCard, OrderListItem, StepIcon, StepLine, QuickActionButton } from '../../components/ui/SharedComponents'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { isDrinkCategory } from '../../utils/orderStation'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
@@ -27,6 +28,8 @@ function generatePaymentCode(order) {
 }
 
 export default function OperatorDashboard() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => { load(); loadStations() })
   const { t } = usePreferences()
   const { user, logout } = useAuth()
   const { activeBranchId } = useOwner()

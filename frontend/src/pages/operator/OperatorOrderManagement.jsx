@@ -7,6 +7,7 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { fetchOperatorOrders, fetchReadyOrders, routeOrder, updateOperatorOrderStatus, markOrderAsPaid } from '../../api/endpoints'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut, X } from 'lucide-react'
+import { useLiveRefresh } from '../../live/liveUpdates'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
 function SidebarLink({ icon, label, badge, badgeColor, status, active, onClick }) {
@@ -27,6 +28,8 @@ function SidebarLink({ icon, label, badge, badgeColor, status, active, onClick }
 }
 
 export default function OperatorOrderManagement() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()

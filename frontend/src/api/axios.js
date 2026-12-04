@@ -10,6 +10,13 @@ const baseURL = normalized.endsWith('/api') ? normalized : `${normalized}/api`
 
 console.log('[axios] baseURL =', baseURL)
 
+export const apiBaseURL = baseURL
+
+// One id per open screen (tab or app). Sent with every request so live updates
+// (src/live/liveUpdates.js) aren't echoed back to the screen that made the change.
+export const clientId = (typeof crypto !== 'undefined' && crypto.randomUUID?.())
+  || `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+
 const api = axios.create({
   baseURL,
   headers: {
@@ -23,6 +30,7 @@ api.interceptors.request.use((config) => {
   if (token) {
     config.headers.Authorization = `Bearer ${token}`
   }
+  config.headers['X-Client-Id'] = clientId
 
   // Accountants choose the branch they work in; the server checks it belongs to the business.
   const branch = isAccountantSession() ? getAccountantBranch() : ''

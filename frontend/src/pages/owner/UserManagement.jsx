@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react'
 import { useOwner } from '../../context/OwnerContext'
 import { X } from 'lucide-react'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const ROLES = ['manager', 'accountant', 'waiter', 'kitchen', 'bar', 'operator']
 const fmt = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
 export default function UserManagement() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => loadUsers())
   const { t } = usePreferences()
   const { fetchUsers, createUser, updateUser, deleteUser, resetUserPassword, fetchBranches, activeBranchId, setActiveBranchId, loading } = useOwner()
   const [users, setUsers] = useState([])

@@ -2,10 +2,13 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as api from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 
 export default function ApproveTransfers() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)

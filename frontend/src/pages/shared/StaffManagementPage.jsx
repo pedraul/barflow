@@ -3,6 +3,7 @@ import * as api from '../../api/endpoints'
 import { useAuth } from '../../context/AuthContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import useMyGrants from '../../hooks/useMyGrants'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 // Roles a granted worker may create/manage (Manager and Owner stay with the owner).
 const DELEGABLE_ROLES = ['waiter', 'kitchen', 'bar', 'operator', 'accountant']
@@ -10,6 +11,8 @@ const EMPTY_FORM = { name: '', email: '', phone: '', role: 'waiter', password: '
 
 /** Staff management for workers the owner granted access to. Branch-scoped. */
 export default function StaffManagementPage() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const { user } = useAuth()
   const { has, loaded } = useMyGrants()

@@ -7,6 +7,7 @@ import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
 import { X } from 'lucide-react'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} RWF`
 const cell = (value) => (typeof value === 'number' ? value.toLocaleString(undefined, { maximumFractionDigits: 2 }) : value ?? '')
@@ -43,6 +44,8 @@ function downloadBlob(content, name, mimeType) {
 }
 
 export default function Reports() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [searchParams] = useSearchParams()
   const [summary, setSummary] = useState(null)

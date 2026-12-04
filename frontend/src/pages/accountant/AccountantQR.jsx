@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { fetchOrders } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const money = (v) =>
@@ -10,6 +11,8 @@ const money = (v) =>
   }) + ' RWF'
 
 export default function AccountantQR() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)

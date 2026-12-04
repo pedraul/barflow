@@ -2,6 +2,7 @@ import { usePreferences } from '../../context/PreferencesContext'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { fetchOperatorOrders, fetchOperatorDashboard } from '../../api/endpoints'
+import { useLiveTick } from '../../live/liveUpdates'
 
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
@@ -163,6 +164,8 @@ export default function OperatorReceiptDetail() {
   const { t } = usePreferences()
   const { id } = useParams()
   const navigate = useNavigate()
+  // Goes up when someone else in the business changes data, so the receipt reloads.
+  const liveTick = useLiveTick()
   const [receipt, setReceipt] = useState(null)
   const [businessInfo, setBusinessInfo] = useState({
     name: 'BarFlow',
@@ -189,7 +192,7 @@ export default function OperatorReceiptDetail() {
       }
     }
     load()
-  }, [id])
+  }, [id, liveTick])
 
   useEffect(() => {
     const loadBusiness = async () => {
