@@ -6,6 +6,7 @@ import { logAudit, getClientIp } from '../utils/audit.js'
 import authMiddleware from '../middleware/authMiddleware.js'
 import { readPaymentMethods } from '../utils/paymentMethods.js'
 import { ensurePaymentMethodsColumn } from '../controllers/ownerController.js'
+import { pictureAddress, productPictureSql } from '../utils/productImage.js'
 
 const router = Router()
 
@@ -74,7 +75,7 @@ router.get('/menu', async (req, res) => {
     }
 
     const { rows } = await query(
-      `SELECT p.id, p.name, p.category, p.selling_price, p.image_url, p.stock_unit,
+      `SELECT p.id, p.name, p.category, p.selling_price, ${productPictureSql('p')} AS image_url, p.stock_unit,
           COALESCE(bs.quantity, 0) AS quantity
        FROM products p
        LEFT JOIN branch_stock bs ON bs.product_id = p.id AND bs.branch_id = $2::uuid
@@ -92,7 +93,7 @@ router.get('/menu', async (req, res) => {
         id: product.id,
         name: product.name,
         price: Number(product.selling_price),
-        imageUrl: product.image_url || '',
+        imageUrl: pictureAddress(req, product.image_url),
         unit: product.stock_unit,
         quantity: Number(product.quantity) || 0,
       })
@@ -324,7 +325,7 @@ router.get('/orders/table', async (req, res) => {
     const orders = []
     for (const order of rows) {
       const itemsResult = await query(
-        `SELECT oi.product_id, oi.quantity, oi.unit_price, oi.line_total, p.name, p.image_url
+        `SELECT oi.product_id, oi.quantity, oi.unit_price, oi.line_total, p.name, ${productPictureSql('p')} AS image_url
          FROM order_items oi
          JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = $1`,
@@ -345,7 +346,7 @@ router.get('/orders/table', async (req, res) => {
           quantity: Number(item.quantity),
           price: Number(item.unit_price),
           lineTotal: Number(item.line_total),
-          imageUrl: item.image_url || '',
+          imageUrl: pictureAddress(req, item.image_url),
         })),
       })
     }
@@ -387,7 +388,7 @@ router.post('/orders/mine', async (req, res) => {
                   'quantity', oi.quantity,
                   'price', oi.unit_price,
                   'lineTotal', oi.line_total,
-                  'imageUrl', pr.image_url
+                  'imageUrl', ${productPictureSql('pr')}
                 )), '[]')
                 FROM order_items oi JOIN products pr ON pr.id = oi.product_id
                 WHERE oi.order_id = o.id
@@ -418,7 +419,7 @@ router.post('/orders/mine', async (req, res) => {
           quantity: Number(item.quantity),
           price: Number(item.price),
           lineTotal: Number(item.lineTotal),
-          imageUrl: item.imageUrl || '',
+          imageUrl: pictureAddress(req, item.imageUrl),
         })),
       })
     }

@@ -8,7 +8,7 @@ import { isTransactionEncryptionConfigured } from './utils/transactionCrypto.js'
 import { migrate, ensureBaseSchema } from './migrations/run.js'
 import { seed } from './seeders/seed.js'
 import { announceChanges } from './services/liveUpdates.js'
-import { repairProductImageLinks } from './utils/productImage.js'
+import { repairProductImages } from './utils/productImage.js'
 import { query } from './config/database.js'
 
 dotenv.config()
@@ -74,6 +74,7 @@ async function start() {
         '20261121_create_transaction_ledger.sql',
         '20261121_scope_accounting_records.sql',
         '20261122_create_expenses_and_documents.sql',
+        '20261204_add_product_image_version.sql',
       ],
     }).catch((error) => {
       console.error('[startup] A database migration failed (server continues):', error.message)
@@ -87,9 +88,9 @@ async function start() {
     console.log('Database preparation complete.')
     database.ready = true
 
-    // Items saved with a picture web link get a stored copy, so their pictures show on every
-    // screen. In the background: the server answers requests meanwhile.
-    repairProductImageLinks(query).catch((error) => {
+    // Stored item pictures get their fingerprint, and items saved with a picture web link get a
+    // stored copy. In the background: the server answers requests meanwhile.
+    repairProductImages(query).catch((error) => {
       console.error('[startup] Could not repair product pictures:', error.message)
     })
   } catch (error) {
