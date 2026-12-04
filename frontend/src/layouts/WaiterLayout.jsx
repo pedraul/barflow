@@ -26,6 +26,15 @@ const WAITER_LINKS = [
   ]},
 ]
 
+// Phone bottom tabs: the waiter's most used pages (the rest are in the Menu tab).
+const WAITER_TABS = [
+  { path: '/waiter/', label: 'Home', icon: <LayoutDashboard size={22} /> },
+  { path: '/waiter/new-order', label: 'New order', icon: <Plus size={22} /> },
+  { path: '/waiter/cart', label: 'Cart', icon: <ShoppingBag size={22} /> },
+  { path: '/waiter/orders', label: 'Pickup', icon: <ClipboardList size={22} /> },
+]
+const WAITER_ITEMS = WAITER_LINKS.flatMap((section) => section.items)
+
 export default function WaiterLayout({ children }) {
   const navigate = useNavigate()
   const { logout } = useAuth()
@@ -59,7 +68,7 @@ export default function WaiterLayout({ children }) {
     </div>
   )
 
-  return <Layout sidebar={sidebar} logoutButton={
+  return <Layout sidebar={sidebar} links={WAITER_ITEMS} tabs={WAITER_TABS} logoutButton={
     <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')}>{t('Logout')}</button>
   }>{children}</Layout>
 }

@@ -54,7 +54,7 @@ export default function MomoButton({ orderId, amount, method = 'mtn_momo', custo
 
   return (
     <div>
-      <button disabled={loading} onClick={handlePay} className="bg-emerald-500 text-white px-4 py-2 rounded">
+      <button disabled={loading} onClick={handlePay} className="bg-emerald-700 text-white px-4 py-2 rounded">
         {loading ? t('Processing…') : `${t('Pay')} ${amount}`}
       </button>
       {payment?.status === 'pending' && <p className="mt-3 text-sm text-slate-600">{t('Approve the payment prompt on your phone. Waiting for provider confirmation…')}</p>}

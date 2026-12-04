@@ -98,22 +98,16 @@ export default function WaiterOrderHistory() {
             {t(btn.label)}
           </button>
         ))}
-        <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto' }}>
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            style={{ padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e0' }}
-            placeholder={t("From")}
-          />
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            style={{ padding: '8px', borderRadius: '6px', border: '1px solid #cbd5e0' }}
-            placeholder={t("To")}
-          />
-          <button onClick={loadHistory} className="px-4 py-2 bg-slate-900 text-white rounded-lg text-sm font-semibold">{t("Apply")}</button>
+        <div className="date-filter-row" style={{ marginLeft: 'auto', width: 'auto' }}>
+          <label className="date-filter" data-hint={t('Any date')}>
+            <span>{t("From")}</span>
+            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </label>
+          <label className="date-filter" data-hint={t('Any date')}>
+            <span>{t("To")}</span>
+            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+          </label>
+          <button type="button" onClick={loadHistory} className="date-filter-apply">{t("Apply")}</button>
         </div>
       </div>
 

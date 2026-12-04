@@ -19,6 +19,14 @@ const KITCHEN_LINKS = [
   ]},
 ]
 
+// Phone bottom tabs: the most used pages (the rest are in the Menu tab).
+const KITCHEN_TABS = [
+  { path: '/kitchen', label: 'Display', icon: <ChefHat size={22} /> },
+  { path: '/kitchen/orders', label: 'All orders', icon: <ListOrdered size={22} /> },
+  { path: '/account', label: 'Account', icon: <User size={22} /> },
+]
+const KITCHEN_ITEMS = KITCHEN_LINKS.flatMap((section) => section.items)
+
 export default function KitchenLayout({ children }) {
   const navigate = useNavigate()
   const { logout } = useAuth()
@@ -52,7 +60,7 @@ export default function KitchenLayout({ children }) {
     </div>
   )
 
-  return <Layout sidebar={sidebar} logoutButton={
+  return <Layout sidebar={sidebar} links={KITCHEN_ITEMS} tabs={KITCHEN_TABS} logoutButton={
     <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')}>{t('Logout')}</button>
   }>{children}</Layout>
 }

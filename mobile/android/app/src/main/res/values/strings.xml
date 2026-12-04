@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BarFlow</string>
+    <string name="title_activity_main">BarFlow</string>
+    <string name="package_name">com.barflow.app</string>
+    <string name="custom_url_scheme">com.barflow.app</string>
+    <!-- App lock (AppLock.java) -->
+    <string name="lock_prompt_title">Unlock BarFlow</string>
+    <string name="lock_prompt_subtitle">Use your fingerprint or your phone screen lock</string>
+    <string name="lock_screen_title">BarFlow is locked</string>
+    <string name="lock_screen_message">Unlock with your fingerprint, face, or phone PIN, pattern or password.</string>
+    <string name="lock_screen_button">Unlock</string>
+</resources>

@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { getAccountantBranch, isAccountantSession } from '../utils/accountantBranch'
 
-const rawApiUrl = import.meta.env.VITE_API_URL || 'https://barflow-backend-tezw.onrender.com'
+const rawApiUrl = import.meta.env.VITE_API_URL || 'https://barflow-b64c.onrender.com'
 // Never talk to the API over plain HTTP from a deployed page (only a local dev server may use http).
 const isLocalApi = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(rawApiUrl)
 const secureApiUrl = !isLocalApi && /^http:\/\//i.test(rawApiUrl) ? rawApiUrl.replace(/^http:/i, 'https:') : rawApiUrl

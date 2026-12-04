@@ -1,32 +1,91 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 
-/**
- * Top-bar back button. Goes to the previous screen; when there is no
- * in-app history (fresh tab / reload) it falls back to the user's dashboard.
- */
-export default function BackButton({ fallback }) {
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const { user } = useAuth()
-  const { t } = usePreferences()
+// Pages visited in this tab (or app session), oldest first. The router's own history covers
+// normal use; this list covers the cases where it starts over: a page reload, a refresh on
+// the website, or the app reopening on a page. Kept in sessionStorage, so it is per tab.
+const TRAIL_KEY = 'barflow.backTrail'
+const TRAIL_MAX = 30
+// Sign-in screens are never somewhere to go back to.
+const SIGN_IN_PAGES = /^\/(login|register|forgot-password|reset-password|auth|subscription-expired)(\/|$)/
 
-  const handleBack = () => {
-    if (pathname === '/settings' || pathname.startsWith('/settings/')) {
-      navigate('/dashboard/owner')
+const readTrail = () => {
+  try {
+    const trail = JSON.parse(sessionStorage.getItem(TRAIL_KEY) || '[]')
+    return Array.isArray(trail) ? trail : []
+  } catch {
+    return []
+  }
+}
+const writeTrail = (trail) => {
+  try { sessionStorage.setItem(TRAIL_KEY, JSON.stringify(trail.slice(-TRAIL_MAX))) } catch { /* storage unavailable */ }
+}
+
+/** Records each page visited. Rendered once, inside the router (main.jsx). */
+export function NavigationTrail() {
+  const { pathname, search } = useLocation()
+  useEffect(() => {
+    if (SIGN_IN_PAGES.test(pathname)) {
+      // A new sign-in starts a new trail (it may be a different account).
+      if (pathname === '/login') writeTrail([])
       return
     }
+    const here = pathname + search
+    const trail = readTrail()
+    if (trail[trail.length - 1] === here) return
+    if (trail[trail.length - 2] === here) trail.pop() // went back
+    else trail.push(here)
+    writeTrail(trail)
+  }, [pathname, search])
+  return null
+}
+
+/**
+ * Going back: the previous page, for every role, on the website and in the app.
+ * The home page (`fallback`) only when there is no earlier page at all.
+ */
+export function useGoBack(fallback) {
+  const navigate = useNavigate()
+  const { pathname, search } = useLocation()
+  const { user } = useAuth()
+
+  return () => {
+    // Normal case: the router knows the previous page.
     if ((window.history.state?.idx ?? 0) > 0) {
       navigate(-1)
       return
     }
-    navigate(fallback || `/dashboard/${String(user?.role || '').toLowerCase()}`)
+    const role = String(user?.role || '').toLowerCase()
+    const home = user?.isPlatformAdmin ? '/admin/dashboard' : role ? `/dashboard/${role}` : '/login'
+    // Already on the home page (it has two addresses, e.g. /manager and /dashboard/manager):
+    // there is nothing earlier to go back to.
+    const clean = (path) => path.replace(/\/+$/, '') || '/'
+    const homes = [fallback, home, role && `/${role}`, user?.isPlatformAdmin && '/admin'].filter(Boolean).map(clean)
+    if (homes.includes(clean(pathname))) return
+
+    // The router started over (reload, app reopened): use the recorded pages.
+    const here = pathname + search
+    const trail = readTrail()
+    const at = trail.lastIndexOf(here)
+    const previous = at > 0 ? trail[at - 1] : at === -1 ? trail[trail.length - 1] : null
+    if (previous && previous !== here) {
+      navigate(previous, { replace: true })
+      return
+    }
+    // Nothing earlier: the home page, without stacking another copy of it.
+    navigate(fallback || home, { replace: true })
   }
+}
+
+/** Top-bar back button. */
+export default function BackButton({ fallback }) {
+  const goBack = useGoBack(fallback)
+  const { t } = usePreferences()
 
   return (
-    <button type="button" className="back-btn" onClick={handleBack} aria-label={t('Back')} title={t('Back')}>
+    <button type="button" className="back-btn" onClick={goBack} aria-label={t('Back')} title={t('Back')}>
       {t('Back')}
     </button>
   )

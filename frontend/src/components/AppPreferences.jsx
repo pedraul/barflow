@@ -2,12 +2,13 @@ import React from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { LANGUAGES, usePreferences } from '../context/PreferencesContext'
 
-export default function AppPreferences() {
+/** Language and light/dark switch. `inline`: shown inside the phone menu instead of floating. */
+export default function AppPreferences({ inline = false }) {
   const { theme, setTheme, language, setLanguage, t } = usePreferences()
   const dark = theme === 'dark'
 
   return (
-    <aside className="app-preferences" aria-label={t('Appearance and language')}>
+    <aside className={`app-preferences${inline ? ' app-preferences--inline' : ''}`} aria-label={t('Appearance and language')}>
       <label className="app-preferences-language">
         <span className="sr-only">{t('Language')}</span>
         <select

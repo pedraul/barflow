@@ -1,0 +1,22 @@
+{
+  "name": "barflow-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BarFlow Android app. Packages the web frontend (../frontend) with Capacitor, so it works exactly like the website.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-web.mjs && cap sync android",
+    "open": "cap open android",
+    "icons": "node scripts/make-icons.mjs",
+    "apk": "npm run build && node scripts/gradle.mjs assembleDebug",
+    "phone": "node scripts/phone.mjs check && npm run apk && node scripts/phone.mjs install"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
+    "sharp": "^0.35.5"
+  }
+}

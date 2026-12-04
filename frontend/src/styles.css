@@ -886,6 +886,12 @@
   --brand-dark: #b45309;
   --brand-subtle: #fffbeb;
   --brand-glow: rgba(245, 158, 11, 0.25);
+  /* Filled buttons and badges with white text: white on the amber brand is only 2.2:1,
+     burnt orange is 5.2:1. Amber stays the accent colour for icons, borders and tints. */
+  --brand-fill: #c2410c;
+  --brand-fill-hover: #9a3412;
+  /* Brand-coloured text on the page background (amber text on white is 2.2:1). */
+  --brand-text: #b45309;
 
   /* Accent */
   --accent: #d97706;
@@ -1008,7 +1014,6 @@ body {
 /* ---- Typography ---- */
 h1, h2, h3, h4, h5, h6 {
   margin: 0;
-  color: var(--text);
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: -0.02em;
@@ -1017,10 +1022,16 @@ h1 { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 800; letter-spacing: -0
 h2 { font-size: 1.25rem; }
 h3 { font-size: 1.0625rem; }
 p { margin: 0; line-height: 1.65; }
-a { color: var(--brand); text-decoration: none; font-weight: 600; transition: color var(--dur) var(--ease); }
-a:hover { color: var(--brand-dark); }
-a:visited { color: var(--brand); }
-a:active { color: var(--brand); }
+a { text-decoration: none; font-weight: 600; transition: color var(--dur) var(--ease); }
+
+/* Default heading and link colours. In the base layer so Tailwind colour classes win:
+   a white heading on a dark banner, or a link styled as a button with text-white. */
+@layer base {
+  h1, h2, h3, h4, h5, h6 { color: var(--text); }
+  a, a:visited, a:active { color: var(--brand-text); }
+  a:hover { color: var(--brand-dark); }
+  :root[data-theme="dark"] a:hover { color: #fcd34d; }
+}
 
 /* ---- Focus ring ---- */
 :focus-visible {
@@ -1603,7 +1614,7 @@ a:active { color: var(--brand); }
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 /* ============================================================
@@ -2021,7 +2032,7 @@ table tbody tr:hover {
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .invoice-row button:hover {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: white;
 }
 
@@ -2104,14 +2115,15 @@ table tbody tr:hover {
   white-space: nowrap;
 }
 
+/* Burnt orange: white text on the lighter brand amber was too faint to read (2.2:1). */
 .pay-action {
   color: #ffffff;
-  background: var(--brand);
-  border: 1px solid var(--brand);
+  background: #c2410c;
+  border: 1px solid #c2410c;
 }
 .pay-action:hover:not(:disabled) {
-  background: var(--brand-dark);
-  border-color: var(--brand-dark);
+  background: #9a3412;
+  border-color: #9a3412;
   box-shadow: var(--shadow);
   transform: translateY(-1px);
 }
@@ -2210,12 +2222,16 @@ textarea:focus {
 }
 
 label {
-  display: flex;
-  flex-direction: column;
   gap: 0.35rem;
   font-weight: 600;
   font-size: 0.875rem;
   color: var(--text-2);
+}
+/* A label around a field stacks its text above the field; a label on its own
+   ("Business Name *") keeps its text on one line. Tailwind display classes still win. */
+@layer base {
+  label { display: block; }
+  label:has(input, select, textarea) { display: flex; flex-direction: column; }
 }
 
 .form-grid {
@@ -2248,7 +2264,7 @@ label {
   width: auto;
   margin: 0;
   padding: 0.6rem 0.85rem;
-  background: var(--brand);
+  background: var(--brand-fill);
   color: white;
   border: none;
   border-radius: var(--radius-sm);
@@ -2284,7 +2300,7 @@ label {
   grid-column: 1 / -1;
 }
 .create-user-form-actions button {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: white;
   border: none;
 }
@@ -2653,7 +2669,7 @@ label {
   font-size: 1.5rem;
   font-weight: 800;
 }
-.payment-success button { background: var(--brand); color: white; border: none; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; }
+.payment-success button { background: var(--brand-fill); color: white; border: none; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; }
 
 /* ============================================================
    USER MANAGEMENT PAGE
@@ -2668,7 +2684,7 @@ label {
   align-items: center;
   padding: 0.6rem 0.85rem;
   color: #ffffff;
-  background: var(--brand);
+  background: var(--brand-fill);
   border-radius: var(--radius-sm);
   font-weight: 600;
   font-size: 0.875rem;
@@ -2765,7 +2781,11 @@ label {
   border-radius: var(--radius-full);
   margin: 0 0 0.35rem;
 }
-.text-sm { font-size: 0.85rem; color: var(--text-3); margin: 0.15rem 0; }
+/* Muted small text by default. In the components layer so Tailwind colour utilities
+   (text-white on a coloured button, text-slate-900, text-red-600...) still win. */
+@layer components {
+  .text-sm { font-size: 0.85rem; color: var(--text-3); margin: 0.15rem 0; }
+}
 
 .detail-grid {
   display: grid;
@@ -2803,8 +2823,8 @@ label {
   transition: all var(--dur) var(--ease);
 }
 .toggle.active {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
   color: #ffffff;
 }
 
@@ -3035,8 +3055,8 @@ label {
   color: var(--brand);
 }
 .audit-filter.active {
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
   color: #ffffff;
 }
 .audit-count {
@@ -3520,7 +3540,7 @@ label {
   position: absolute;
   top: -0.6rem;
   right: 1rem;
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   font-size: 0.58rem;
   font-weight: 800;
@@ -3570,7 +3590,7 @@ label {
   padding: 0.65rem 1rem;
   border: none;
   border-radius: var(--radius-sm);
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   font: inherit;
   font-weight: 700;
@@ -3833,7 +3853,7 @@ label {
 }
 .obw-subtab:hover { color: var(--text); }
 .obw-subtab.active {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   box-shadow: var(--shadow-xs);
 }
@@ -3985,7 +4005,7 @@ label {
   position: absolute;
   top: -0.6rem;
   right: 1rem;
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   font-size: 0.58rem;
   font-weight: 700;
@@ -4345,8 +4365,8 @@ label {
 }
 .workspace-actions button:hover {
   color: #ffffff;
-  background: var(--brand);
-  border-color: var(--brand);
+  background: var(--brand-fill);
+  border-color: var(--brand-fill);
 }
 
 .nav-links { margin-top: 1.5rem; }
@@ -4376,7 +4396,7 @@ label {
   width: 1.75rem;
   height: 1.75rem;
   color: #ffffff;
-  background: var(--brand);
+  background: var(--brand-fill);
   border-radius: 50%;
   font-weight: 800;
   font-size: 0.8rem;
@@ -4736,7 +4756,7 @@ label {
 .alert-content p { margin: 2px 0 0; font-size: 13px; color: var(--text-3); }
 .alert-icon { font-size: 28px; }
 .btn-renew {
-  margin-left: auto; padding: 8px 20px; background: var(--brand); color: #fff;
+  margin-left: auto; padding: 8px 20px; background: var(--brand-fill); color: #fff;
   border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 14px; white-space: nowrap;
 }
 .btn-renew:hover { background: var(--brand-dark); }
@@ -4777,7 +4797,7 @@ label {
 
 /* Buttons */
 .btn-primary {
-  padding: 10px 24px; background: var(--brand); color: #fff; border: none; border-radius: 8px;
+  padding: 10px 24px; background: var(--brand-fill); color: #fff; border: none; border-radius: 8px;
   font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.15s ease;
 }
 .btn-primary:hover { background: var(--brand-dark); }
@@ -4788,7 +4808,7 @@ label {
 }
 .btn-secondary:hover { background: var(--surface-2); }
 .btn-small {
-  padding: 6px 12px; font-size: 12px; border-radius: 6px; background: var(--brand);
+  padding: 6px 12px; font-size: 12px; border-radius: 6px; background: var(--brand-fill);
   color: #fff; border: none; cursor: pointer; font-weight: 500;
 }
 .btn-small:hover { background: var(--brand-dark); }
@@ -4850,7 +4870,7 @@ label {
 
 /* Receipt */
 .receipt-card { max-width: 500px; margin: 0 auto; background: var(--surface); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
-.receipt-header { background: var(--brand); color: #fff; padding: 20px; text-align: center; }
+.receipt-header { background: var(--brand-fill); color: #fff; padding: 20px; text-align: center; }
 .receipt-header h4 { margin: 0 0 4px; font-size: 18px; }
 .receipt-number { font-size: 13px; opacity: 0.9; font-family: monospace; }
 .receipt-body { padding: 20px; }
@@ -5290,7 +5310,7 @@ label {
   border-color: var(--brand);
 }
 .chat-send-btn {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   border: none;
   border-radius: 50%;
@@ -6300,7 +6320,7 @@ label {
   color: var(--text-2);
 }
 .receipt-tab.active {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
 }
 .receipts-list {
@@ -7002,6 +7022,9 @@ label {
     min-width: 270px !important;
     overflow-y: auto;
     transition: left 0.25s ease;
+    /* Mobile app draws edge to edge: keep clear of the status bar and gesture bar. */
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
   }
 
   .admin-sidebar.admin-sidebar-open {
@@ -7016,8 +7039,8 @@ label {
 
   .admin-sidebar + div > header {
     height: auto !important;
-    min-height: 3.75rem;
-    padding: 0.75rem 1rem !important;
+    min-height: calc(3.75rem + env(safe-area-inset-top));
+    padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 0.75rem !important;
   }
 
   .admin-sidebar + div > header > div:last-child {
@@ -7026,7 +7049,7 @@ label {
 
   .admin-sidebar + div > main {
     overflow: visible !important;
-    padding: 1rem !important;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom)) !important;
   }
 }
 
@@ -9437,7 +9460,7 @@ svg {
     font-weight: 700 !important;
     text-transform: uppercase !important;
     letter-spacing: 0.12em !important;
-    color: var(--brand) !important;
+    color: var(--brand-text) !important;
     margin-bottom: 0.15rem !important;
   }
 
@@ -9746,16 +9769,23 @@ svg {
     min-height: 40px !important;
   }
 
+  /* Solid amber buttons only: light tints (bg-amber-50, bg-amber-100/50) keep their look. */
   .pay-action,
-  button[class*="bg-amber"] {
+  button[class~="bg-amber-400"],
+  button[class~="bg-amber-500"],
+  button[class~="bg-amber-600"],
+  button[class~="bg-amber-700"] {
     color: #ffffff !important;
-    background: var(--brand) !important;
-    border: 1px solid var(--brand) !important;
+    background: var(--brand-fill) !important;
+    border: 1px solid var(--brand-fill) !important;
   }
   .pay-action:hover:not(:disabled),
-  button[class*="bg-amber"]:hover:not(:disabled) {
-    background: var(--brand-dark) !important;
-    border-color: var(--brand-dark) !important;
+  button[class~="bg-amber-400"]:hover:not(:disabled),
+  button[class~="bg-amber-500"]:hover:not(:disabled),
+  button[class~="bg-amber-600"]:hover:not(:disabled),
+  button[class~="bg-amber-700"]:hover:not(:disabled) {
+    background: var(--brand-fill-hover) !important;
+    border-color: var(--brand-fill-hover) !important;
   }
 
   .secondary-action,
@@ -10501,7 +10531,7 @@ svg {
 .operator-report-metric:focus-visible { outline: 3px solid rgba(37, 99, 235, 0.35); outline-offset: 2px; }
 .operator-report-metric > span { color: #667085; font-size: 0.78rem; font-weight: 650; }
 .operator-report-metric strong { color: #101828; font-size: clamp(1.3rem, 2vw, 1.8rem); font-weight: 800; letter-spacing: -0.035em; overflow-wrap: anywhere; }
-.operator-report-metric small { color: #98a2b3; font-size: 0.73rem; }
+.operator-report-metric small { color: #667085; font-size: 0.73rem; }
 .operator-report-panel { max-width: 1500px; margin: 0 auto; overflow: hidden; border: 1px solid #e3e9f2; border-radius: 15px; background: #fff; box-shadow: 0 5px 20px rgba(16, 24, 40, 0.04); }
 .operator-report-panel-heading { display: flex; align-items: center; gap: 0.75rem; padding: 1rem 1.15rem; border-bottom: 1px solid #edf0f5; }
 .operator-report-panel-heading > div:first-child { margin-right: auto; }
@@ -10558,6 +10588,7 @@ svg {
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --brand-text: #fbbf24;
   --bg: #0b1220;
   --surface: #111c2e;
   --surface-2: #172337;
@@ -11010,7 +11041,7 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 .order-status-link.is-active .order-status-count {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.3);
   color: #fff;
 }
 
@@ -11057,7 +11088,7 @@ svg {
   color: var(--text-2);
 }
 :root[data-theme="dark"] .order-status-link.is-active .order-status-count {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.3);
   color: #fff;
 }
 
@@ -13052,4 +13083,556 @@ svg {
 .accountant-branch-notice {
   margin: 0 0 1rem; padding: 0.7rem 1rem; border-radius: 10px; font-size: 0.85rem;
   background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe;
+}
+
+/* ============================================================
+   Sign-in page (pages/platform/Login.jsx): photo header with the
+   BarFlow logo, rounded fields, orange button; light and dark themes.
+   ============================================================ */
+.page-content.page-content--bare {
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+}
+.login-screen {
+  color-scheme: light;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: radial-gradient(circle at 50% 0%, #1e293b 0%, #030919 70%);
+}
+.login-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #ffffff;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+/* Orange swoosh along the bottom, as in the design. */
+.login-card::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 40px;
+  pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 40' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23f59e0b'/%3E%3Cstop offset='1' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 14 C 110 44, 270 -4, 400 22 L400 40 L0 40 Z' fill='url(%23g)'/%3E%3C/svg%3E") no-repeat bottom / 100% 100%;
+}
+.login-hero {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.login-form {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 24px 60px;
+}
+.login-mode-label {
+  margin: 0;
+  text-align: center;
+  font-weight: 800;
+  color: #0f172a;
+}
+.login-error {
+  padding: 10px 12px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+}
+.login-field {
+  display: flex;
+  flex-direction: row; /* labels default to a column (label {...} above) */
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 0 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  background: #f8fafc;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+.login-field:focus-within {
+  border-color: #f59e0b;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18);
+}
+.login-field-icon {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  color: #0f172a;
+}
+.login-screen .login-field input {
+  flex: 1;
+  min-width: 0;
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 16px 0 !important;
+  border: 0 !important;
+  outline: none;
+  box-shadow: none !important;
+  background: transparent !important;
+  color: #0f172a !important;
+  font-size: 16px;
+}
+.login-screen .login-field input::placeholder {
+  color: #64748b;
+}
+.login-screen .login-eye {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  min-height: 0 !important;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+}
+.login-eye svg {
+  width: 22px;
+  height: 22px;
+}
+.login-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 15px;
+}
+.login-remember {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  font-weight: 500;
+  gap: 10px;
+  color: #0f172a;
+  cursor: pointer;
+}
+.login-screen .login-remember input {
+  width: 22px !important;
+  height: 22px;
+  min-height: 0 !important;
+  margin: 0;
+  accent-color: #f97316;
+}
+.login-link {
+  color: #c2410c;
+  font-weight: 700;
+  text-decoration: none;
+}
+.login-link:hover {
+  text-decoration: underline;
+}
+.login-screen .login-submit {
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ea580c, #c2410c);
+  box-shadow: 0 8px 20px rgba(234, 88, 12, 0.35);
+  color: #ffffff;
+  font-size: 19px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.login-submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.login-signup {
+  margin: 4px 0 0;
+  text-align: center;
+  color: #334155;
+  font-size: 15px;
+}
+.login-footnote {
+  margin: 0;
+  text-align: center;
+  color: #94a3b8;
+  font-size: 12px;
+}
+/* "Admin Login": an outlined button under the main one, easy to find on a phone. */
+.login-screen .login-admin-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px !important;
+  padding: 0 16px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 999px;
+  background: transparent;
+  color: #334155;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.login-screen .login-admin-switch svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.login-screen .login-admin-switch:hover {
+  border-color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+}
+/* Phones: the card is the whole screen; the form is centred in the space under the
+   photo, clear of the floating language/theme buttons at the bottom. */
+@media (max-width: 640px) {
+  .login-screen {
+    align-items: stretch;
+    padding: 0;
+    overflow-x: hidden;
+    background: #ffffff;
+  }
+  .login-card {
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    min-height: 100vh;
+    min-height: 100dvh;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  /* Taller header with a bigger logo, as in the design; only the photo's sides are trimmed. */
+  .login-hero {
+    flex-shrink: 0;
+    height: clamp(180px, 36vh, 330px);
+    object-fit: cover;
+    object-position: center;
+  }
+  .login-form {
+    flex: 1;
+    justify-content: flex-start;
+    gap: 16px;
+    padding: 12px 20px calc(110px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 360px) {
+  .login-form {
+    gap: 12px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .login-screen .login-remember,
+  .login-screen .login-remember span,
+  .login-screen .login-row a {
+    font-size: 14px !important;
+  }
+}
+/* Browser autofill keeps the field colours. */
+.login-screen .login-field input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #f8fafc inset !important;
+  -webkit-text-fill-color: #0f172a !important;
+}
+
+/* Dark mode */
+:root[data-theme='dark'] .login-screen {
+  color-scheme: dark;
+}
+:root[data-theme='dark'] .login-card {
+  background: #0b1220;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 0 1px #1e293b;
+}
+:root[data-theme='dark'] .login-field {
+  border-color: #26344d;
+  background: #111a2e;
+}
+:root[data-theme='dark'] .login-field:focus-within {
+  border-color: #f59e0b;
+  background: #0f172a;
+}
+:root[data-theme='dark'] .login-field-icon {
+  color: #cbd5e1;
+}
+:root[data-theme='dark'] .login-screen .login-field input {
+  color: #f1f5f9 !important;
+}
+:root[data-theme='dark'] .login-screen .login-field input::placeholder {
+  color: #94a3b8;
+}
+:root[data-theme='dark'] .login-screen .login-field input:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 1000px #111a2e inset !important;
+  -webkit-text-fill-color: #f1f5f9 !important;
+}
+:root[data-theme='dark'] .login-screen .login-eye {
+  color: #94a3b8;
+}
+:root[data-theme='dark'] .login-remember,
+:root[data-theme='dark'] .login-mode-label {
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] .login-signup {
+  color: #cbd5e1;
+}
+:root[data-theme='dark'] .login-link {
+  color: #fb923c;
+}
+:root[data-theme='dark'] .login-footnote {
+  color: #94a3b8;
+}
+:root[data-theme='dark'] .login-screen .login-admin-switch {
+  border-color: #334155;
+  color: #e2e8f0;
+}
+:root[data-theme='dark'] .login-error {
+  border-color: #7f1d1d;
+  background: rgba(127, 29, 29, 0.35);
+  color: #fecaca;
+}
+@media (max-width: 640px) {
+  :root[data-theme='dark'] .login-screen {
+    background: #0b1220;
+  }
+}
+/* The phone-wide compact sizing (main button / main label / main span, all !important)
+   must not shrink the sign-in page. */
+.login-screen .login-submit {
+  min-height: 56px !important;
+  padding: 0 16px !important;
+  border-radius: 999px !important;
+  font-size: 19px !important;
+}
+.login-screen .login-eye {
+  padding: 0 !important;
+  border-radius: 10px !important;
+}
+.login-screen .login-admin-switch {
+  font-size: 15px !important;
+  border-radius: 999px !important;
+}
+.login-screen .login-remember,
+.login-screen .login-remember span,
+.login-screen .login-row a,
+.login-screen .login-signup,
+.login-screen .login-signup a {
+  font-size: 15px !important;
+}
+/* Phone styles make every form a grid, which stretches each row to fill the screen.
+   The sign-in form is a centred column. */
+.login-screen .login-form {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+/* Sign-in page: closer to the BarFlow design. */
+.login-field {
+  background: #ffffff;
+  border-color: #dfe3ea;
+}
+/* Orange rounded checkbox with a white tick. */
+.login-screen .login-remember input[type='checkbox'] {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex-shrink: 0;
+  width: 24px !important;
+  height: 24px !important;
+  border: 2px solid #f59e0b;
+  border-radius: 7px;
+  background: #ffffff;
+  cursor: pointer;
+}
+.login-screen .login-remember input[type='checkbox']:checked {
+  border-color: transparent;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+}
+.login-screen .login-remember input[type='checkbox']:checked::after {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 3px;
+  width: 6px;
+  height: 11px;
+  border: solid #ffffff;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg);
+}
+.login-screen .login-remember input[type='checkbox']:focus-visible {
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+  outline: none;
+}
+/* Bottom: orange curves rising at both corners, with a thin light line inside. */
+.login-card::after {
+  height: 64px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 64' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23f59e0b'/%3E%3Cstop offset='1' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M0 6 C 40 44, 120 60, 200 60 C 280 60, 360 44, 400 6 L400 64 L0 64 Z' fill='url(%23g)'/%3E%3Cpath d='M0 0 C 46 36, 124 52, 200 52 C 276 52, 354 36, 400 0' fill='none' stroke='%23fdba74' stroke-width='3' opacity='0.8'/%3E%3C/svg%3E") no-repeat bottom / 100% 100%;
+}
+.login-form {
+  padding-bottom: 76px;
+}
+/* Language and theme: small, in the top corner of the photo, clear of the form. */
+@media (max-width: 640px) {
+  body:has(.login-screen) .app-preferences {
+    top: calc(10px + env(safe-area-inset-top)) !important;
+    right: 10px !important;
+    bottom: auto !important;
+    left: auto !important;
+    padding: 2px !important;
+    transform: scale(0.85);
+    transform-origin: top right;
+    background: rgba(15, 23, 42, 0.55) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+  }
+  body:has(.login-screen) .app-preferences select,
+  body:has(.login-screen) .app-preferences-theme {
+    color: #ffffff !important;
+  }
+  body:has(.login-screen) .app-preferences-theme {
+    background: rgba(255, 255, 255, 0.12) !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+  }
+  .login-form {
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+/* Dark mode keeps dark fields and checkbox. */
+:root[data-theme='dark'] .login-field {
+  border-color: #26344d;
+  background: #111a2e;
+}
+:root[data-theme='dark'] .login-screen .login-remember input[type='checkbox']:not(:checked) {
+  background: #111a2e;
+}
+
+/* ============================================================
+   Date filters (reports, history): a labelled field — "From", "To",
+   "Month" — that reads clearly in light and dark mode.
+   ============================================================ */
+.date-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  width: 100%;
+}
+:root .date-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 150px;
+  min-width: 140px;
+  max-width: 240px;
+  margin: 0;
+}
+:root .date-filter > span {
+  color: var(--text-3);
+  font-size: 11px !important;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+:root .date-filter :is(input, select) {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-2) !important;
+  border-radius: 12px !important;
+  background-color: var(--surface) !important;
+  color: var(--text) !important;
+  font-weight: 600;
+}
+:root .date-filter-apply {
+  height: 44px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: #c2410c;
+  color: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+:root .date-filter-apply:hover {
+  background: #9a3412;
+}
+
+/* Every date, month and time field: the phone's picker and calendar icon follow the theme. */
+input:is([type='date'], [type='month'], [type='time'], [type='datetime-local']) {
+  color-scheme: light;
+}
+:root[data-theme='dark'] input:is([type='date'], [type='month'], [type='time'], [type='datetime-local']) {
+  color-scheme: dark;
+  background-color: var(--surface);
+  color: var(--text);
+}
+input:is([type='date'], [type='month'], [type='time'], [type='datetime-local'])::-webkit-calendar-picker-indicator {
+  opacity: 0.85;
+  cursor: pointer;
+}
+/* Phones show nothing inside an empty date field: a faint "Any date" hint until one is picked. */
+:root .date-filter[data-hint] {
+  position: relative;
+}
+:root .date-filter[data-hint]:has(input[value='']):not(:focus-within)::after {
+  content: attr(data-hint);
+  position: absolute;
+  left: 13px;
+  bottom: 0;
+  height: 44px;
+  line-height: 44px;
+  color: var(--text-4);
+  font-size: 15px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+/* Log out at the bottom of My account. */
+.account-logout {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+}
+.account-logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 200px;
+  min-height: 46px;
+  padding: 0 24px;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-weight: 700;
+  cursor: pointer;
+}
+.account-logout-btn:hover {
+  background: #fee2e2;
+}
+:root[data-theme='dark'] .account-logout-btn {
+  border-color: rgba(239, 68, 68, 0.4);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+}
+@media (max-width: 768px) {
+  .account-logout-btn {
+    width: 100%;
+  }
 }
