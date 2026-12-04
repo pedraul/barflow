@@ -502,6 +502,8 @@ const entries = [
   ["🖨 Print Receipt", "🖨 Capisha inyemezabwishyu", "🖨 Imprimer le reçu"],
   ["🚀 Send to Bar", "🚀 Ohereza mu kabari", "🚀 Envoyer au bar"],
   ["🚀 Send to Kitchen", "🚀 Ohereza mu gikoni", "🚀 Envoyer en cuisine"],
+  ["Main branch", "Ishami rikuru", "Succursale principale"],
+  ["Main Branch will be created automatically", "Ishami rikuru rizahita rishyirwaho", "La succursale principale sera créée automatiquement"],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))
