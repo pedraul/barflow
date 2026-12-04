@@ -5,7 +5,6 @@ import { orderTableText, orderWaiterText } from '../../components/OrderTableHead
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const fmt = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
@@ -28,8 +27,6 @@ const paymentMethodLabel = (method) => {
 }
 
 export default function OwnerRevenue() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => { loadData(); loadLogs() })
   const { t } = usePreferences()
   const [revenue, setRevenue] = useState(null)
   const [logs, setLogs] = useState([])

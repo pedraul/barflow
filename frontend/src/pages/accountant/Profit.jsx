@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchAccountantSummary } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveTick } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} RWF`
 
@@ -15,8 +14,6 @@ const PERIODS = [
 ]
 
 export default function Profit() {
-  // Goes up when someone else in the business changes data, so the page reloads.
-  const liveTick = useLiveTick()
   const { t } = usePreferences()
   const navigate = useNavigate()
   const [period, setPeriod] = useState('this_month')
@@ -32,7 +29,7 @@ export default function Profit() {
       .catch((err) => { if (active) setError(err.response?.data?.error || err.message || t('Unable to load financial data.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [period, t, liveTick])
+  }, [period, t])
 
   const figures = useMemo(() => {
     const revenue = Number(summary?.revenue) || 0

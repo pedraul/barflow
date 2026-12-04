@@ -19,14 +19,6 @@ const BAR_LINKS = [
   ]},
 ]
 
-// Phone bottom tabs: the most used pages (the rest are in the Menu tab).
-const BAR_TABS = [
-  { path: '/bar', label: 'Display', icon: <GlassWater size={22} /> },
-  { path: '/bar/orders', label: 'All orders', icon: <ListOrdered size={22} /> },
-  { path: '/account', label: 'Account', icon: <User size={22} /> },
-]
-const BAR_ITEMS = BAR_LINKS.flatMap((section) => section.items)
-
 export default function BarLayout({ children }) {
   const navigate = useNavigate()
   const { logout } = useAuth()
@@ -60,7 +52,7 @@ export default function BarLayout({ children }) {
     </div>
   )
 
-  return <Layout sidebar={sidebar} links={BAR_ITEMS} tabs={BAR_TABS} logoutButton={
+  return <Layout sidebar={sidebar} logoutButton={
     <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')}>{t('Logout')}</button>
   }>{children}</Layout>
 }

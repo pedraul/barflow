@@ -5,21 +5,14 @@ import { usePreferences } from '../context/PreferencesContext'
 import BranchBadge from './BranchBadge'
 import ShiftControl from './ShiftControl'
 import BackButton from './BackButton'
-import MobileTabBar, { pageTitleFor } from './MobileTabBar'
-import AppPreferences from './AppPreferences'
 
-/**
- * Staff app shell. `links` (the role's menu items) gives the page title on phones and
- * `tabs` the phone bottom tab bar; the drawer (`sidebar`) is the full menu.
- */
-export default function Layout({ children, navLinks, sidebar, logoutButton, links = [], tabs = [] }) {
+export default function Layout({ children, navLinks, sidebar, logoutButton }) {
   const { status } = useSubscription()
   const { t } = usePreferences()
   const { pathname } = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-  // My account stays open without a subscription (as before it used this layout).
-  const isSubscriptionRoute = pathname.startsWith('/dashboard/owner') || pathname.startsWith('/owner/subscription') || pathname.startsWith('/account')
+  const isSubscriptionRoute = pathname.startsWith('/dashboard/owner') || pathname.startsWith('/owner/subscription')
   const isLoginRoute = pathname === '/login'
   const isSystemDisabled = !isLoginRoute && !isSubscriptionRoute && status !== 'active'
 
@@ -49,10 +42,8 @@ export default function Layout({ children, navLinks, sidebar, logoutButton, link
             >
               {mobileMenuOpen ? '✕' : '☰'}
             </button>
-            {/* No back arrow on a main tab page (phones); elsewhere it goes back. */}
             <BackButton />
             <div className="mobile-brand">BarFlow</div>
-            <div className="mobile-page-title">{t(pageTitleFor(links, pathname))}</div>
             <BranchBadge />
             <div className="shift-control-slot"><ShiftControl /></div>
             {logoutButton && <div className="mobile-logout-wrapper">{logoutButton}</div>}
@@ -70,7 +61,6 @@ export default function Layout({ children, navLinks, sidebar, logoutButton, link
             }}
           >
             {sidebar}
-            <div className="drawer-preferences"><AppPreferences inline /></div>
           </aside>
         )}
 
@@ -89,9 +79,6 @@ export default function Layout({ children, navLinks, sidebar, logoutButton, link
           ) : children}
         </main>
       </div>
-      {sidebar && tabs.length > 0 && (
-        <MobileTabBar tabs={tabs} menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} />
-      )}
     </div>
   )
 }

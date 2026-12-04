@@ -1,8 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="lock_prompt_title">Déverrouiller BarFlow</string>
-    <string name="lock_prompt_subtitle">Utilisez votre empreinte ou le verrouillage de votre téléphone</string>
-    <string name="lock_screen_title">BarFlow est verrouillé</string>
-    <string name="lock_screen_message">Déverrouillez avec votre empreinte, votre visage ou le code, schéma ou mot de passe du téléphone.</string>
-    <string name="lock_screen_button">Déverrouiller</string>
-</resources>

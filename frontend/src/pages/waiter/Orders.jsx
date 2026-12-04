@@ -10,11 +10,8 @@ import { useAuth } from '../../context/AuthContext'
 import OrderRestockModal from '../../components/OrderRestockModal'
 import AddItemsToOrderModal from '../../components/AddItemsToOrderModal'
 import { getOrderLocation } from '../../utils/orderDisplay'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function WaiterOrders() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => loadOrders())
   const { t } = usePreferences()
   const [orders, setOrders] = useState([])
   const [readyOrders, setReadyOrders] = useState([])

@@ -263,37 +263,31 @@
     touch-action: manipulation;
   }
 
-  .platform-business-list,
-  .record-list {
+  .platform-business-list {
     padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 
-  .platform-business-list > :first-child h1,
-  .record-list > :first-child h1 {
+  .platform-business-list > :first-child h1 {
     font-size: 1.5rem !important;
     line-height: 1.2 !important;
   }
 
-  .platform-business-list > :first-child p,
-  .record-list > :first-child p {
+  .platform-business-list > :first-child p {
     font-size: 0.9rem !important;
   }
 
-  .platform-business-filters,
-  .record-filters {
+  .platform-business-filters {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.65rem !important;
   }
 
-  .platform-business-filters > .relative,
-  .record-filters > .relative {
+  .platform-business-filters > .relative {
     grid-column: 1 / -1;
     min-width: 0 !important;
   }
 
-  .platform-business-filters > select,
-  .record-filters > select {
+  .platform-business-filters > select {
     width: 100%;
     min-width: 0;
     min-height: 2.9rem;
@@ -301,13 +295,11 @@
     font-size: 0.875rem !important;
   }
 
-  .platform-business-cards,
-  .record-cards {
+  .platform-business-cards {
     padding: 0 0.1rem;
   }
 
-  .platform-business-card,
-  .record-card {
+  .platform-business-card {
     overflow: hidden;
     box-shadow: 0 4px 14px rgba(15, 23, 42, 0.045);
   }
@@ -518,7 +510,7 @@
     font-size: 10.5px !important;
     letter-spacing: 0.12em !important;
     font-weight: 700 !important;
-    color: var(--brand-text) !important;
+    color: var(--brand-dark) !important;
   }
 
   /* ---- Cards & surfaces ------------------------------------ */

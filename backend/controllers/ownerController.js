@@ -284,36 +284,6 @@ export async function getUsers(req, res) {
   }
 }
 
-// Which account already uses this email or username (both are unique across BarFlow), as a
-// message the owner can act on. `exceptUserId` skips the account being edited.
-async function findTakenLogin({ email, username, businessId, exceptUserId = null }) {
-  const cleanEmail = String(email || '').trim()
-  const cleanUsername = String(username || '').trim()
-  if (!cleanEmail && !cleanUsername) return null
-  const { rows } = await query(
-    `SELECT u.email, u.username, u.role, u.business_id, u.is_active, b.name AS branch_name
-     FROM users u
-     LEFT JOIN branches b ON b.id = u.branch_id
-     WHERE ($1 <> '' AND LOWER(u.email) = LOWER($1)
-        OR $2 <> '' AND LOWER(u.username) = LOWER($2))
-       AND ($3::uuid IS NULL OR u.id <> $3::uuid)
-     LIMIT 1`,
-    [cleanEmail, cleanUsername, exceptUserId]
-  )
-  if (!rows.length) return null
-  const other = rows[0]
-  const field = cleanEmail && String(other.email || '').toLowerCase() === cleanEmail.toLowerCase() ? 'email' : 'username'
-  if (String(other.business_id) !== String(businessId)) {
-    return { field, error: `This ${field} is already used by another BarFlow account. Use a different ${field}.` }
-  }
-  if (String(other.role || '').toLowerCase() === 'owner') {
-    return { field, error: `This ${field} belongs to your own owner account. Each staff member needs their own ${field}.` }
-  }
-  const where = other.branch_name ? ` in the ${other.branch_name} branch` : ''
-  const state = other.is_active ? '' : ' It is deactivated: set the branch to "All branches" and the status filter to "Inactive" to find and activate it.'
-  return { field, error: `A staff account${where} already uses this ${field}.${state || ' Use a different one, or edit that account.'}` }
-}
-
 // POST /api/v1/owner/users
 export async function createUser(req, res) {
   try {
@@ -330,11 +300,6 @@ export async function createUser(req, res) {
     if (!businessId) {
       return res.status(400).json({ error: 'No business associated with this account.' })
     }
-
-    // Email and username are unique across all of BarFlow, not only this business, so the
-    // staff list can be empty and the address still taken. Say which one and where.
-    const taken = await findTakenLogin({ email, username, businessId })
-    if (taken) return res.status(409).json(taken)
 
     const passwordHash = await bcrypt.hash(password, 10)
 
@@ -446,10 +411,6 @@ export async function updateUser(req, res) {
     }
 
     const businessId = req.user?.businessId
-    if (email !== undefined || username !== undefined) {
-      const taken = await findTakenLogin({ email, username, businessId, exceptUserId: id })
-      if (taken) return res.status(409).json(taken)
-    }
     params.push(id, businessId)
     const { rows } = await query(
       `UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${idx} AND business_id = $${idx + 1} RETURNING id, full_name, email, username, role, is_active, salary, phone`,

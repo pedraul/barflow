@@ -5,27 +5,6 @@ import { LayoutDashboard, Briefcase, PlusCircle, RefreshCw, CreditCard, Users, B
 import { fetchPlatformStats, fetchBusinesses, fetchPlatformReports, fetchAdmins, createAdmin } from '../../api/endpoints'
 import { useToast } from '../../context/ToastContext'
 import { usePreferences, stripIcons } from '../../context/PreferencesContext'
-import MobileTabBar from '../../components/MobileTabBar'
-import AppPreferences from '../../components/AppPreferences'
-import BackButton from '../../components/BackButton'
-
-// Phone bottom tabs (the Menu tab opens the sidebar drawer) and the title shown in the
-// phone header for each section.
-const ADMIN_TABS = [
-  { path: '/admin/dashboard', label: 'Home', icon: <LayoutDashboard aria-hidden="true" /> },
-  { path: '/admin/businesses', label: 'Businesses', icon: <Briefcase aria-hidden="true" /> },
-  { path: '/admin/payments', label: 'Payments', icon: <CreditCard aria-hidden="true" /> },
-  { path: '/admin/users', label: 'Users', icon: <Users aria-hidden="true" /> },
-]
-const ADMIN_TITLES = {
-  '/admin/businesses': 'Businesses',
-  '/admin/plans': 'Subscriptions',
-  '/admin/payments': 'Payments',
-  '/admin/users': 'Users',
-  '/admin/reports': 'Reports',
-  '/admin/settings': 'Settings',
-  '/admin/backup': 'Backup & Restore',
-}
 
 const CURRENCY = 'RWF'
 const formatCurr = (v) => new Intl.NumberFormat('en-RW', { style: 'currency', currency: CURRENCY, minimumFractionDigits: 0 }).format(v || 0)
@@ -97,6 +76,14 @@ export default function SuperAdminDashboard() {
     localStorage.removeItem('auth_user')
     localStorage.removeItem('auth_permissions')
     navigate('/login')
+  }
+
+  const handleBack = () => {
+    if (location.pathname === '/admin/settings' || location.pathname.startsWith('/admin/settings/')) {
+      navigate('/admin/dashboard')
+      return
+    }
+    navigate(-1)
   }
 
   const handleCreateAdmin = async () => {
@@ -263,9 +250,6 @@ export default function SuperAdminDashboard() {
           </nav>
         </div>
 
-        {/* Phone drawer: language and theme (computers keep the floating switch) */}
-        <div className="drawer-preferences" onClick={(event) => event.stopPropagation()}><AppPreferences inline /></div>
-
         {/* Profile / Logout Footer Row */}
         <div className="p-4 border-t border-slate-950 bg-slate-950/40 space-y-3">
           <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2 text-xs font-bold text-slate-400 hover:text-red-400 rounded-lg hover:bg-red-500/5 transition">
@@ -278,18 +262,25 @@ export default function SuperAdminDashboard() {
         <div className="flex-1 flex flex-col h-screen overflow-hidden">
 
           {/* TOP SYSTEM HEAD NAVBAR */}
-          <header className="admin-topbar h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0">
-            <div className="flex items-center gap-4 min-w-0">
-              <span className="admin-back"><BackButton fallback="/admin/dashboard" /></span>
+          <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0">
+            <div className="flex items-center gap-4">
+              {(location.pathname === '/admin/settings' || location.pathname.startsWith('/admin/settings/')) && (
+                <button
+                  type="button"
+                  className="text-slate-500 hover:text-slate-800 transition flex items-center gap-1"
+                  onClick={handleBack}
+                  aria-label={t('Back')}
+                >
+                  {t('Back')}
+                </button>
+              )}
               <button
                 type="button"
-                className="admin-menu-button text-slate-500 hover:text-slate-800 transition"
+                className="text-slate-500 hover:text-slate-800 transition"
                 onClick={() => setMobileMenuOpen((open) => !open)}
                 aria-label={t('Toggle navigation')}
               ><Menu size={20} /></button>
-              {/* Phones: the section name, like the other app screens */}
-              <h1 className="admin-mobile-title">{t(ADMIN_TITLES[location.pathname] || 'Dashboard')}</h1>
-              <div className="admin-welcome flex flex-col">
+              <div className="flex flex-col">
                 <h1 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-2">
                   {t('Welcome back, Super Admin')}
                 </h1>
@@ -416,8 +407,6 @@ export default function SuperAdminDashboard() {
           </div>
         </div>
       )}
-
-      <MobileTabBar tabs={ADMIN_TABS} onMenu={() => setMobileMenuOpen((open) => !open)} menuOpen={mobileMenuOpen} />
     </div>
   )
 }
@@ -449,8 +438,7 @@ function Overview({ metrics, recentBusinesses, chartData, pendingVerification, e
       <div className="grid grid-cols-12 gap-6">
 
         {/* Table Area (7/12 width) */}
-        {/* min-w-0: let the card stay screen-width so the table scrolls inside it on phones */}
-        <div className="col-span-12 lg:col-span-8 min-w-0 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between">
+        <div className="col-span-12 lg:col-span-8 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col justify-between">
           <div>
             <div className="p-5 flex items-center justify-between border-b border-slate-100">
               <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
@@ -521,7 +509,7 @@ function Overview({ metrics, recentBusinesses, chartData, pendingVerification, e
         </div>
 
         {/* Chart Area (5/12 width) */}
-        <div className="col-span-12 lg:col-span-4 min-w-0 bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+        <div className="col-span-12 lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div className="flex items-center gap-2 font-bold text-sm text-slate-900">
               <span>{t('Subscription Revenue')}</span>

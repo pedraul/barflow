@@ -1,13 +1,10 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { fetchAccountantSales, fetchRefunds } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 
 export default function SalesRevenue() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [sales, setSales] = useState([])
   const [refunds, setRefunds] = useState([])

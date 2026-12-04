@@ -1,8 +1,0 @@
-<?xml version='1.0' encoding='utf-8'?>
-<resources>
-    <string name="lock_prompt_title">Fungura BarFlow</string>
-    <string name="lock_prompt_subtitle">Koresha igikumwe cyawe cyangwa ifunga rya telefoni yawe</string>
-    <string name="lock_screen_title">BarFlow irafunze</string>
-    <string name="lock_screen_message">Fungura ukoresheje igikumwe, isura, cyangwa PIN, ishusho cyangwa ijambo ry’ibanga rya telefoni.</string>
-    <string name="lock_screen_button">Fungura</string>
-</resources>

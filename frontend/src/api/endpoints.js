@@ -64,19 +64,13 @@ export async function fetchMySalaryStatus() {
   return data
 }
 
-// The server stores staff roles in lowercase ("kitchen", "bar"); the owner's Users page
-// offers "Kitchen", "Bar", ... and the server rejects those as sent.
-const withLowercaseRole = (payload) => (
-  payload && typeof payload.role === 'string' ? { ...payload, role: payload.role.toLowerCase() } : payload
-)
-
 export async function createUser(payload) {
-  const { data } = await api.post('/users', withLowercaseRole(payload))
+  const { data } = await api.post('/users', payload)
   return data
 }
 
 export async function updateUser(id, changes) {
-  const { data } = await api.patch(`/users/${id}`, withLowercaseRole(changes))
+  const { data } = await api.patch(`/users/${id}`, changes)
   return data
 }
 

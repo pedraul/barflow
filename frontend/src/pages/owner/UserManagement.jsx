@@ -1,36 +1,25 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useOwner } from '../../context/OwnerContext'
 import { X } from 'lucide-react'
 import { usePreferences } from '../../context/PreferencesContext'
-import Modal from '../../components/Modal'
-import { RecordActions, RecordBadge, RecordButton, RecordCard, RecordEmpty, RecordFab } from '../../components/RecordCard'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const ROLES = ['manager', 'accountant', 'waiter', 'kitchen', 'bar', 'operator']
 const fmt = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
 export default function UserManagement() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => loadUsers())
   const { t } = usePreferences()
-  const { fetchUsers, createUser, updateUser, deleteUser, resetUserPassword, fetchBranches, activeBranchId, loading } = useOwner()
+  const { fetchUsers, createUser, updateUser, deleteUser, resetUserPassword, fetchBranches, activeBranchId, setActiveBranchId, loading } = useOwner()
   const [users, setUsers] = useState([])
   const [branches, setBranches] = useState([])
   const [showModal, setShowModal] = useState(false)
   const [editingUser, setEditingUser] = useState(null)
   const [form, setForm] = useState({ username: '', fullName: '', email: '', phone: '', password: '', role: 'waiter', branch: '', salary: '', isActive: true, avatar: '' })
-  const [resetUser, setResetUser] = useState(null)
+  const [resetPwId, setResetPwId] = useState(null)
   const [newPassword, setNewPassword] = useState('')
-  const [pwError, setPwError] = useState('')
-  const [query, setQuery] = useState('')
-  const [roleFilter, setRoleFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
   const [message, setMessage] = useState('')
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
   const activeBranches = branches.filter((branch) => branch.isActive)
-  // The top-bar branch limits the list; say so, or an empty list looks like "no staff".
-  const shownBranch = activeBranchId !== 'all' ? branches.find((branch) => branch.id === activeBranchId)?.name : ''
   // The business's main branch: the one marked main, else one named "Main Branch", else the oldest.
   const mainBranch = activeBranches.find((b) => b.isMain)
     || activeBranches.find((b) => String(b.name || '').trim().toLowerCase() === 'main branch')
@@ -47,12 +36,7 @@ export default function UserManagement() {
   }, [activeBranchId])
 
   const loadUsers = async () => {
-    try {
-      setUsers(await fetchUsers())
-    } catch (e) {
-      console.error(e)
-      setMessage(`${t('Could not load the staff list.')} ${e.message || ''}`.trim())
-    }
+    try { setUsers(await fetchUsers()) } catch (e) { console.error(e) }
   }
 
   const openCreate = () => {
@@ -93,27 +77,20 @@ export default function UserManagement() {
       setMessage(editingUser ? t('User updated successfully.') : t('Employee created successfully.'))
     } catch (e) {
       // Show the error inside the modal; the page-level message is hidden behind it.
-      const message = e.message || t('Request failed')
-      setFormError(/already exists/i.test(message)
-        ? t('This email or username is already used by an account on BarFlow: in your business (another branch, a deactivated account or your own owner account) or in another business. Use a different email and username.')
-        : message)
+      setFormError(e.message || t('Request failed'))
     } finally {
       setSaving(false)
     }
   }
 
-  const handleResetPassword = async (e) => {
-    e.preventDefault()
-    if (!newPassword || newPassword.length < 6) { setPwError(t('Password must be at least 6 characters.')); return }
-    setPwError('')
+  const handleResetPassword = async (id) => {
+    if (!newPassword || newPassword.length < 6) { setMessage(t('Password must be at least 6 characters.')); return }
     try {
-      await resetUserPassword(resetUser.id, newPassword)
-      closeReset()
+      await resetUserPassword(id, newPassword)
+      setResetPwId(null); setNewPassword('')
       setMessage(t('Password reset successfully.'))
-    } catch (err) { setPwError(err.message || t('Request failed')) }
+    } catch (e) { setMessage(e.message) }
   }
-  const openReset = (u) => { setResetUser(u); setNewPassword(''); setPwError('') }
-  const closeReset = () => { setResetUser(null); setNewPassword(''); setPwError('') }
 
   const handleDelete = async (u) => {
     if (!window.confirm(`${t('Remove account for')} ${u.fullName || u.name}? ${t('Accounts with required order or other history will be deactivated instead.')}`)) return
@@ -132,56 +109,28 @@ export default function UserManagement() {
     } catch (e) { setMessage(e.message) }
   }
 
-  const isActive = (u) => u.isActive !== false
-  const roleText = (role) => (role ? t(role.charAt(0).toUpperCase() + role.slice(1)) : '—')
-  const visibleUsers = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    return users.filter((u) => {
-      if (roleFilter !== 'all' && u.role !== roleFilter) return false
-      if (statusFilter === 'active' && !isActive(u)) return false
-      if (statusFilter === 'inactive' && isActive(u)) return false
-      return !needle || [u.fullName, u.name, u.username, u.email, u.phone].some((v) => String(v || '').toLowerCase().includes(needle))
-    })
-  }, [users, query, roleFilter, statusFilter])
-  const statusBadge = (u) => <RecordBadge tone={isActive(u) ? 'emerald' : 'red'}>{isActive(u) ? t('Active') : t('Inactive')}</RecordBadge>
-
   return (
-    <div className="staff-registry-page record-list p-6 space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{t('Staff Registry')}</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            {users.length} {t('staff accounts')}
-            {shownBranch ? ` · ${t('Branch')}: ${shownBranch}` : ` · ${t('All branches')}`}
-          </p>
+    <div className="staff-registry-page p-6 space-y-6">
+      <div className="staff-registry-header flex justify-between items-center">
+        <div className="staff-registry-intro">
+          <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t('Owner workspace')}</p>
+          <h1 className="text-2xl font-black text-slate-900">{t('Staff Registry')}</h1>
+          <p className="text-sm text-slate-500">{t('Create, edit, activate/deactivate and reset passwords for all staff accounts.')}</p>
         </div>
-        <button type="button" onClick={openCreate} className="record-list-add px-4 py-2 text-sm bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition inline-flex items-center gap-2">
-          {t('Register New Employee')}
-        </button>
-      </div>
-
-      {/* Filters, as on the platform Businesses page */}
-      <div className="record-filters flex items-center gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-[220px]">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Search name, email, phone...')} aria-label={t('Search users')}
-            className="w-full pl-3 pr-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none" />
+        <div className="staff-registry-controls flex items-center gap-3">
+          <select value={activeBranchId} onChange={(e) => setActiveBranchId(e.target.value)} className="staff-registry-branch border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="all">{t('All branches')}</option>
+            {branches.filter((branch) => branch.name?.toLowerCase() !== 'main branch').map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+          </select>
+          <button onClick={openCreate} className="staff-registry-create flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg font-medium transition shadow-sm">
+            {t('Register New Employee')}
+          </button>
         </div>
-        {/* The branch is picked in the top bar, as on every owner page. */}
-        <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label={t('Role')} className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
-          <option value="all">{t('All roles')}</option>
-          {ROLES.map((r) => <option key={r} value={r}>{roleText(r)}</option>)}
-        </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label={t('Status')} className="px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-blue-500 outline-none">
-          <option value="all">{t('All statuses')}</option>
-          <option value="active">{t('Active')}</option>
-          <option value="inactive">{t('Inactive')}</option>
-        </select>
       </div>
 
       {message && <div className="p-4 bg-blue-50 border border-blue-200 text-blue-800 rounded-xl text-sm font-medium">{message}</div>}
 
-      {/* Computers: table */}
-      <div className="staff-registry-table-card hidden md:block bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div className="staff-registry-table-card bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         <div className="staff-registry-table-scroll overflow-x-auto">
           <table className="staff-registry-table w-full text-xs">
             <thead>
@@ -192,7 +141,7 @@ export default function UserManagement() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {visibleUsers.map((u) => (
+              {users.map((u) => (
                 <tr key={u.id} className="group hover:bg-slate-50 transition">
                   <td className="p-2 font-medium text-slate-900">{u.fullName || u.name}</td>
                   <td className="p-2 text-slate-600">{u.username || '—'}</td>
@@ -204,21 +153,33 @@ export default function UserManagement() {
                   <td className="p-2 text-slate-600">{u.branchName || u.branch || '—'}</td>
                   <td className="p-2 font-medium text-slate-900">{fmt(u.salary)}</td>
                   <td className="p-2">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-medium ${isActive(u) ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
-                      {isActive(u) ? t('Active') : t('Inactive')}
+                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-medium ${u.isActive !== false ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}`}>
+                      {u.isActive !== false ? t('Active') : t('Inactive')}
                     </span>
                   </td>
                   <td className="staff-registry-actions p-2">
                     <div className="flex items-center gap-2">
                       <button onClick={() => openEdit(u)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition" title={t('Edit')}>{t('Edit')}</button>
                       <button onClick={() => handleDelete(u)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition" title={t('Delete')}>{t('Delete')}</button>
-                      <button onClick={() => toggleStatus(u)} className={`p-1.5 rounded-lg transition ${isActive(u) ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}`} title={isActive(u) ? t('Deactivate') : t('Activate')}>{isActive(u) ? t('Deactivate') : t('Activate')}</button>
-                      <button onClick={() => openReset(u)} className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition" title={t('Reset password')}>{t('Reset password')}</button>
+                      <button onClick={() => toggleStatus(u)} className={`p-1.5 rounded-lg transition ${u.isActive !== false ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50'}`} title={u.isActive !== false ? t('Deactivate') : t('Activate')}>{u.isActive !== false ? t('Deactivate') : t('Activate')}</button>
+                      <button onClick={() => setResetPwId(resetPwId === u.id ? null : u.id)} className="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition" title={t('Reset password')}>{t('Reset password')}</button>
                     </div>
+                    {resetPwId === u.id && (
+                      <div className="flex items-center gap-2 mt-2">
+                        <input
+                          type="password"
+                          placeholder={t('New password (min 6 chars)')}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          className="flex-1 px-3 py-1.5 border border-slate-200 rounded-lg text-xs focus:outline-none focus:border-blue-500"
+                        />
+                        <button onClick={() => handleResetPassword(u.id)} className="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-medium hover:bg-blue-700 transition">{t('Apply')}</button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
-              {!visibleUsers.length && (
+              {!users.length && (
                 <tr><td colSpan={9} className="p-8 text-center text-slate-400">{t('No staff records found.')}</td></tr>
               )}
             </tbody>
@@ -226,63 +187,7 @@ export default function UserManagement() {
         </div>
       </div>
 
-      {/* Phones: cards, in the same format as the platform Businesses page */}
-      <div className="record-cards md:hidden space-y-3">
-        {!visibleUsers.length ? (
-          <RecordEmpty>{t('No staff records found.')}</RecordEmpty>
-        ) : visibleUsers.map((u) => (
-          <RecordCard
-            key={u.id}
-            title={u.fullName || u.name}
-            lines={[u.email, u.phone]}
-            badge={statusBadge(u)}
-            facts={[
-              { label: t('Role'), value: roleText(u.role) },
-              { label: t('Branch'), value: u.branchName || u.branch || '—' },
-              { label: t('Salary'), value: fmt(u.salary) },
-              { label: t('Username'), value: u.username || '—' },
-            ]}
-          >
-            <RecordActions first>
-              <RecordButton tone="blue" onClick={() => openEdit(u)}>{t('Edit')}</RecordButton>
-              <RecordButton tone="outline" onClick={() => openReset(u)}>{t('Reset password')}</RecordButton>
-            </RecordActions>
-            <RecordActions>
-              <RecordButton tone={isActive(u) ? 'amber' : 'emerald'} onClick={() => toggleStatus(u)}>{isActive(u) ? t('Deactivate') : t('Activate')}</RecordButton>
-              <RecordButton tone="red" onClick={() => handleDelete(u)}>{t('Delete')}</RecordButton>
-            </RecordActions>
-          </RecordCard>
-        ))}
-      </div>
-
       {loading && <p className="text-center text-slate-400">{t('Loading…')}</p>}
-
-      <RecordFab label={t('New employee')} onClick={openCreate} tone="blue" />
-
-      {resetUser && (
-        <Modal title={t('Reset password')} onClose={closeReset}>
-          <form onSubmit={handleResetPassword}>
-            <p>{t('Set a new password for')} <strong>{resetUser.fullName || resetUser.name}</strong>.</p>
-            <label className="mt-4 block">
-              <span className="block text-sm font-semibold text-slate-700 mb-1.5">{t('New password')}</span>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder={t('New password (min 6 chars)')}
-                autoComplete="new-password"
-                autoFocus
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-blue-500"
-              />
-            </label>
-            {pwError && <div role="alert" className="mt-3 p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg text-sm font-medium">{pwError}</div>}
-            <div className="owner-reset-actions mt-5 flex justify-end gap-3">
-              <button type="button" onClick={closeReset} className="px-4 py-2 border border-slate-200 text-slate-700 rounded-lg font-medium hover:bg-slate-50 transition">{t('Cancel')}</button>
-              <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 transition">{t('Save password')}</button>
-            </div>
-          </form>
-        </Modal>
-      )}
 
       {showModal && (
         <div className="owner-user-modal-backdrop fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowModal(false)}>

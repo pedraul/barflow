@@ -39,15 +39,6 @@ const ACCOUNTANT_LINKS = [
   ]},
 ]
 
-// Phone bottom tabs: the most used pages (the rest are in the Menu tab).
-const ACCOUNTANT_TABS = [
-  { path: '/accountant/', label: 'Home', icon: <LayoutDashboard size={22} /> },
-  { path: '/accountant/orders', label: 'Orders', icon: <ShoppingBag size={22} /> },
-  { path: '/accountant/payments', label: 'Payments', icon: <Receipt size={22} /> },
-  { path: '/accountant/reports', label: 'Reports', icon: <BarChart3 size={22} /> },
-]
-const ACCOUNTANT_ITEMS = ACCOUNTANT_LINKS.flatMap((section) => section.items)
-
 export default function AccountantLayout({ children }) {
   const navigate = useNavigate()
   const { logout, permissions } = useAuth()
@@ -81,7 +72,7 @@ export default function AccountantLayout({ children }) {
     </div>
   )
 
-  return <Layout sidebar={sidebar} links={ACCOUNTANT_ITEMS} tabs={ACCOUNTANT_TABS} logoutButton={
+  return <Layout sidebar={sidebar} logoutButton={
     <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')}>{t('Logout')}</button>
   }>
     {isAllBranchesView() && (

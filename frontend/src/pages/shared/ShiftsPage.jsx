@@ -4,7 +4,6 @@ import { useAuth } from '../../context/AuthContext'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { formatDuration } from '../../components/ShiftControl'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const ROLES = ['', 'Manager', 'Accountant', 'Waiter', 'Kitchen', 'Bar', 'Operator']
 const PERIODS = [
@@ -38,8 +37,6 @@ function rangeFor(period, customFrom, customTo) {
 
 /** Owner / Manager view of staff shifts and per-worker performance. */
 export default function ShiftsPage() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const { user } = useAuth()
   const { activeBranchId } = useOwner()

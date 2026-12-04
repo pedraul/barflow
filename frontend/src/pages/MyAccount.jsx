@@ -5,19 +5,13 @@ import { updateAvatar, fetchMySalaryStatus } from '../api/endpoints'
 import { useNavigate, useLocation } from 'react-router-dom'
 import MenuQRWidget from '../components/MenuQRWidget'
 import { usePreferences } from '../context/PreferencesContext'
-import { LogOut } from 'lucide-react'
 
 export default function MyAccount() {
   const { t } = usePreferences()
-  const { user, updateUser, logout } = useAuth()
+  const { user, updateUser } = useAuth()
   const { activeBranchId, branches, fetchBranches, setActiveBranchId } = useOwner()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-
-  const handleLogout = async () => {
-    await logout()
-    navigate('/login')
-  }
   const activeTab = (() => {
     if (pathname.startsWith('/account/security')) return 'security'
     if (pathname.startsWith('/account/notifications')) return 'notifications'
@@ -461,13 +455,6 @@ export default function MyAccount() {
           )}
         </section>
       )}
-
-      {/* Log out, at the bottom of the account page as in most phone apps. */}
-      <div className="account-logout">
-        <button type="button" className="account-logout-btn" onClick={handleLogout}>
-          <LogOut size={18} aria-hidden="true" /> {t('Logout')}
-        </button>
-      </div>
     </div>
   )
 }

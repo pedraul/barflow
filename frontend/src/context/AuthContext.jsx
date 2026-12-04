@@ -4,7 +4,6 @@ import { createContext, useContext, useState, useEffect } from 'react'
 import { logoutUser } from '../api/endpoints'
 import api from '../api/axios'
 import { clearAccountantBranch } from '../utils/accountantBranch'
-import { startLiveUpdates, stopLiveUpdates } from '../live/liveUpdates'
 
 const AuthContext = createContext(null)
 
@@ -58,12 +57,6 @@ export function AuthProvider({ children }) {
     } else {
       localStorage.removeItem('auth_token')
     }
-  }, [token])
-
-  // Follow live changes made by others in the business while signed in.
-  useEffect(() => {
-    if (token) startLiveUpdates(token)
-    else stopLiveUpdates()
   }, [token])
 
   useEffect(() => {

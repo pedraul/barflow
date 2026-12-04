@@ -2,14 +2,11 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchAccountantTaxes } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveTick } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 const taxValue = (value, t) => value == null ? t('Not tracked') : money(value)
 
 export default function Taxes() {
-  // Goes up when someone else in the business changes data, so the page reloads.
-  const liveTick = useLiveTick()
   const { t } = usePreferences()
   const navigate = useNavigate()
   const [taxes, setTaxes] = useState(null)
@@ -40,7 +37,7 @@ export default function Taxes() {
       })
       .finally(() => active && setLoading(false))
     return () => { active = false }
-  }, [liveTick])
+  }, [])
 
   return (
     <div className="page accountant-taxes">

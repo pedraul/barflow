@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function AuditLogViewer() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => loadLogs())
   const { t } = usePreferences()
   const { fetchAuditLogs, fetchAuditLogsExport, loading } = useOwner()
   const [logs, setLogs] = useState([])
@@ -47,10 +44,10 @@ export default function AuditLogViewer() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex gap-3 items-center flex-wrap">
-        <button onClick={() => handleExport('csv')} className="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white border border-transparent rounded-md px-3.5 py-1.5 cursor-pointer text-sm font-medium transition">
+        <button onClick={() => handleExport('csv')} className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white border border-transparent rounded-md px-3.5 py-1.5 cursor-pointer text-sm font-medium transition">
           {t('Export CSV')}
         </button>
-        <button onClick={() => handleExport('xls')} className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border border-transparent rounded-md px-3.5 py-1.5 cursor-pointer text-sm font-medium transition">
+        <button onClick={() => handleExport('xls')} className="inline-flex items-center gap-1.5 bg-blue-500 hover:bg-blue-600 text-white border border-transparent rounded-md px-3.5 py-1.5 cursor-pointer text-sm font-medium transition">
           {t('Export Excel')}
         </button>
         <button onClick={() => handleExport('json')} className="inline-flex items-center gap-1.5 bg-slate-700 hover:bg-slate-800 text-white border border-transparent rounded-md px-3.5 py-1.5 cursor-pointer text-sm font-medium transition">
@@ -77,7 +74,7 @@ export default function AuditLogViewer() {
             onChange={(e) => setFilters({ ...filters, userId: e.target.value })}
             className="px-2.5 py-1.5 border border-slate-300 rounded-md text-sm focus:outline-none focus:border-indigo-500" />
         </div>
-        <button onClick={handleFilter} className="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white border border-transparent rounded-md px-3.5 py-1.5 cursor-pointer text-sm font-medium transition">
+        <button onClick={handleFilter} className="inline-flex items-center gap-1.5 bg-blue-500 hover:bg-blue-600 text-white border border-transparent rounded-md px-3.5 py-1.5 cursor-pointer text-sm font-medium transition">
           {t('Apply Filters')}
         </button>
       </div>

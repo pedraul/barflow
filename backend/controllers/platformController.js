@@ -395,20 +395,6 @@ export async function setUnpaidBusinessAccess(req, res) {
 // SUBSCRIPTION PLANS
 // ============================================================
 
-// The admin sets only the annual price. Monthly is a twelfth of it and quarterly a quarter
-// (businesses are charged monthly × 3 for a quarter), with no extra discounts. Kept to
-// two decimals so the quarter comes back to annual ÷ 4 after rounding.
-function pricesFromAnnual(priceYearly) {
-  const yearly = Number(priceYearly)
-  if (!Number.isFinite(yearly) || yearly <= 0) return null
-  return {
-    priceYearly: Math.round(yearly * 100) / 100,
-    priceMonthly: Math.round((yearly / 12) * 100) / 100,
-    discountQuarterly: 0,
-    discountAnnually: 0,
-  }
-}
-
 export async function listPlans(req, res) {
   try {
     const { rows } = await query(
@@ -420,7 +406,6 @@ export async function listPlans(req, res) {
       name: p.name,
       description: p.description,
       priceMonthly: Number(p.price_monthly),
-      priceQuarterly: Math.round(Number(p.price_monthly) * 3 * (1 - Number(p.discount_quarterly ?? 8) / 100)),
       priceYearly: Number(p.price_yearly),
       discountQuarterly: Number(p.discount_quarterly ?? 8),
       discountAnnually: Number(p.discount_annually ?? 14),
@@ -434,12 +419,9 @@ export async function listPlans(req, res) {
 }
 
 export async function createPlan(req, res) {
-  const { name, description, features } = req.body
-  let { priceMonthly, priceYearly, discountQuarterly, discountAnnually } = req.body
+  const { name, description, priceMonthly, priceYearly, features, discountQuarterly, discountAnnually } = req.body
   if (!name) return res.status(400).json({ error: 'Plan name is required.' })
   const trimmedName = String(name).trim()
-  const derived = pricesFromAnnual(priceYearly)
-  if (derived) ({ priceMonthly, priceYearly, discountQuarterly, discountAnnually } = derived)
   try {
     const { rows: existing } = await query('SELECT id FROM subscription_plans WHERE LOWER(name) = $1', [trimmedName.toLowerCase()])
     if (existing.length) return res.status(409).json({ error: `${trimmedName} plan already exists. Edit it instead.` })
@@ -463,12 +445,8 @@ export async function createPlan(req, res) {
 
 export async function updatePlan(req, res) {
   const { id } = req.params
-  const { name, description, features, isActive } = req.body
-  let { priceMonthly, priceYearly, discountQuarterly, discountAnnually } = req.body
+  const { name, description, priceMonthly, priceYearly, features, isActive, discountQuarterly, discountAnnually } = req.body
   const trimmedName = name !== undefined ? String(name).trim() : undefined
-  // A new annual price sets the monthly and quarterly prices too.
-  const derived = pricesFromAnnual(priceYearly)
-  if (derived) ({ priceMonthly, priceYearly, discountQuarterly, discountAnnually } = derived)
   try {
     const { rows } = await query(
       `UPDATE subscription_plans SET
@@ -867,22 +845,6 @@ export async function createAdmin(req, res) {
   }
 }
 
-// The signed-in admin's current role, read from the table (the sign-in token can be out of date).
-async function requesterRole(req) {
-  if (!req.user?.id) return null
-  const { rows } = await query('SELECT role FROM platform_admins WHERE id = $1 AND is_active = TRUE LIMIT 1', [req.user.id])
-  return rows[0]?.role || null
-}
-
-// Active super admins other than this one. The platform always keeps at least one.
-async function otherActiveSuperAdmins(id) {
-  const { rows } = await query(
-    "SELECT COUNT(*)::int AS n FROM platform_admins WHERE role = 'super_admin' AND is_active = TRUE AND id <> $1",
-    [id]
-  )
-  return rows[0]?.n || 0
-}
-
 export async function updateAdmin(req, res) {
   const { id } = req.params
   const { name, email, role, phone, isActive, permissions } = req.body
@@ -890,20 +852,6 @@ export async function updateAdmin(req, res) {
     const { rows: existing } = await query('SELECT role FROM platform_admins WHERE id = $1 LIMIT 1', [id])
     if (!existing.length) return res.status(404).json({ error: 'Admin not found.' })
     const targetAdmin = existing[0]
-    if (isActive === false && String(req.user?.id) === String(id)) {
-      return res.status(400).json({ error: 'You cannot deactivate your own account.' })
-    }
-    // Deactivating a super admin or taking the role away: only a super admin may, and never the last one.
-    const removesSuperAdmin = targetAdmin.role === 'super_admin'
-      && (isActive === false || (role !== undefined && role !== 'super_admin'))
-    if (removesSuperAdmin) {
-      if (await requesterRole(req) !== 'super_admin') {
-        return res.status(403).json({ error: 'Only a super admin can deactivate or change another super admin.' })
-      }
-      if (await otherActiveSuperAdmins(id) === 0) {
-        return res.status(400).json({ error: 'There must always be at least one active super admin.' })
-      }
-    }
     const fields = []
     const params = []
     let i = 1
@@ -912,7 +860,13 @@ export async function updateAdmin(req, res) {
     add('email', email)
     add('role', role)
     add('phone', phone)
-    if (isActive !== undefined) add('is_active', Boolean(isActive))
+    if (isActive !== undefined) {
+      if (targetAdmin.role !== 'super_admin') {
+        add('is_active', isActive)
+      } else if (isActive) {
+        add('is_active', true)
+      }
+    }
     if (permissions !== undefined) { fields.push(`permissions = $${i++}`); params.push(JSON.stringify(permissions)) }
     if (!fields.length) return res.status(400).json({ error: 'No fields to update.' })
     fields.push('updated_at = NOW()')
@@ -947,16 +901,10 @@ export async function deleteAdmin(req, res) {
     const { rows: existing } = await query('SELECT role, email FROM platform_admins WHERE id = $1 LIMIT 1', [id])
     if (!existing.length) return res.status(404).json({ error: 'Admin not found.' })
     const targetAdmin = existing[0]
-    if (String(req.user?.id) === String(id)) return res.status(400).json({ error: 'You cannot delete your own account.' })
-    // A super admin can delete another super admin, as long as one active super admin remains.
     if (targetAdmin.role === 'super_admin') {
-      if (await requesterRole(req) !== 'super_admin') {
-        return res.status(403).json({ error: 'Only a super admin can delete another super admin.' })
-      }
-      if (await otherActiveSuperAdmins(id) === 0) {
-        return res.status(400).json({ error: 'There must always be at least one active super admin.' })
-      }
+      return res.status(400).json({ error: 'Super admin cannot be deleted.' })
     }
+    if (req.user?.id === id) return res.status(400).json({ error: 'You cannot delete your own account.' })
     const { rows } = await query('DELETE FROM platform_admins WHERE id = $1 RETURNING email', [id])
     if (!rows.length) return res.status(404).json({ error: 'Admin not found.' })
     await logPlatformActivity({ req, actorName: req.user?.name, action: `Deleted admin: ${rows[0].email}`, module: 'Users' })

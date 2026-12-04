@@ -3,14 +3,6 @@ import { fetchPlans, createPlan, updatePlan } from '../../api/endpoints'
 import { useToast } from '../../context/ToastContext'
 import { usePreferences } from '../../context/PreferencesContext'
 
-// The admin sets the annual price; monthly and quarterly follow from it (the server applies
-// the same split when the plan is saved, so every page charges the same amounts).
-const cyclePrices = (annual) => {
-  const yearly = Number(annual) || 0
-  return { monthly: Math.round(yearly / 12), quarterly: Math.round(yearly / 4), annually: Math.round(yearly) }
-}
-const formatRwf = (value) => `${Math.round(Number(value) || 0).toLocaleString()} RWF`
-
 export default function SubscriptionPlans() {
   const { showSuccess } = useToast()
   const { t } = usePreferences()
@@ -74,7 +66,7 @@ export default function SubscriptionPlans() {
       const payload = {
         name: form.name,
         description: form.description,
-        priceMonthly: Math.round((Number(form.priceYearly) / 12) * 100) / 100 || 0,
+        priceMonthly: Number(form.priceYearly) / 12 || 0,
         priceYearly: Number(form.priceYearly) || 0,
         discountQuarterly: 0,
         discountAnnually: 0,
@@ -158,24 +150,9 @@ export default function SubscriptionPlans() {
                   onChange={(e) => setForm({ ...form, priceYearly: e.target.value })}
                   className="w-full px-3 py-2 border border-indigo-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none bg-white font-semibold"
                   placeholder={t('e.g. 480000')}
-                  min="1"
                   required
                 />
               </div>
-              {/* Monthly and quarterly update as the annual price is typed. */}
-              <div className="mt-3 grid grid-cols-3 gap-2" aria-live="polite">
-                {[
-                  ['Monthly', cyclePrices(form.priceYearly).monthly],
-                  ['Quarterly', cyclePrices(form.priceYearly).quarterly],
-                  ['Annually', cyclePrices(form.priceYearly).annually],
-                ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-indigo-100 bg-white px-3 py-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t(label)}</p>
-                    <p className="mt-0.5 text-sm font-bold text-slate-900">{formatRwf(value)}</p>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-2 text-xs text-slate-500">{t('Calculated automatically from the annual price.')}</p>
             </div>
 
             <div>
@@ -203,7 +180,6 @@ export default function SubscriptionPlans() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {plans.map((plan) => {
           const annualPrice = plan.priceYearly || 0
-          const prices = cyclePrices(annualPrice)
 
           return (
             <div key={plan.id} className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between">
@@ -220,16 +196,6 @@ export default function SubscriptionPlans() {
 
                 <div className="mb-4 space-y-1">
                   <p className="text-2xl font-bold text-slate-900">{annualPrice.toLocaleString()} RWF <span className="text-xs font-normal text-slate-500">{t('/ year')}</span></p>
-                  <div className="grid grid-cols-2 gap-2 pt-2">
-                    <div className="rounded-lg bg-slate-50 px-3 py-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t('Monthly')}</p>
-                      <p className="mt-0.5 text-sm font-bold text-slate-800">{formatRwf(prices.monthly)}</p>
-                    </div>
-                    <div className="rounded-lg bg-slate-50 px-3 py-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{t('Quarterly')}</p>
-                      <p className="mt-0.5 text-sm font-bold text-slate-800">{formatRwf(prices.quarterly)}</p>
-                    </div>
-                  </div>
                 </div>
 
                 <ul className="space-y-2 mb-6">

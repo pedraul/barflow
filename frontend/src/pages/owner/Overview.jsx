@@ -2,14 +2,11 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 // Plain number formatter (no currency symbol)
 const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
 
 export default function Overview() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => loadData())
   const { t } = usePreferences()
   const { fetchReportSummary, fetchSubscription, fetchBranches, branches, activeBranchId, setActiveBranchId, loading } = useOwner()
   const navigate = useNavigate()

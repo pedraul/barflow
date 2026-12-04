@@ -159,8 +159,7 @@ router.post('/', authMiddleware, async (req, res) => {
         $1, $2, $3, crypt($4, gen_salt('bf')), $5, $6, $7
       )
       RETURNING id`,
-      // Roles are stored in lowercase (the user_role type); the owner's form sends "Kitchen", "Bar", ...
-      [name, email, phone, password, String(role).toLowerCase(), status === 'Active', salary, req.user.businessId, branchRows[0].id]
+      [name, email, phone, password, role, status === 'Active', salary, req.user.businessId, branchRows[0].id]
     )
 
     await logAudit({
@@ -273,7 +272,7 @@ router.patch('/:id', authMiddleware, async (req, res) => {
   if (name !== undefined) { fields.push(`full_name = $${i++}`); params.push(name) }
   if (email !== undefined) { fields.push(`email = $${i++}`); params.push(email) }
   if (phone !== undefined) { fields.push(`phone = $${i++}`); params.push(phone) }
-  if (role !== undefined) { fields.push(`role = $${i++}`); params.push(String(role).toLowerCase()) }
+  if (role !== undefined) { fields.push(`role = $${i++}`); params.push(role) }
   if (salary !== undefined) { fields.push(`salary = $${i++}`); params.push(salary) }
   if (bonus !== undefined) { fields.push(`bonus = $${i++}`); params.push(Number(bonus) || 0) }
   if (promotion !== undefined) { fields.push(`promotion = $${i++}`); params.push(String(promotion || '').slice(0, 255)) }

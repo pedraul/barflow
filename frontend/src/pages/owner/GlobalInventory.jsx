@@ -1,11 +1,8 @@
 import React, { useEffect, useState } from 'react'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function GlobalInventory() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => { loadInventory(); loadMovements() })
   const { t } = usePreferences()
   const { fetchGlobalInventory, fetchStockMovements, loading } = useOwner()
   const [inventory, setInventory] = useState([])

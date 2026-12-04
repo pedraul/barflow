@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { fetchStaffPermissions, updateStaffPermissions } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 /** Accessible on/off switch (a button, so global mobile input rules don't distort it). */
 function AccessSwitch({ checked, disabled, label, onChange }) {
@@ -28,8 +27,6 @@ const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).m
 
 /** Owner grants / revokes per-worker access. Each toggle saves immediately. */
 export default function StaffAccess() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [catalog, setCatalog] = useState([])
   const [users, setUsers] = useState([])

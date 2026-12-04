@@ -6,7 +6,6 @@ import Login from '../pages/platform/Login'
 import RegisterBusiness from '../pages/platform/RegisterBusiness'
 import RenewSubscription from '../pages/platform/RenewSubscription'
 import SuperAdminDashboard from '../pages/platform/SuperAdminDashboard'
-import HomeRedirect from '../components/HomeRedirect'
 import NotFoundPage from '../pages/NotFoundPage'
 import ForgotPassword from '../pages/auth/ForgotPassword'
 import ResetPassword from '../pages/auth/ResetPassword'
@@ -94,7 +93,7 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route element={<PageWrapper />}>
-      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
 
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -112,7 +111,7 @@ export default function AppRoutes() {
         </ProtectedRoute>
       } />
 
-      {/* Super Admin Platform Routes (website and mobile app) */}
+      {/* Super Admin Platform Routes */}
       <Route path="/admin/*" element={<SuperAdminDashboard />} />
 
       {/* Public Customer Ordering Flow (accessed by scanning a table QR code) */}
@@ -1020,12 +1019,9 @@ export default function AppRoutes() {
         path="/account/*"
         element={
           <ProtectedRoute>
-            {/* In the person's own frame (top bar, tabs, Menu with Logout). */}
-            <RoleLayout>
-              <ErrorBoundary>
-                <MyAccount />
-              </ErrorBoundary>
-            </RoleLayout>
+            <ErrorBoundary>
+              <MyAccount />
+            </ErrorBoundary>
           </ProtectedRoute>
         }
       />

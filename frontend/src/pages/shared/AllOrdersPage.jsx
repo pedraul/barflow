@@ -7,7 +7,6 @@ import OrderStatusBadge from '../../components/OrderStatusBadge'
 import OrderTableHeading, { orderTableText } from '../../components/OrderTableHeading'
 import { orderCardStyle } from '../../utils/orderStatus'
 import { getOrderLocation } from '../../utils/orderDisplay'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const ACTIVE_STATUSES = ['Open', 'Preparing', 'Ready', 'Served']
 const STATUS_TABS = [
@@ -50,8 +49,6 @@ function periodStart(period) {
  * Shared by waiters, kitchen and bar so everyone sees the full order flow.
  */
 export default function AllOrdersPage({ eyebrow = 'Orders' }) {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const { user } = useAuth()
   const [orders, setOrders] = useState([])

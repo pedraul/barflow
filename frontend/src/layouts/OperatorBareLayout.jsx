@@ -11,9 +11,7 @@ function OperatorFloatingTools() {
   const { has } = useMyGrants()
   const canManageStaff = has('create_employees') || has('edit_employees') || has('reset_passwords')
   return (
-    // On phones this sits in the right of the top bar (styles/app-shell.css), like the
-    // other roles' shift control, instead of floating over the page.
-    <div className="operator-floating-tools shift-control-slot" style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 50, display: 'flex', gap: 8, alignItems: 'center' }}>
+    <div style={{ position: 'fixed', right: 16, bottom: 16, zIndex: 50, display: 'flex', gap: 8, alignItems: 'center' }}>
       {canManageStaff && (
         <Link
           to="/staff"

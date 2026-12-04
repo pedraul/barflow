@@ -40,15 +40,6 @@ const MANAGER_LINKS = [
   ]},
 ]
 
-// Phone bottom tabs: the most used pages (the rest are in the Menu tab).
-const MANAGER_TABS = [
-  { path: '/manager/', label: 'Home', icon: <LayoutDashboard size={22} /> },
-  { path: '/manager/orders', label: 'Orders', icon: <ShoppingBag size={22} /> },
-  { path: '/manager/bar-menu', label: 'Bar menu', icon: <GlassWater size={22} /> },
-  { path: '/manager/reports', label: 'Reports', icon: <FileSpreadsheet size={22} /> },
-]
-const MANAGER_ITEMS = MANAGER_LINKS.flatMap((section) => section.items)
-
 export default function ManagerLayout({ children }) {
   const navigate = useNavigate()
   const { logout, permissions } = useAuth()
@@ -82,7 +73,7 @@ export default function ManagerLayout({ children }) {
     </div>
   )
 
-  return <Layout sidebar={sidebar} links={MANAGER_ITEMS} tabs={MANAGER_TABS} logoutButton={
+  return <Layout sidebar={sidebar} logoutButton={
     <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')}>{t('Logout')}</button>
   }>{children}</Layout>
 }

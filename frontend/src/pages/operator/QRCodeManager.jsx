@@ -6,11 +6,8 @@ import { useOwner } from '../../context/OwnerContext'
 import { buildTableMenuUrl } from '../../config/tableMenuUrl'
 import { createManagedTable, fetchManagedTables } from '../../api/endpoints'
 import useMyGrants from '../../hooks/useMyGrants'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function QRCodeManager() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => loadTables())
   const { t } = usePreferences()
   const { user } = useAuth()
   const { activeBranchId, branches, setActiveBranchId, fetchBranches, createBranch } = useOwner()

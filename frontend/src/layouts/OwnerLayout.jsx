@@ -9,8 +9,6 @@ import {
 import { SidebarLink } from '../components/ui/SharedComponents'
 import BranchBadge from '../components/BranchBadge'
 import BackButton from '../components/BackButton'
-import MobileTabBar, { pageTitleFor } from '../components/MobileTabBar'
-import AppPreferences from '../components/AppPreferences'
 import { usePreferences } from '../context/PreferencesContext'
 
 const OWNER_LINKS = [
@@ -42,16 +40,7 @@ const OWNER_LINKS = [
   ]},
 ]
 
-const ALLOWED_WITHOUT_SUBSCRIPTION = ['/owner/subscription', '/owner/renew', '/subscription-expired', '/account']
-
-// Phone bottom tabs: the owner's most used pages (the rest are in the Menu tab).
-const OWNER_TABS = [
-  { path: '/owner/', label: 'Home', icon: <LayoutDashboard size={22} />, perm: null },
-  { path: '/owner/revenue', label: 'Revenue', icon: <TrendingUp size={22} />, perm: 'canViewRevenue' },
-  { path: '/owner/stock', label: 'Stock', icon: <Package size={22} />, perm: null },
-  { path: '/owner/users', label: 'Users', icon: <Users size={22} />, perm: 'canManageUsers' },
-]
-const OWNER_ITEMS = OWNER_LINKS.flatMap((section) => section.items)
+const ALLOWED_WITHOUT_SUBSCRIPTION = ['/owner/subscription', '/owner/renew', '/subscription-expired']
 
 export default function OwnerLayout({ children }) {
   const { user, logout, permissions, updateUser } = useAuth()
@@ -193,7 +182,7 @@ export default function OwnerLayout({ children }) {
     )
   }
 
-  const isOwnerPath = pathname.startsWith('/owner') || pathname.startsWith('/dashboard/owner') || pathname.startsWith('/settings') || pathname.startsWith('/account')
+  const isOwnerPath = pathname.startsWith('/owner') || pathname.startsWith('/dashboard/owner') || pathname.startsWith('/settings')
   const standalonePaths = ['/settings', '/owner/subscription']
   const isStandalone = standalonePaths.some((p) => pathname.startsWith(p))
   const showSidebar = isOwnerPath && !isStandalone
@@ -220,10 +209,8 @@ export default function OwnerLayout({ children }) {
             >
               {mobileMenuOpen ? '✕' : '☰'}
             </button>
-            {/* No back arrow on a main tab page (phones); elsewhere it goes back. */}
             <BackButton fallback="/owner" />
             <div className="mobile-brand">{t('BarFlow')}</div>
-            <div className="mobile-page-title">{t(pageTitleFor(OWNER_ITEMS, pathname))}</div>
             <BranchBadge />
             <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')} style={{ marginLeft: 'auto' }}>{t('Logout')}</button>
           </header>
@@ -246,7 +233,6 @@ export default function OwnerLayout({ children }) {
               </div>
               {navLinks}
             </div>
-            <div className="drawer-preferences"><AppPreferences inline /></div>
             <div className="p-4 border-t border-slate-800">
               <button type="button" className="sidebar-link sidebar-logout w-full" onClick={handleLogout}>
                 <LogOut size={18} /> {t('Logout')}
@@ -280,13 +266,6 @@ export default function OwnerLayout({ children }) {
           </main>
         </div>
       </div>
-      {showSidebar && (
-        <MobileTabBar
-          tabs={OWNER_TABS.filter((tab) => user?.role === 'owner' || !tab.perm || permissions[tab.perm])}
-          menuOpen={mobileMenuOpen}
-          onMenu={() => setMobileMenuOpen((open) => !open)}
-        />
-      )}
     </div>
   )
 }

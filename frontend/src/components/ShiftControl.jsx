@@ -253,7 +253,7 @@ export default function ShiftControl({ compact = false, floating = false }) {
           onClick={handleStart}
           disabled={busy}
           title={t('Start shift')}
-          className="shift-btn-start inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+          className="shift-btn-start inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
         >
           <span className="shift-label">{busy ? t('Starting...') : compact ? t('Start') : t('Start shift')}</span>
         </button>

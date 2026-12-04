@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { fetchRefunds } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveTick } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 
 export default function Refunds() {
-  // Goes up when someone else in the business changes data, so the page reloads.
-  const liveTick = useLiveTick()
   const { t } = usePreferences()
   const [refunds, setRefunds] = useState([])
   const [loading, setLoading] = useState(true)
@@ -20,7 +17,7 @@ export default function Refunds() {
       .catch((err) => { if (active) { setRefunds([]); setError(err?.response?.data?.error || t('Unable to load refunds.')) } })
       .finally(() => active && setLoading(false))
     return () => { active = false }
-  }, [liveTick])
+  }, [])
 
   const total = refunds
     .filter((r) => String(r.status).toLowerCase() === 'approved')

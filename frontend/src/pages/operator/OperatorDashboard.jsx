@@ -2,8 +2,6 @@ import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
 import OrderTableHeading, { orderTableText, orderWaiterText } from '../../components/OrderTableHeading'
 import BackButton from '../../components/BackButton'
-import OperatorMobileNav from '../../components/OperatorMobileNav'
-import AppPreferences from '../../components/AppPreferences'
 import React, { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
@@ -15,8 +13,6 @@ import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, 
 import { SidebarLink, StatCard, OrderListItem, StepIcon, StepLine, QuickActionButton } from '../../components/ui/SharedComponents'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { isDrinkCategory } from '../../utils/orderStation'
-import { PUBLIC_APP_URL } from '../../config/publicAppUrl'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
@@ -31,8 +27,6 @@ function generatePaymentCode(order) {
 }
 
 export default function OperatorDashboard() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => { load(); loadStations() })
   const { t } = usePreferences()
   const { user, logout } = useAuth()
   const { activeBranchId } = useOwner()
@@ -123,7 +117,7 @@ export default function OperatorDashboard() {
 
   const buildReceiptHTML = (order) => {
     const paymentCode = generatePaymentCode(order)
-    const qrValue = `${PUBLIC_APP_URL}/payment?order=${order.id}&code=${paymentCode}`
+    const qrValue = `${window.location.origin}/payment?order=${order.id}&code=${paymentCode}`
     const rows = (order.items || []).map((item) => {
       const total = MONEY(item.lineTotal || item.price * item.quantity)
       return `<tr><td className="py-1.5 font-medium text-slate-800">${item.name}</td><td className="text-center">${item.quantity}</td><td className="text-right">${total}</td></tr>`
@@ -170,7 +164,7 @@ export default function OperatorDashboard() {
     const qrContainer = printContent.querySelector('#receipt-qr-' + order.id)
     if (qrContainer && window.QRCode) {
       const qr = new window.QRCode(qrContainer, {
-        text: `${PUBLIC_APP_URL}/payment?order=${order.id}&code=${generatePaymentCode(order)}`,
+        text: `${window.location.origin}/payment?order=${order.id}&code=${generatePaymentCode(order)}`,
         width: 64,
         height: 64,
         colorDark: '#0f172a',
@@ -193,16 +187,10 @@ export default function OperatorDashboard() {
     }
 
     setTimeout(() => {
-      // Remove the receipt once printing is done (the mobile app's print dialog doesn't block).
-      const cleanup = () => {
-        window.removeEventListener('afterprint', cleanup)
-        if (document.body.contains(printContent)) {
-          document.body.removeChild(printContent)
-        }
-      }
-      window.addEventListener('afterprint', cleanup)
-      window.setTimeout(cleanup, 60000)
       window.print()
+      if (document.body.contains(printContent)) {
+        document.body.removeChild(printContent)
+      }
     }, 500)
   }
 
@@ -259,11 +247,7 @@ export default function OperatorDashboard() {
         </button>
         <BackButton fallback="/operator/orders" />
         <div className="mobile-brand">BarFlow</div>
-        <div className="mobile-page-title">{t("Dashboard")}</div>
       </header>
-
-      {/* Phone bottom tabs (the Menu tab opens the drawer below) */}
-      <OperatorMobileNav menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} />
 
       {/* Desktop sidebar */}
       <aside className="operator-desktop-sidebar hidden md:flex w-64 bg-[#0B132B] text-slate-400 flex flex-col justify-between shrink-0">
@@ -279,9 +263,9 @@ export default function OperatorDashboard() {
             <div>
               <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("Order Management")}</p>
               <div className="space-y-1">
-                <SidebarLink icon={<FileText size={18} />} label={t("New Orders")} badge={currentStats.newOrders} badgeColor="bg-red-600 text-white" onClick={() => navigate('/operator/orders?tab=new')} />
-                <SidebarLink icon={<ChefHat size={18} />} label={t("Preparing")} badge={currentStats.preparing} badgeColor="bg-orange-700 text-white" onClick={() => navigate('/operator/orders?tab=preparing')} />
-                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Ready")} badge={currentStats.ready} badgeColor="bg-emerald-700 text-white" onClick={() => navigate('/operator/orders?tab=ready')} />
+                <SidebarLink icon={<FileText size={18} />} label={t("New Orders")} badge={currentStats.newOrders} badgeColor="bg-red-500 text-white" onClick={() => navigate('/operator/orders?tab=new')} />
+                <SidebarLink icon={<ChefHat size={18} />} label={t("Preparing")} badge={currentStats.preparing} badgeColor="bg-amber-500 text-white" onClick={() => navigate('/operator/orders?tab=preparing')} />
+                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Ready")} badge={currentStats.ready} badgeColor="bg-emerald-500 text-white" onClick={() => navigate('/operator/orders?tab=ready')} />
                 <SidebarLink icon={<FileText size={18} />} label={t("All Orders")} onClick={() => navigate('/operator/orders')} />
               </div>
             </div>
@@ -326,9 +310,9 @@ export default function OperatorDashboard() {
             <div>
               <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("Order Management")}</p>
               <div className="space-y-1">
-                <SidebarLink icon={<FileText size={18} />} label={t("New Orders")} badge={currentStats.newOrders} badgeColor="bg-red-600 text-white" onClick={() => navigate('/operator/orders?tab=new')} />
-                <SidebarLink icon={<ChefHat size={18} />} label={t("Preparing")} badge={currentStats.preparing} badgeColor="bg-orange-700 text-white" onClick={() => navigate('/operator/orders?tab=preparing')} />
-                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Ready")} badge={currentStats.ready} badgeColor="bg-emerald-700 text-white" onClick={() => navigate('/operator/orders?tab=ready')} />
+                <SidebarLink icon={<FileText size={18} />} label={t("New Orders")} badge={currentStats.newOrders} badgeColor="bg-red-500 text-white" onClick={() => navigate('/operator/orders?tab=new')} />
+                <SidebarLink icon={<ChefHat size={18} />} label={t("Preparing")} badge={currentStats.preparing} badgeColor="bg-amber-500 text-white" onClick={() => navigate('/operator/orders?tab=preparing')} />
+                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Ready")} badge={currentStats.ready} badgeColor="bg-emerald-500 text-white" onClick={() => navigate('/operator/orders?tab=ready')} />
                 <SidebarLink icon={<FileText size={18} />} label={t("All Orders")} onClick={() => navigate('/operator/orders')} />
               </div>
             </div>
@@ -350,7 +334,6 @@ export default function OperatorDashboard() {
           </nav>
         </div>
 
-        <div className="drawer-preferences" onClick={(event) => event.stopPropagation()}><AppPreferences inline /></div>
         <div className="p-4 border-t border-slate-800">
           <button onClick={handleLogout} className="flex items-center gap-3 px-3 py-2.5 text-red-400 hover:bg-red-950/30 rounded-lg font-medium transition w-full">
             <LogOut size={18} />{t("Logout")}</button>
@@ -565,7 +548,7 @@ export default function OperatorDashboard() {
             <section className="col-span-1 lg:col-span-4 bg-white border border-slate-200 rounded-xl p-4 shadow-sm space-y-4">
               <div className="flex items-center gap-2">
                 <h2 className="font-bold text-slate-900">{t("New Orders")}</h2>
-                <span className="bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{currentStats.newOrders}</span>
+                <span className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full">{currentStats.newOrders}</span>
               </div>
 
               <div className="space-y-4">

@@ -5,7 +5,6 @@ import autoTable from 'jspdf-autotable'
 import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} RWF`
 
@@ -18,8 +17,6 @@ const TABS = [
 ]
 
 export default function ManagerReports() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [activeTab, setActiveTab] = useState('stock')
   const [loading, setLoading] = useState(false)
@@ -208,12 +205,12 @@ export default function ManagerReports() {
 
         <div style={{ width: '100%', display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center', marginTop: '8px' }}>
           {activeTab === 'payrolls' && (
-            <div className="date-filter-row">
-              <label className="date-filter">
-              <span>{t('Month')}</span>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <label style={{ fontSize: '12px', color: '#475569', fontWeight: 600, whiteSpace: 'nowrap' }}>{t('Month')}</label>
               <select
                 value={payrollMonth}
                 onChange={(e) => setPayrollMonth(e.target.value)}
+                style={{ padding: '6px', borderRadius: '6px', border: '1px solid #cbd5e0', fontSize: '12px', height: '32px' }}
               >
                 <option value="">{t('All months')}</option>
                 {Array.from({ length: 12 }, (_, i) => {
@@ -222,25 +219,18 @@ export default function ManagerReports() {
                   return <option key={`${year}-${m}`} value={`${year}-${m}`}>{formatMonthLabel(`${year}-${m}`)}</option>
                 })}
               </select>
-              </label>
             </div>
           )}
           {activeTab === 'revenue' && (
-            <div className="date-filter-row">
-              <label className="date-filter" data-hint={t('Any date')}>
-                <span>{t('From')}</span>
-                <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-              </label>
-              <label className="date-filter" data-hint={t('Any date')}>
-                <span>{t('To')}</span>
-                <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
-              </label>
-              <button type="button" onClick={load} className="date-filter-apply">{t('Apply')}</button>
+            <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+              <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={{ padding: '6px', borderRadius: '6px', border: '1px solid #cbd5e0', fontSize: '12px', height: '32px' }} />
+              <input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={{ padding: '6px', borderRadius: '6px', border: '1px solid #cbd5e0', fontSize: '12px', height: '32px' }} />
+              <button onClick={load} style={{ padding: '6px 12px', fontSize: '12px', height: '32px' }} className="bg-slate-900 text-white rounded-md text-xs font-semibold">{t('Apply')}</button>
             </div>
           )}
           <div style={{ marginLeft: 'auto', display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
             <button onClick={exportPDF} style={{ padding: '6px 10px', fontSize: '11px', height: '32px' }} className="bg-red-600 text-white rounded-md text-xs font-semibold">{t('PDF')}</button>
-            <button onClick={exportCSV} style={{ padding: '6px 10px', fontSize: '11px', height: '32px' }} className="bg-emerald-700 text-white rounded-md text-xs font-semibold">{t('CSV')}</button>
+            <button onClick={exportCSV} style={{ padding: '6px 10px', fontSize: '11px', height: '32px' }} className="bg-emerald-600 text-white rounded-md text-xs font-semibold">{t('CSV')}</button>
             <button onClick={exportExcel} style={{ padding: '6px 10px', fontSize: '11px', height: '32px' }} className="bg-blue-600 text-white rounded-md text-xs font-semibold">{t('Excel')}</button>
           </div>
         </div>

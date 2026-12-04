@@ -8,7 +8,6 @@ import {
   ACCEPTED_DOCUMENTS, MAX_UPLOAD_BYTES, fileToBase64, formatBytes, isSpreadsheet,
   readSpreadsheet, saveBlob, toExpenseRows, toStatementRows,
 } from '../../utils/accountingFiles'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const CATEGORIES = ['Receipt', 'Invoice', 'Expense list', 'Bank statement', 'Mobile money statement', 'Tax document', 'Contract', 'Payroll', 'Other']
 const ACCOUNTS = ['Cash Till', 'Mobile Money', 'Bank / Card']
@@ -19,8 +18,6 @@ const readsAs = (category) => (category === 'Expense list' ? 'expenses'
   : ['Bank statement', 'Mobile money statement'].includes(category) ? 'statement' : null)
 
 export default function Documents() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const navigate = useNavigate()
   const [documents, setDocuments] = useState([])

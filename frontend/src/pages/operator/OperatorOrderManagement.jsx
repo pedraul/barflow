@@ -2,14 +2,11 @@ import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
 import OrderTableHeading, { orderTableText, orderWaiterText } from '../../components/OrderTableHeading'
 import BackButton from '../../components/BackButton'
-import OperatorMobileNav from '../../components/OperatorMobileNav'
-import AppPreferences from '../../components/AppPreferences'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { fetchOperatorOrders, fetchReadyOrders, routeOrder, updateOperatorOrderStatus, markOrderAsPaid } from '../../api/endpoints'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut, X } from 'lucide-react'
-import { useLiveRefresh } from '../../live/liveUpdates'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
 function SidebarLink({ icon, label, badge, badgeColor, status, active, onClick }) {
@@ -30,8 +27,6 @@ function SidebarLink({ icon, label, badge, badgeColor, status, active, onClick }
 }
 
 export default function OperatorOrderManagement() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -175,11 +170,7 @@ export default function OperatorOrderManagement() {
         </button>
         <BackButton fallback="/operator/orders" />
         <div className="mobile-brand">BarFlow</div>
-        <div className="mobile-page-title">{t("Order Management")}</div>
       </header>
-
-      {/* Phone bottom tabs (the Menu tab opens the drawer below) */}
-      <OperatorMobileNav menuOpen={mobileMenuOpen} onMenu={() => setMobileMenuOpen((open) => !open)} />
 
       {/* Desktop sidebar */}
       <aside className="operator-desktop-sidebar hidden md:flex w-64 bg-[#0B132B] text-slate-400 flex flex-col justify-between shrink-0">
@@ -195,10 +186,10 @@ export default function OperatorOrderManagement() {
             <div>
               <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("Order Management")}</p>
               <div className="space-y-1">
-                <SidebarLink icon={<FileText size={18} />} label={t("New Orders")} badge={newOrders.length} badgeColor="bg-red-600 text-white" active={activeTab === 'new'} onClick={() => setActiveTab('new')} />
-                <SidebarLink icon={<ChefHat size={18} />} label={t("Preparing")} badge={preparingOrders.length} badgeColor="bg-orange-700 text-white" active={activeTab === 'preparing'} onClick={() => setActiveTab('preparing')} />
-                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Ready")} badge={readyOrders?.length || 0} badgeColor="bg-emerald-700 text-white" active={activeTab === 'ready'} onClick={() => setActiveTab('ready')} />
-                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Completed")} badge={completedOrders.length} badgeColor="bg-slate-600 text-white" active={activeTab === 'completed'} onClick={() => setActiveTab('completed')} />
+                <SidebarLink icon={<FileText size={18} />} label={t("New Orders")} badge={newOrders.length} badgeColor="bg-red-500 text-white" active={activeTab === 'new'} onClick={() => setActiveTab('new')} />
+                <SidebarLink icon={<ChefHat size={18} />} label={t("Preparing")} badge={preparingOrders.length} badgeColor="bg-amber-500 text-white" active={activeTab === 'preparing'} onClick={() => setActiveTab('preparing')} />
+                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Ready")} badge={readyOrders?.length || 0} badgeColor="bg-emerald-500 text-white" active={activeTab === 'ready'} onClick={() => setActiveTab('ready')} />
+                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Completed")} badge={completedOrders.length} badgeColor="bg-slate-500 text-white" active={activeTab === 'completed'} onClick={() => setActiveTab('completed')} />
                 <SidebarLink icon={<FileText size={18} />} label={t("All Orders")} active={activeTab === 'all'} onClick={() => setActiveTab('all')} />
               </div>
             </div>
@@ -243,10 +234,10 @@ export default function OperatorOrderManagement() {
             <div>
               <p className="px-3 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">{t("Order Management")}</p>
               <div className="space-y-1">
-                <SidebarLink icon={<FileText size={18} />} label={t("New Orders")} badge={newOrders.length} badgeColor="bg-red-600 text-white" active={activeTab === 'new'} onClick={() => setActiveTab('new')} />
-                <SidebarLink icon={<ChefHat size={18} />} label={t("Preparing")} badge={preparingOrders.length} badgeColor="bg-orange-700 text-white" active={activeTab === 'preparing'} onClick={() => setActiveTab('preparing')} />
-                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Ready")} badge={readyOrders?.length || 0} badgeColor="bg-emerald-700 text-white" active={activeTab === 'ready'} onClick={() => setActiveTab('ready')} />
-                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Completed")} badge={completedOrders.length} badgeColor="bg-slate-600 text-white" active={activeTab === 'completed'} onClick={() => setActiveTab('completed')} />
+                <SidebarLink icon={<FileText size={18} />} label={t("New Orders")} badge={newOrders.length} badgeColor="bg-red-500 text-white" active={activeTab === 'new'} onClick={() => setActiveTab('new')} />
+                <SidebarLink icon={<ChefHat size={18} />} label={t("Preparing")} badge={preparingOrders.length} badgeColor="bg-amber-500 text-white" active={activeTab === 'preparing'} onClick={() => setActiveTab('preparing')} />
+                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Ready")} badge={readyOrders?.length || 0} badgeColor="bg-emerald-500 text-white" active={activeTab === 'ready'} onClick={() => setActiveTab('ready')} />
+                <SidebarLink icon={<CheckCircle2 size={18} />} label={t("Completed")} badge={completedOrders.length} badgeColor="bg-slate-500 text-white" active={activeTab === 'completed'} onClick={() => setActiveTab('completed')} />
                 <SidebarLink icon={<FileText size={18} />} label={t("All Orders")} active={activeTab === 'all'} onClick={() => setActiveTab('all')} />
               </div>
             </div>
@@ -268,7 +259,6 @@ export default function OperatorOrderManagement() {
           </nav>
         </div>
 
-        <div className="drawer-preferences" onClick={(event) => event.stopPropagation()}><AppPreferences inline /></div>
         <div className="p-4 border-t border-slate-800">
           <button onClick={() => { navigate('/login') }} className="flex items-center gap-3 px-3 py-2.5 text-red-400 hover:bg-red-950/30 rounded-lg font-medium transition w-full">
             <LogOut size={18} />{t("Logout")}</button>
@@ -298,7 +288,7 @@ export default function OperatorOrderManagement() {
 
         <main className="operator-main flex-1 overflow-y-auto p-6">
           <div className="bg-white border border-slate-200 rounded-xl shadow-sm">
-            <div className="operator-order-tabs flex border-b border-slate-200">
+            <div className="flex border-b border-slate-200">
               <button onClick={() => setActiveTab('new')} className={`px-6 py-3 text-sm font-semibold transition ${activeTab === 'new' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}>{t("New Orders (")}{newOrders.length})
               </button>
               <button onClick={() => setActiveTab('preparing')} className={`px-6 py-3 text-sm font-semibold transition ${activeTab === 'preparing' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}>{t("Preparing (")}{preparingOrders.length})

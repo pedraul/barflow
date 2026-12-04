@@ -6,7 +6,6 @@ import { getTwoFactorSettings, updateTwoFactorSettings } from '../../api/endpoin
 import QRCode from '../../components/QRCode'
 import { User, Database, CreditCard, ShieldCheck, Lock, RefreshCw, Settings, FileText, Menu, Wallet, Mail } from 'lucide-react'
 import AuditLogViewer from './AuditLogViewer'
-import { useGoBack } from '../../components/BackButton'
 import PaymentQRSettings from '../../components/PaymentQRSettings'
 import { usePreferences, stripIcons } from '../../context/PreferencesContext'
 
@@ -158,8 +157,9 @@ export default function SystemSettings() {
 
   const flash = (m) => { setMessage(m); setTimeout(() => setMessage(''), 4000) }
 
-  // The previous page; the dashboard only when there is none.
-  const goBack = useGoBack('/dashboard/owner')
+  const goBack = () => {
+    navigate('/dashboard/owner')
+  }
 
   const handleSaveAccount = async () => {
     try {
@@ -287,7 +287,7 @@ export default function SystemSettings() {
         {/* 2. TOP BANNER HEADER */}
         <header className="owner-settings-header h-16 bg-white border-b border-slate-200 flex items-center justify-between px-3 sm:px-6 shrink-0 shadow-xs">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-            <button onClick={goBack} className="h-10 px-3 text-sm font-semibold flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title={t('Back')}>
+            <button onClick={goBack} className="h-10 px-3 text-sm font-semibold flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title={t('Back to Dashboard')}>
               {t('Back')}
             </button>
             <button type="button" className="owner-settings-menu text-slate-600 hover:text-slate-900 transition">
@@ -306,7 +306,7 @@ export default function SystemSettings() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            <button onClick={goBack} className="hidden sm:flex h-10 px-3 text-sm font-semibold items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title={t('Back')}>
+            <button onClick={goBack} className="hidden sm:flex h-10 px-3 text-sm font-semibold items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title={t('Back to Dashboard')}>
               {t('Back')}
             </button>
             <div className="flex items-center gap-2.5 border-l pl-4 border-slate-200 cursor-pointer group">

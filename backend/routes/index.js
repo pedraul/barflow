@@ -25,7 +25,6 @@ import branchRoutes from './branchRoutes.js'
 import shiftRoutes from './shiftRoutes.js'
 import staffPermissionRoutes from './staffPermissionRoutes.js'
 import { seed } from '../seeders/seed.js'
-import { liveStream } from '../services/liveUpdates.js'
 
 const router = Router()
 
@@ -175,9 +174,6 @@ router.post('/audit-logs', async (req, res) => {
     res.status(500).json({ error: error.message })
   }
 })
-
-// Live updates: an open connection that says when someone else in the business changed data.
-router.get('/live', authMiddleware, liveStream)
 
 router.use('/auth', authRoutes)
 router.use('/users', userRoutes)

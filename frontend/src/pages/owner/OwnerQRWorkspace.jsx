@@ -3,7 +3,6 @@ import { useOwner } from '../../context/OwnerContext'
 import OrderRestockModal from '../../components/OrderRestockModal'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const LIFECYCLE = ['Open', 'Preparing', 'Ready', 'Served', 'Paid']
@@ -11,8 +10,6 @@ const LIFECYCLE = ['Open', 'Preparing', 'Ready', 'Served', 'Paid']
 const money = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
 export default function OwnerQRWorkspace() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const { fetchQROrders, fetchOrderHistory, activeBranchId, loading } = useOwner()
   const [orders, setOrders] = useState([])

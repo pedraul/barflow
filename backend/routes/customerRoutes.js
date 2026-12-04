@@ -132,8 +132,6 @@ router.post('/order', async (req, res) => {
     if (!branchId) {
       return res.status(400).json({ error: 'No active branch is configured for this QR order.' })
     }
-    // A customer order has no signed-in user: name the business so its screens update live.
-    res.locals.liveBusinessId = resolvedBusinessId
 
     // Quick dedupe: if a very recent open order for this table exists with
     // exactly the same product quantities, return it instead of creating a

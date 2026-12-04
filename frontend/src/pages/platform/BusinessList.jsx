@@ -327,18 +327,6 @@ export default function BusinessList() {
               <button type="button" onClick={() => setViewing(b)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t('View')}</button>
               <button type="button" onClick={() => openEdit(b)} className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">{t('Edit')}</button>
             </div>
-            {/* Same actions as the desktop table (verify, suspend/activate, delete). */}
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {!b.isVerified && !b.isSuspended && (
-                <button type="button" onClick={() => handleAction(b.id, 'verify')} disabled={actionLoading === `${b.id}-verify`} className="min-h-11 flex-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">{t('Verify business')}</button>
-              )}
-              {b.isSuspended ? (
-                <button type="button" onClick={() => handleAction(b.id, 'activate')} disabled={actionLoading === `${b.id}-activate`} className="min-h-11 flex-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50">{t('Activate')}</button>
-              ) : (
-                <button type="button" onClick={() => handleAction(b.id, 'suspend')} disabled={actionLoading === `${b.id}-suspend`} className="min-h-11 flex-1 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-50">{t('Suspend')}</button>
-              )}
-              <button type="button" onClick={() => handleDelete(b)} disabled={actionLoading === `${b.id}-delete`} className="min-h-11 flex-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50">{actionLoading === `${b.id}-delete` ? t('Deleting...') : t('Delete')}</button>
-            </div>
             <p className="mt-2 text-[11px] leading-4 text-slate-500">{t('Admin access is separate from the paid subscription.')}</p>
           </article>
         ))}
@@ -418,9 +406,8 @@ function IconBtn({ children, title, onClick, disabled, color }) {
   const { t } = usePreferences()
   const translatedTitle = t(title)
   return (
-    <button title={translatedTitle} aria-label={translatedTitle} onClick={onClick} disabled={disabled} className={`whitespace-nowrap rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold transition disabled:opacity-40 ${color}`}>
-      {/* No icon: show the action's name so the button is visible. */}
-      {children || translatedTitle}
+    <button title={translatedTitle} aria-label={translatedTitle} onClick={onClick} disabled={disabled} className={`p-1.5 rounded-lg transition disabled:opacity-40 ${color}`}>
+      {children}
     </button>
   )
 }

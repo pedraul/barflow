@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react'
 import { fetchAccountantPayments } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
-import { useLiveTick } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 
 export default function Payments() {
-  // Goes up when someone else in the business changes data, so the page reloads.
-  const liveTick = useLiveTick()
   const { t } = usePreferences()
   const [payments, setPayments] = useState([])
   const [loading, setLoading] = useState(true)
@@ -20,7 +17,7 @@ export default function Payments() {
       .catch((err) => { if (active) { setPayments([]); setError(err?.response?.data?.error || t('Unable to load payments.')) } })
       .finally(() => active && setLoading(false))
     return () => { active = false }
-  }, [liveTick])
+  }, [])
 
   const total = payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0)
   const byMethod = payments.reduce((acc, p) => {

@@ -4,7 +4,6 @@ import { getOrderLocation } from '../../utils/orderDisplay'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
 import { orderTableText, orderWaiterText } from '../../components/OrderTableHeading'
-import { useLiveRefresh } from '../../live/liveUpdates'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const SOURCE_OPTIONS = ['', 'qr', 'waiter']
@@ -15,8 +14,6 @@ const money = (v) =>
   }) + ' RWF'
 
 export default function AccountantOrders() {
-  // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
