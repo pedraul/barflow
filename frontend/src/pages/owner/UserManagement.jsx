@@ -28,10 +28,14 @@ export default function UserManagement() {
   const activeBranches = branches.filter((branch) => branch.isActive)
   // The top-bar branch limits the list; say so, or an empty list looks like "no staff".
   const shownBranch = activeBranchId !== 'all' ? branches.find((branch) => branch.id === activeBranchId)?.name : ''
-  // The branch the dropdown shows when the user hasn't picked one explicitly.
+  // The business's main branch: the one marked main, else one named "Main Branch", else the oldest.
+  const mainBranch = activeBranches.find((b) => b.isMain)
+    || activeBranches.find((b) => String(b.name || '').trim().toLowerCase() === 'main branch')
+    || activeBranches[0]
+  // The branch the dropdown shows when the user hasn't picked one: the top-bar branch, else the main branch.
   const defaultBranchId = activeBranchId !== 'all' && activeBranches.some((b) => b.id === activeBranchId)
     ? activeBranchId
-    : activeBranches.length === 1 ? activeBranches[0].id : ''
+    : mainBranch?.id || ''
   const selectedBranch = form.branch || defaultBranchId
 
   useEffect(() => {
@@ -314,10 +318,10 @@ export default function UserManagement() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{t(activeBranches.length ? 'Branch *' : 'Branch')}</label>
-                <select required={activeBranches.length > 0} value={selectedBranch} onChange={(e) => setForm({ ...form, branch: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500">
-                  <option value="">{activeBranches.length ? t('Select a branch') : t('Main Branch will be created automatically')}</option>
-                  {activeBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">{t('Branch')}</label>
+                <select value={selectedBranch} onChange={(e) => setForm({ ...form, branch: e.target.value })} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:border-blue-500">
+                  {!activeBranches.length && <option value="">{t('Main Branch will be created automatically')}</option>}
+                  {activeBranches.map((branch) => <option key={branch.id} value={branch.id}>{branch.id === mainBranch?.id ? `${branch.name} (${t('Main branch')})` : branch.name}</option>)}
                 </select>
               </div>
               <div>

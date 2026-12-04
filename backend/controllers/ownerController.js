@@ -340,7 +340,8 @@ export async function createUser(req, res) {
 
     let branchId = null
     const { rows: activeBranches } = await query(
-      `SELECT id, name FROM branches
+      `SELECT id, name, COALESCE((to_jsonb(b)->>'is_main')::boolean, FALSE) AS is_main
+       FROM branches b
        WHERE business_id = $1 AND COALESCE(is_active, TRUE) = TRUE
        ORDER BY created_at ASC`,
       [businessId]
@@ -356,8 +357,12 @@ export async function createUser(req, res) {
         return res.status(400).json({ error: 'Selected branch was not found in this business.' })
       }
     }
+    // No branch picked: the employee joins the main branch (the one marked main, else the
+    // one named "Main Branch", else the oldest).
     if (!branchId && activeBranches.length) {
-      return res.status(400).json({ error: 'A branch is required for this user role.' })
+      branchId = (activeBranches.find((item) => item.is_main)
+        || activeBranches.find((item) => item.name.trim().toLowerCase() === 'main branch')
+        || activeBranches[0]).id
     }
     if (!branchId) {
       const { rows: mainBranch } = await query(

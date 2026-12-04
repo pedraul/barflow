@@ -511,6 +511,8 @@ const entries = [
   ["Show password", "Erekana ijambo ry’ibanga", "Afficher le mot de passe"],
   ["Hide password", "Hisha ijambo ry’ibanga", "Masquer le mot de passe"],
   ["Back to business login", "Subira ku kwinjira kw’ubucuruzi", "Retour à la connexion entreprise"],
+  ["Main branch", "Ishami rikuru", "Succursale principale"],
+  ["Main Branch will be created automatically", "Ishami rikuru rizahita rishyirwaho", "La succursale principale sera créée automatiquement"],
   ["Platform admin sign in", "Kwinjira k’umuyobozi wa platform", "Connexion administrateur de la plateforme"],
   ["BarFlow — Order · Manage · Grow", "BarFlow — Tumiza · Cunga · Kura", "BarFlow — Commander · Gérer · Grandir"],
   // Phone bottom tab bar
