@@ -3,6 +3,7 @@ import authMiddleware from '../middleware/authMiddleware.js'
 import roleMiddleware from '../middleware/roleMiddleware.js'
 import { query } from '../config/database.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
+import { storeProductImage } from '../utils/productImage.js'
 
 const router = Router()
 
@@ -132,11 +133,13 @@ router.post('/', ...managerOnly, async (req, res) => {
     }
     const branchId = req.user?.branchId
     if (!branchId) return res.status(403).json({ error: 'This manager is not assigned to a branch.' })
+    // A picture given as a web link is downloaded and stored, so it shows on every screen.
+    const storedImage = await storeProductImage(imageUrl)
     const { rows } = await query(
       `INSERT INTO products (business_id, branch_id, name, category, selling_price, cost_price, stock_unit, low_stock_threshold, image_url, quantity)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, name, category, selling_price, cost_price, stock_unit, low_stock_threshold, image_url, quantity, is_active, created_at`,
-      [businessId, branchId, name, await reuseCategoryName(businessId, category), price, costPrice || 0, unit || 'unit', minStockLevel || 0, imageUrl || '', quantity || 0]
+      [businessId, branchId, name, await reuseCategoryName(businessId, category), price, costPrice || 0, unit || 'unit', minStockLevel || 0, storedImage, quantity || 0]
     )
     const p = rows[0]
     await query(
@@ -171,7 +174,7 @@ await logAudit({
       createdAt: p.created_at ? new Date(p.created_at).toISOString() : null,
     })
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    res.status(error.statusCode || 500).json({ error: error.message })
   }
 })
 
@@ -189,7 +192,18 @@ router.patch('/:id', ...managerOnly, async (req, res) => {
     if (costPrice !== undefined) { fields.push(`cost_price = $${idx++}`); params.push(costPrice) }
     if (unit !== undefined) { fields.push(`stock_unit = $${idx++}`); params.push(unit) }
     if (minStockLevel !== undefined) { fields.push(`low_stock_threshold = $${idx++}`); params.push(minStockLevel) }
-    if (imageUrl !== undefined) { fields.push(`image_url = $${idx++}`); params.push(imageUrl) }
+    if (imageUrl !== undefined) {
+      // A new web link is downloaded and stored (a bad link is refused with a reason). The
+      // picture the item already has is re-sent with every edit, so an old link that cannot
+      // be downloaded is kept rather than blocking the other changes.
+      const { rows: current } = await query('SELECT image_url FROM products WHERE id = $1 AND business_id = $2', [id, req.user?.businessId])
+      const currentImage = current[0]?.image_url || ''
+      const unchanged = current.length > 0 && currentImage === String(imageUrl || '').trim()
+      const storedImage = unchanged
+        ? await storeProductImage(imageUrl).catch(() => currentImage)
+        : await storeProductImage(imageUrl)
+      fields.push(`image_url = $${idx++}`); params.push(storedImage)
+    }
     if (quantity !== undefined && !req.user?.branchId) {
       return res.status(403).json({ error: 'This manager is not assigned to a branch.' })
     }
@@ -249,7 +263,7 @@ await logAudit({
       createdAt: p.created_at ? new Date(p.created_at).toISOString() : null,
     })
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    res.status(error.statusCode || 500).json({ error: error.message })
   }
 })
 
