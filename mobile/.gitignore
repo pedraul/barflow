@@ -1,3 +1,5 @@
 node_modules
 # Web build copied into the app by `npm run build`
 www
+# Signed install files from `npm run release` (shared with testers, not kept in GitHub)
+release

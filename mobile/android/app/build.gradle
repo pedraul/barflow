@@ -1,5 +1,14 @@
 apply plugin: 'com.android.application'
 
+// Release signing key. It is kept outside the project (the GitHub repository is public), in
+// <user folder>/BarFlow-signing/signing.properties, or the file named by BARFLOW_SIGNING.
+// Every release must be signed with the same key, or phones refuse to update the app.
+def signingFile = file(System.getenv('BARFLOW_SIGNING') ?: "${System.getProperty('user.home')}/BarFlow-signing/signing.properties")
+def signingProps = new Properties()
+if (signingFile.exists()) {
+    signingFile.withInputStream { signingProps.load(it) }
+}
+
 android {
     namespace = "com.barflow.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +16,9 @@ android {
         applicationId "com.barflow.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // `npm run release` passes a higher number each time, so phones accept it as an update.
+        versionCode((project.findProperty('barflowVersionCode') ?: '1').toString().toInteger())
+        versionName((project.findProperty('barflowVersionName') ?: '1.0').toString())
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,10 +26,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (signingProps['storeFile']) {
+                storeFile file(signingProps['storeFile'])
+                storePassword signingProps['storePassword']
+                keyAlias signingProps['keyAlias']
+                keyPassword signingProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            if (signingProps['storeFile']) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }
