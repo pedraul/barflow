@@ -8,8 +8,11 @@ import { useAuth } from '../../context/AuthContext'
 import * as api from '../../api/endpoints'
 import { StatCard } from '../../components/ui/SharedComponents'
 import { getOrderLocation } from '../../utils/orderDisplay'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function WaiterDashboard() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => loadReadyOrders())
   const { t } = usePreferences()
   const { user } = useAuth()
   const [waiterOrders, setWaiterOrders] = useState([])

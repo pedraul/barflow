@@ -6,8 +6,11 @@ import React, { useEffect, useState } from 'react'
 import * as api from '../../api/endpoints'
 import { useAuth } from '../../context/AuthContext'
 import { getOrderLocation } from '../../utils/orderDisplay'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 export default function WaiterOrderHistory() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => loadHistory())
   const { t } = usePreferences()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)

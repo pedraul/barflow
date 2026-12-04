@@ -16,6 +16,7 @@ import { SidebarLink, StatCard, OrderListItem, StepIcon, StepLine, QuickActionBu
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { isDrinkCategory } from '../../utils/orderStation'
 import { PUBLIC_APP_URL } from '../../config/publicAppUrl'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
@@ -30,6 +31,8 @@ function generatePaymentCode(order) {
 }
 
 export default function OperatorDashboard() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => { load(); loadStations() })
   const { t } = usePreferences()
   const { user, logout } = useAuth()
   const { activeBranchId } = useOwner()

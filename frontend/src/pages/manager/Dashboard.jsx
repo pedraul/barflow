@@ -6,10 +6,13 @@ import * as api from '../../api/endpoints'
 import { StatCard } from '../../components/ui/SharedComponents'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 
 export default function ManagerDashboard() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => fetchRevenue())
   const { t } = usePreferences()
   const { orders, refreshOrders, refreshing } = useOrders()
   const navigate = useNavigate()

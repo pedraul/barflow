@@ -6,9 +6,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { fetchOperatorRoutedReport } from '../../api/endpoints'
+import { useLiveRefresh } from '../../live/liveUpdates'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
 export default function OperatorReports() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load({ silent: true }))
   const { t } = usePreferences()
   const { logout } = useAuth()
   const navigate = useNavigate()

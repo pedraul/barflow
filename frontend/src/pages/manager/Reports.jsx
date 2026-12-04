@@ -5,6 +5,7 @@ import autoTable from 'jspdf-autotable'
 import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (value) => `${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} RWF`
 
@@ -17,6 +18,8 @@ const TABS = [
 ]
 
 export default function ManagerReports() {
+  // Reload when someone else in the business changes data (web or app).
+  useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [activeTab, setActiveTab] = useState('stock')
   const [loading, setLoading] = useState(false)
