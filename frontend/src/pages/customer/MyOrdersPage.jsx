@@ -1,19 +1,16 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import CustomerOrderSummary from '../../components/CustomerOrderSummary'
 import useMyCustomerOrders from '../../hooks/useMyCustomerOrders'
 import { untrackCustomerOrders } from '../../utils/customerOrderTracker'
-
-const money = (value) => `${Number(value || 0).toLocaleString('en-RW')} RWF`
-
-const clock = (value) => (value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
+import { CustomerReceipt, PaymentConfirmedNote } from './ReceiptPage'
 
 /**
  * Status of the orders this customer placed (tracked on their device).
- * A payment shows as confirmed once the table's waiter scanned the table; confirmed orders
- * disappear a little later. Re-scanning the table QR lands here.
+ * A payment shows as confirmed once the table's waiter scanned the table: the order stays on
+ * screen with its receipt, and disappears a little later. Re-scanning the table QR lands here.
  */
 export default function MyOrdersPage() {
   const { t } = usePreferences()
@@ -22,6 +19,8 @@ export default function MyOrdersPage() {
   const { businessId: ctxBusinessId, tableNumber: ctxTable } = useCustomer()
   const businessId = searchParams.get('businessId') || ctxBusinessId
   const { orders, confirmed, loaded, refresh } = useMyCustomerOrders(businessId)
+  // Receipts of confirmed orders are open; the customer can fold them away.
+  const [hiddenReceipts, setHiddenReceipts] = useState([])
   // Table just scanned; otherwise the table of this device's orders.
   const headerTable = searchParams.get('table') || [...orders, ...confirmed].find((o) => o.tableNumber)?.tableNumber || ctxTable
 
@@ -85,34 +84,37 @@ export default function MyOrdersPage() {
               </CustomerOrderSummary>
             ))}
 
-            {confirmed.map((order) => (
-              <article key={order.orderId} className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <h2 className="text-lg font-bold text-emerald-900">✓ {t('Payment confirmed')}</h2>
-                    <p className="text-sm text-emerald-800">
-                      {t('Order')} {String(order.orderNumber ?? '').padStart(3, '0')} · {money(order.total)}
-                    </p>
-                    <p className="mt-1 text-sm text-emerald-800">
-                      {t('Confirmed by')} <strong>{order.paymentConfirmedBy || order.waiterName || t('your waiter')}</strong>
-                      {order.paymentConfirmedAt ? ` ${t('at')} ${clock(order.paymentConfirmedAt)}` : ''}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+            {/* Confirmed by the waiter: the order stays on screen (progress, items, waiter) with its receipt. */}
+            {confirmed.map((order) => {
+              const receiptOpen = !hiddenReceipts.includes(order.orderId)
+              return (
+                <CustomerOrderSummary key={order.orderId} order={order}>
+                  <PaymentConfirmedNote
+                    amount={order.total}
+                    confirmedBy={order.paymentConfirmedBy || order.waiterName}
+                    confirmedAt={order.paymentConfirmedAt}
+                  />
+                  <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
                     <button
                       type="button"
+                      aria-expanded={receiptOpen}
                       className="rounded-lg bg-white px-4 py-2 font-semibold text-emerald-800 ring-1 ring-emerald-300 hover:bg-emerald-100"
-                      onClick={() => navigate(`/receipt/${order.orderId}`)}
-                    >{t('View receipt')}</button>
+                      onClick={() => setHiddenReceipts((list) => (receiptOpen ? [...list, order.orderId] : list.filter((id) => id !== order.orderId)))}
+                    >{receiptOpen ? t('Hide receipt') : t('Show receipt')}</button>
                     <button
                       type="button"
                       className="rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800"
                       onClick={() => { untrackCustomerOrders([order.orderId]); refresh() }}
                     >{t('Done')}</button>
                   </div>
-                </div>
-              </article>
-            ))}
+                  {receiptOpen && (
+                    <div className="customer-order-receipt-inline">
+                      <CustomerReceipt orderId={order.orderId} showOrder={false} printHere={false} />
+                    </div>
+                  )}
+                </CustomerOrderSummary>
+              )
+            })}
           </div>
         )}
       </main>

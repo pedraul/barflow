@@ -16,6 +16,8 @@ const STEP_ROW = { display: 'flex', gap: 4, margin: '16px 0', padding: 0, listSt
 const STEP_ITEM = { flex: '1 1 0', minWidth: 0 }
 const STEP_DOT = { display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, flexShrink: 0, borderRadius: 9999 }
 const stepIndex = (status) => (status === 'Paid' ? STEPS.length - 1 : Math.max(0, STEPS.findIndex((s) => s.key === status)))
+// A paid order keeps the status 'Paid': `progress` (from the server) says how far it really got.
+const progressOf = (order) => order.progress || order.status
 
 /**
  * A customer's order: table, number, time, total, progress (Received → Served), the items and
@@ -24,7 +26,7 @@ const stepIndex = (status) => (status === 'Paid' ? STEPS.length - 1 : Math.max(0
  */
 export default function CustomerOrderSummary({ order, children }) {
   const { t } = usePreferences()
-  const current = stepIndex(order.status)
+  const current = stepIndex(progressOf(order))
   const items = Array.isArray(order.items) ? order.items : []
   const created = order.createdAt ? new Date(order.createdAt) : null
 

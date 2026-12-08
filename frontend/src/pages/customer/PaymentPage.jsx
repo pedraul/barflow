@@ -553,9 +553,6 @@ export default function PaymentPage() {
           <div style={styles.receiptHeader}>
             <h1 style={styles.receiptTitle}>{t("Payment Successful!")}</h1>
           </div>
-          {receipt.waiterName && (
-            <p style={styles.thankYou}>{`✓ ${t("Payment confirmed by your waiter")} ${receipt.waiterName}`}</p>
-          )}
           {smsSent && (
             <p style={styles.smsSentText}>{t("📱 Receipt sent to your phone")}</p>
           )}

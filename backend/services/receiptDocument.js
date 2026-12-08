@@ -1,6 +1,7 @@
 import { query } from '../config/database.js'
 import { readReceiptSettings } from '../utils/receiptSettings.js'
 import { getOrderHistory } from './orderHistory.js'
+import { customerProgress, progressSourcesSql } from './orderWork.js'
 
 /**
  * Everything the business's receipt shows for one order: the business's details and receipt
@@ -20,7 +21,8 @@ export async function buildReceiptDocument(orderId) {
   const { rows } = await query(
     `SELECT o.id, o.order_number, o.table_number, o.table_name, o.source, o.order_type, o.status,
             o.subtotal, o.tax_amount, o.total_amount, o.created_at, o.completed_at, o.payment_method,
-            o.customer_name, o.customer_phone, o.payment_confirmed_at, o.business_id,
+            o.customer_name, o.customer_phone, o.payment_confirmed_at, o.business_id, o.station,
+            ${progressSourcesSql('o')},
             waiter.full_name AS waiter_name, confirmer.full_name AS confirmed_by_name,
             b.name AS business_name, b.description AS business_description, b.address AS business_address,
             b.city AS business_city, b.country AS business_country, b.contact_phone AS business_phone,
@@ -89,6 +91,9 @@ export async function buildReceiptDocument(orderId) {
   return {
     orderId: order.id,
     orderNumber: order.order_number,
+    status: order.status,
+    // How far the order got (Open → Preparing → Ready → Served): the customer sees it with the receipt.
+    progress: customerProgress(order),
     receiptNo,
     issuedAt: iso(payment?.paid_at) || iso(receipts[0]?.created_at) || iso(order.completed_at) || iso(order.created_at),
     currency: order.currency,

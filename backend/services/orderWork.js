@@ -35,6 +35,35 @@ export function prepStationsOf(order) {
 }
 
 /**
+ * SQL columns customerProgress() needs besides the order's status and station: the order's
+ * work entries and the statuses in its history (alias = the orders table alias).
+ */
+export function progressSourcesSql(alias = 'o') {
+  return `(SELECT COALESCE(json_agg(json_build_object('station', pw.station, 'stage', pw.stage, 'endedAt', pw.ended_at)), '[]'::json)
+             FROM order_work_log pw WHERE pw.order_id = ${alias}.id) AS progress_work,
+          (SELECT COALESCE(array_agg(DISTINCT ph.status::text), '{}')
+             FROM order_status_history ph WHERE ph.order_id = ${alias}.id) AS progress_statuses`
+}
+
+/**
+ * How far an order got, for the customer's progress steps: 'Open' (received), 'Preparing',
+ * 'Ready' or 'Served'. A paid order keeps the status 'Paid', so its work log and history say
+ * where it really is: delivered → Served; a station still preparing its part → Preparing;
+ * otherwise Ready — the kitchen / bar screens show a paid order as "awaiting pickup".
+ * `row` = an order row with status, station, progress_work and progress_statuses.
+ */
+export function customerProgress(row) {
+  const status = String(row?.status || '')
+  if (status !== 'Paid') return status
+  const work = Array.isArray(row.progress_work) ? row.progress_work : []
+  const seen = new Set(Array.isArray(row.progress_statuses) ? row.progress_statuses : [])
+  if (seen.has('Served') || work.some((w) => w.stage === 'serving')) return 'Served'
+  // A station that started its part before the payment can still press "ready".
+  const stillPreparing = work.some((w) => w.stage === 'preparing' && !w.endedAt)
+  return stillPreparing ? 'Preparing' : 'Ready'
+}
+
+/**
  * Which station a start / ready press is for. An order for one station can only be that
  * station; for an order going to both, it is the station the screen says (?station= or body),
  * else the worker's role, else the address it was called on (/api/bar or /api/kitchen).

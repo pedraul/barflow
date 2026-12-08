@@ -291,6 +291,9 @@ const entries = [
   ["who received it", "uwabyakiriye", "qui l’a reçu"],
   ["confirmed by", "byemejwe na", "confirmé par"],
   ["into the business account", "kuri konti y’ubucuruzi", "sur le compte de l’entreprise"],
+  ["Hide receipt", "Hisha inyemezabwishyu", "Masquer le reçu"],
+  ["Show receipt", "Erekana inyemezabwishyu", "Afficher le reçu"],
+  ["Loading your orders…", "Turimo kuzana ibyo watumije…", "Chargement de vos commandes…"],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))

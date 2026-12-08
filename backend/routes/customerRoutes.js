@@ -9,6 +9,7 @@ import { ensurePaymentMethodsColumn } from '../controllers/ownerController.js'
 import { pictureAddress, productPictureSql } from '../utils/productImage.js'
 import { buildReceiptDocument } from '../services/receiptDocument.js'
 import { orderLabel } from '../services/orderHistory.js'
+import { customerProgress, progressSourcesSql } from '../services/orderWork.js'
 
 const router = Router()
 
@@ -400,8 +401,9 @@ router.post('/orders/mine', async (req, res) => {
   try {
     const { rows } = await query(
       `SELECT o.id, o.order_number, o.status, o.total_amount, o.table_number, o.order_type, o.source, o.created_at,
-              o.payment_confirmed_at, w.full_name AS waiter_name, confirmer.full_name AS confirmed_by_name,
+              o.station, o.payment_confirmed_at, w.full_name AS waiter_name, confirmer.full_name AS confirmed_by_name,
               ${tableRegisteredSql('o')} AS table_registered,
+              ${progressSourcesSql('o')},
               (o.status = 'Paid' OR EXISTS (
                  SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.paid_at IS NOT NULL
                )) AS is_paid,
@@ -456,6 +458,8 @@ router.post('/orders/mine', async (req, res) => {
         orderId: o.id,
         orderNumber: o.order_number,
         status: o.status,
+        // Received → Preparing → Ready → Served, also for a paid order (see customerProgress)
+        progress: customerProgress(o),
         total: Number(o.total_amount),
         tableNumber: o.table_number,
         orderType: o.order_type,
