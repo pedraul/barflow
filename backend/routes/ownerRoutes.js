@@ -40,6 +40,7 @@ import {
   getRevenue,
   getRevenueLogs,
   getRevenueDetails,
+  getStockItem,
   getQROrders,
   getWaiters,
   getWaiterOrders,
@@ -107,6 +108,7 @@ router.get('/transfer/logs', ...ownerOnly, getTransferLogs)
 router.get('/revenue', ...ownerOnly, getRevenue)
 router.get('/revenue/logs', ...ownerOnly, getRevenueLogs)
 router.get('/revenue/details', ...ownerOnly, getRevenueDetails)
+router.get('/stock/:productId', ...ownerOnly, getStockItem)
 
 // ──────────────────────────────────────────────
 // 7. System Metrics & Export Data

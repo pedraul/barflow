@@ -17,6 +17,7 @@ import { getFinancialSummary } from '../services/financialSummaryService.js'
 import { normalizePaymentMethods, readPaymentMethods } from '../utils/paymentMethods.js'
 import { sealTransaction } from '../services/transactionLedger.js'
 import { getBranchContext } from '../middleware/branchContext.js'
+import { pictureAddress, productPictureSql } from '../utils/productImage.js'
 import { getTaxBreakdown } from '../utils/taxCalculator.js'
 import { initiateSalaryPayout } from '../services/salaryPayoutService.js'
 import {
@@ -1139,6 +1140,114 @@ export async function getRevenue(req, res) {
   }
 }
 
+// GET /api/v1/owner/stock/:productId?branchId=
+// One stock item in detail for the owner's Stock & Value page: the item, its stock and value
+// in each branch, what it sold, and its recent stock movements (who and when).
+export async function getStockItem(req, res) {
+  try {
+    const productId = String(req.params.productId || '')
+    if (!/^[0-9a-f-]{36}$/i.test(productId)) return res.status(404).json({ error: 'Item not found.' })
+    const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
+    const { rows: products } = await query(
+      `SELECT p.id, p.name, p.category, p.stock_unit, p.cost_price, p.selling_price, p.low_stock_threshold,
+              p.bottle_size, p.bottles_per_crate, p.expiry_date, p.created_at, p.is_active,
+              ${productPictureSql('p')} AS image_url, b.name AS branch_name
+       FROM products p
+       LEFT JOIN branches b ON b.id = p.branch_id
+       WHERE p.id = $1 AND p.business_id = $2`,
+      [productId, scope.businessId]
+    )
+    const product = products[0]
+    if (!product) return res.status(404).json({ error: 'Item not found.' })
+    const params = scope.branchId ? [productId, scope.branchId] : [productId]
+    const stockBranch = scope.branchId ? ' AND bs.branch_id = $2' : ''
+    const orderBranch = scope.branchId ? ' AND o.branch_id = $2' : ''
+    const movementBranch = scope.branchId ? ' AND m.branch_id = $2' : ''
+
+    const [{ rows: stock }, { rows: sales }, { rows: movements }] = await Promise.all([
+      query(
+        `SELECT bs.branch_id, b.name AS branch_name, bs.quantity, bs.updated_at
+         FROM branch_stock bs LEFT JOIN branches b ON b.id = bs.branch_id
+         WHERE bs.product_id = $1${stockBranch}
+         ORDER BY b.name`,
+        params
+      ),
+      query(
+        `SELECT COALESCE(SUM(oi.quantity) FILTER (WHERE o.created_at >= NOW() - INTERVAL '30 days'), 0) AS qty_30,
+                COALESCE(SUM(oi.line_total) FILTER (WHERE o.created_at >= NOW() - INTERVAL '30 days'), 0) AS revenue_30,
+                COALESCE(SUM(oi.quantity), 0) AS qty_all,
+                COALESCE(SUM(oi.line_total), 0) AS revenue_all,
+                MAX(o.created_at) AS last_sold_at
+         FROM order_items oi
+         JOIN orders o ON o.id = oi.order_id
+         WHERE oi.product_id = $1 AND o.status::text <> 'Cancelled'${orderBranch}`,
+        params
+      ),
+      query(
+        `SELECT m.movement_type, m.quantity_change, m.note, m.created_at, u.full_name AS created_by_name,
+                b.name AS branch_name
+         FROM stock_movements m
+         LEFT JOIN users u ON u.id = m.created_by
+         LEFT JOIN branches b ON b.id = m.branch_id
+         WHERE m.product_id = $1${movementBranch}
+         ORDER BY m.created_at DESC
+         LIMIT 30`,
+        params
+      ),
+    ])
+
+    const cost = Number(product.cost_price) || 0
+    const price = Number(product.selling_price) || 0
+    const quantity = stock.reduce((sum, row) => sum + (Number(row.quantity) || 0), 0)
+    const sale = sales[0] || {}
+    res.json({
+      productId: product.id,
+      name: product.name,
+      category: product.category || '',
+      unit: product.stock_unit || '',
+      branchName: product.branch_name || '',
+      imageUrl: pictureAddress(req, product.image_url),
+      isActive: product.is_active !== false,
+      costPrice: cost,
+      sellingPrice: price,
+      lowStockThreshold: product.low_stock_threshold == null ? null : Number(product.low_stock_threshold),
+      bottleSize: product.bottle_size || null,
+      bottlesPerCrate: product.bottles_per_crate == null ? null : Number(product.bottles_per_crate),
+      expiryDate: product.expiry_date || null,
+      createdAt: product.created_at,
+      quantity,
+      stockValue: quantity * cost,
+      potentialSales: quantity * price,
+      potentialProfit: quantity * (price - cost),
+      marginPercent: price > 0 ? Math.round(((price - cost) / price) * 1000) / 10 : null,
+      branches: stock.map((row) => ({
+        branchId: row.branch_id,
+        branchName: row.branch_name || '',
+        quantity: Number(row.quantity) || 0,
+        value: (Number(row.quantity) || 0) * cost,
+        updatedAt: row.updated_at,
+      })),
+      sales: {
+        quantityLast30Days: Number(sale.qty_30) || 0,
+        revenueLast30Days: Number(sale.revenue_30) || 0,
+        quantityAllTime: Number(sale.qty_all) || 0,
+        revenueAllTime: Number(sale.revenue_all) || 0,
+        lastSoldAt: sale.last_sold_at || null,
+      },
+      movements: movements.map((m) => ({
+        type: m.movement_type,
+        change: Number(m.quantity_change) || 0,
+        note: m.note || '',
+        at: m.created_at,
+        by: m.created_by_name || '',
+        branchName: m.branch_name || '',
+      })),
+    })
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+}
+
 // GET /api/v1/owner/revenue/details?view=received|awaiting|stock|pending|stock-value|sold
 // Records behind each card on the owner Revenue page.
 export async function getRevenueDetails(req, res) {
@@ -1189,7 +1298,8 @@ export async function getRevenueDetails(req, res) {
     if (view === 'stock' || view === 'stock-value') {
       const { rows } = await query(
         `SELECT p.id AS product_id, p.name, b.name AS branch_name, bs.quantity, p.cost_price, p.selling_price,
-                bs.quantity * p.cost_price AS value
+                bs.quantity * p.cost_price AS value, bs.branch_id, p.category, p.stock_unit,
+                p.low_stock_threshold, ${productPictureSql('p')} AS image_url
          FROM branch_stock bs
          JOIN products p ON p.id = bs.product_id
          LEFT JOIN branches b ON b.id = bs.branch_id
@@ -1204,8 +1314,14 @@ export async function getRevenueDetails(req, res) {
         kind: 'stock',
         rows: rows.map((r) => ({
           id: `${r.product_id}-${r.branch_name || ''}`,
+          productId: r.product_id,
+          branchId: r.branch_id,
           name: r.name,
           branchName: r.branch_name,
+          category: r.category || '',
+          unit: r.stock_unit || '',
+          lowStockThreshold: r.low_stock_threshold == null ? null : Number(r.low_stock_threshold),
+          imageUrl: pictureAddress(req, r.image_url),
           quantity: Number(r.quantity) || 0,
           costPrice: Number(r.cost_price) || 0,
           sellingPrice: Number(r.selling_price) || 0,

@@ -1,0 +1,283 @@
+/* Owner "Stock & Value" (OwnerStock.jsx): summary, item card grid and the item details panel.
+   Own class names on purpose: the app's general `.grid` / `grid-cols-*` and phone rules would
+   otherwise reshape these grids. */
+
+.stock-summary {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px;
+  margin: 0 !important;
+}
+@media (min-width: 1024px) { .stock-summary { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 16px; } }
+html .stock-summary strong.text-2xl { font-size: clamp(1.05rem, 4.6vw, 1.5rem) !important; }
+
+/* Search, category and sort share one row when there is room. */
+.stock-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.stock-search { flex: 2 1 260px; min-width: 0; }
+.stock-select { flex: 1 1 140px; width: auto !important; min-width: 0; }
+
+.stock-status-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.stock-filter {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 6px 8px 6px 12px !important;
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.stock-filter span {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  font-size: 12px;
+  text-align: center;
+}
+.stock-filter.is-active { border-color: #4f46e5; background: #4f46e5; color: #ffffff; }
+.stock-filter.is-active span { background: rgba(255, 255, 255, 0.25); }
+
+/* Item cards: 2 per row on phones, more on wider screens. */
+.stock-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px;
+  margin: 0 !important;
+}
+@media (min-width: 640px) { .stock-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 16px; } }
+@media (min-width: 1024px) { .stock-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+@media (min-width: 1280px) { .stock-grid { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }
+
+.stock-card {
+  display: flex !important;
+  flex-direction: column;
+  width: 100% !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #0f172a;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.stock-card:hover,
+.stock-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: #a5b4fc;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.1);
+  outline: none;
+}
+.stock-card-out { opacity: 0.78; }
+
+.stock-card-media { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: #f1f5f9; }
+/* The picture fills the same 4:3 box on every card, whatever its own size. */
+.stock-card-picture {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  width: 100% !important;
+  max-width: none !important;
+  height: 100% !important;
+  object-fit: cover;
+}
+.stock-picture-empty {
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #e0e7ff, #f1f5f9);
+  color: #4338ca;
+  font-size: 34px;
+  font-weight: 800;
+}
+.stock-card-media .stock-status { position: absolute; top: 8px; left: 8px; }
+
+.stock-status {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.stock-status-ok { background: #dcfce7; color: #166534; }
+.stock-status-low { background: #fef3c7; color: #92400e; }
+.stock-status-out { background: #fee2e2; color: #991b1b; }
+
+.stock-card-body { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px 12px; }
+.stock-card-name { font-size: 15px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.stock-card-meta { font-size: 12px; color: #64748b; overflow-wrap: anywhere; }
+.stock-card-qty { margin-top: 4px; font-size: 18px; font-weight: 800; }
+.stock-card-out .stock-card-qty { color: #b91c1c; font-size: 15px; }
+.stock-card-values {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 13px;
+  font-weight: 700;
+}
+.stock-card-values > span { display: flex; flex-direction: column; min-width: 0; }
+.stock-card-values > span:last-child { text-align: right; }
+.stock-card-values small { font-size: 11px; font-weight: 600; color: #64748b; }
+
+/* Item details panel */
+.stock-detail-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 12px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.6);
+}
+.stock-detail {
+  width: min(720px, 100%);
+  margin: auto 0;
+  padding: 18px;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
+}
+.stock-detail-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 16px; }
+.stock-detail-picture {
+  display: flex;
+  flex: 0 0 auto;
+  width: 88px;
+  height: 88px;
+  border-radius: 12px;
+  object-fit: cover;
+  background: #f1f5f9;
+}
+.stock-detail-picture.stock-picture-empty { font-size: 30px; }
+.stock-detail-title { flex: 1; min-width: 0; }
+.stock-detail-title h2 { margin: 0; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.stock-detail-title p { margin: 2px 0 6px; color: #64748b; font-size: 13px; }
+.stock-detail-close {
+  flex: 0 0 auto;
+  width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-size: 16px;
+  cursor: pointer;
+}
+.stock-detail-muted { margin: 0; color: #64748b; font-size: 14px; }
+.stock-detail-error { padding: 10px 12px; border-radius: 10px; background: #fef2f2; color: #991b1b; font-size: 14px; }
+
+.stock-figures {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px;
+  margin: 0 !important;
+}
+@media (min-width: 640px) { .stock-figures { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+.stock-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.stock-figure span { font-size: 12px; font-weight: 600; color: #64748b; }
+.stock-figure strong { font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.stock-figure small { font-size: 12px; color: #475569; }
+
+.stock-detail-section { margin-top: 18px; }
+.stock-detail-section h3 { margin: 0 0 8px; font-size: 15px; font-weight: 800; }
+.stock-detail-list, .stock-history { margin: 0; padding: 0; list-style: none; }
+.stock-detail-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 14px;
+}
+.stock-facts {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px 16px;
+  margin: 0 !important;
+}
+.stock-facts div { display: flex; flex-direction: column; }
+.stock-facts dt { font-size: 12px; color: #64748b; }
+.stock-facts dd { margin: 0; font-size: 14px; font-weight: 700; }
+.stock-history li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+.stock-history li > div { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.stock-history small { font-size: 12px; color: #64748b; }
+.stock-history-note { font-style: italic; }
+.stock-change-up { color: #15803d; font-weight: 800; }
+.stock-change-down { color: #b91c1c; font-weight: 800; }
+
+/* The app's phone rules (all text inherits one size, button padding, …) carry more weight than
+   the plain class names above; these keep the cards and panel as designed. */
+.stock-grid > button.stock-card { padding: 0 !important; min-height: 0 !important; border-radius: 14px !important; font-size: 13px !important; }
+.stock-grid .stock-card .stock-card-name { font-size: 15px !important; }
+.stock-grid .stock-card .stock-card-meta { font-size: 12px !important; }
+.stock-grid .stock-card .stock-card-qty { font-size: 18px !important; }
+.stock-grid .stock-card-out .stock-card-qty { font-size: 15px !important; }
+.stock-grid .stock-card .stock-card-values { font-size: 13px !important; }
+.stock-grid .stock-card .stock-card-values small { font-size: 11px !important; }
+.stock-grid .stock-card .stock-status,
+.stock-detail .stock-detail-head .stock-status { font-size: 11px !important; }
+.stock-detail .stock-figure span,
+.stock-detail .stock-facts dt,
+.stock-detail .stock-history small { font-size: 12px !important; }
+.stock-detail .stock-figure strong { font-size: 16px !important; }
+.stock-detail .stock-figure small { font-size: 12px !important; }
+.stock-detail .stock-detail-list li,
+.stock-detail .stock-history li > div,
+.stock-detail .stock-facts dd { font-size: 14px !important; }
+.stock-detail-head > button.stock-detail-close { min-height: 36px !important; border-radius: 999px !important; }
+
+/* Narrow cards: "Value" and "Sells at" on their own lines so prices never break. */
+@media (max-width: 639px) {
+  .stock-grid .stock-card .stock-card-values { flex-direction: column; gap: 3px; }
+  .stock-grid .stock-card .stock-card-values > span {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    text-align: left;
+    white-space: nowrap;
+  }
+}
+
+/* Dark mode */
+:root[data-theme='dark'] .stock-card,
+:root[data-theme='dark'] .stock-detail,
+:root[data-theme='dark'] .stock-filter { background: var(--surface, #0f172a); border-color: rgba(255, 255, 255, 0.12); color: #e2e8f0; }
+:root[data-theme='dark'] .stock-filter.is-active { background: #4f46e5; border-color: #4f46e5; color: #ffffff; }
+:root[data-theme='dark'] .stock-filter span { background: rgba(255, 255, 255, 0.12); }
+:root[data-theme='dark'] .stock-card-media,
+:root[data-theme='dark'] .stock-detail-picture { background: rgba(255, 255, 255, 0.06); }
+:root[data-theme='dark'] .stock-picture-empty { background: linear-gradient(135deg, #312e81, #1e293b); color: #c7d2fe; }
+:root[data-theme='dark'] .stock-card-values,
+:root[data-theme='dark'] .stock-detail-list li,
+:root[data-theme='dark'] .stock-history li { border-color: rgba(255, 255, 255, 0.08); }
+:root[data-theme='dark'] .stock-figure { background: rgba(255, 255, 255, 0.04); border-color: rgba(255, 255, 255, 0.1); }
+:root[data-theme='dark'] .stock-detail-close { background: rgba(255, 255, 255, 0.1); color: #e2e8f0; }
+:root[data-theme='dark'] .stock-card-meta,
+:root[data-theme='dark'] .stock-card-values small,
+:root[data-theme='dark'] .stock-figure span,
+:root[data-theme='dark'] .stock-facts dt,
+:root[data-theme='dark'] .stock-history small,
+:root[data-theme='dark'] .stock-detail-title p { color: #94a3b8; }
