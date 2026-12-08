@@ -294,6 +294,9 @@ const entries = [
   ["Hide receipt", "Hisha inyemezabwishyu", "Masquer le reçu"],
   ["Show receipt", "Erekana inyemezabwishyu", "Afficher le reçu"],
   ["Loading your orders…", "Turimo kuzana ibyo watumije…", "Chargement de vos commandes…"],
+  ["Add more from the menu", "Ongeraho ibindi biri kuri menu", "Ajouter d’autres articles du menu"],
+  ["Tap Add to put an item in your cart.", "Kanda Ongeraho kugira ngo ushyire ikintu mu gitebo cyawe.", "Touchez Ajouter pour mettre un article dans votre panier."],
+  ["Add items from the menu below.", "Ongeraho ibintu biri kuri menu iri hepfo.", "Ajoutez des articles depuis le menu ci-dessous."],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))

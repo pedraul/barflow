@@ -282,6 +282,8 @@ export function CustomerProvider({ children }) {
         cart,
         tableNumber,
         businessId,
+        // The customer's branch (from the scanned QR / menu), so other pages load the same menu.
+        branchId,
         currentOrder,
         deferredOrder,
         menu,

@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
 import { fetchOrdersByTable, addItemsToCustomerOrder } from '../../api/endpoints'
 import CustomerAddItemsModal from '../../components/CustomerAddItemsModal'
+import CustomerCartMenu from '../../components/CustomerCartMenu'
 
 export default function CartPage() {
   const { t } = usePreferences()
@@ -13,7 +14,7 @@ export default function CartPage() {
   const {
     cart, updateQuantity, removeFromCart, getCartTotal, getCartCount, placeOrder,
     currentOrder, deferredOrder, placeDeferredOrder, clearDeferredOrder, setCurrentOrder,
-    tableNumber, businessId, branchId
+    setDeferredOrder, resetSession, tableNumber, businessId, branchId
   } = useCustomer()
   const [ordering, setOrdering] = useState(false)
   const [error, setError] = useState(null)
@@ -24,6 +25,8 @@ export default function CartPage() {
   const menuQuery = new URLSearchParams({ table: String(tableNumber || '1') })
   if (businessId) menuQuery.set('businessId', businessId)
   if (branchId) menuQuery.set('branchId', branchId)
+  // browse=1: open the menu itself (with open orders, a table link would land on My orders).
+  menuQuery.set('browse', '1')
   const menuPath = `/menu?${menuQuery.toString()}`
 
   const reloadOrder = async (orderId) => {
@@ -166,20 +169,8 @@ export default function CartPage() {
     }
   }
 
-  if (cart.length === 0) {
-    return (
-      <div className="customer-cart-page" style={styles.container}>
-        <div style={styles.emptyContainer}>
-          <h2 style={styles.emptyTitle}>{t("Your Cart is Empty")}</h2>
-          <p style={styles.emptyText}>{t("Browse the menu and add some items!")}</p>
-          <button
-            style={styles.primaryBtn}
-            onClick={() => navigate(menuPath)}
-          >{t("Browse Menu")}</button>
-        </div>
-      </div>
-    )
-  }
+  // "Add Items": the menu is on this page, under the cart.
+  const showMenu = () => document.getElementById('cart-menu')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
   return (
     <div className="customer-cart-page" style={styles.container}>
@@ -190,6 +181,13 @@ export default function CartPage() {
         <div style={styles.headerSpacer}></div>
       </div>
 
+      {cart.length === 0 ? (
+        <div className="customer-cart-empty">
+          <h2>{t("Your Cart is Empty")}</h2>
+          <p>{t("Add items from the menu below.")}</p>
+        </div>
+      ) : (
+      <>
       <div className="customer-cart-layout" style={{ display: 'flex', gap: 20, alignItems: 'flex-start' }}>
         <div className="customer-cart-items" style={{ flex: 1 }}>
           <div className="customer-cart-table-header" style={styles.tableHeader}>
@@ -249,7 +247,7 @@ export default function CartPage() {
             <div style={{ fontWeight: 600, marginBottom: 6 }}>{t("Special Instructions")}</div>
             <textarea placeholder={t("No special instructions")} className="customer-cart-instructions" style={{ width: '100%', minHeight: 56, padding: 10, borderRadius: 8, border: '1px solid #dee2e6' }} />
             <div style={{ marginTop: 8 }}>
-              <button style={{ ...styles.primaryBtn, padding: '8px 12px' }} onClick={() => navigate(menuPath)}>{t("Add Items")}</button>
+              <button style={{ ...styles.primaryBtn, padding: '8px 12px' }} onClick={showMenu}>{t("Add Items")}</button>
             </div>
           </div>
         </div>
@@ -281,14 +279,16 @@ export default function CartPage() {
         </aside>
       </div>
 
-      
-
       {error && (
         <div style={styles.errorBox}>
           {t(error)}
         </div>
       )}
+      </>
+      )}
 
+      {/* The menu stays on the cart page: add items without going back. */}
+      <CustomerCartMenu id="cart-menu" />
     </div>
   )
 }
