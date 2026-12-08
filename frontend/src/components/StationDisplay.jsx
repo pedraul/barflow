@@ -7,6 +7,9 @@ import { usePreferences } from '../context/PreferencesContext'
 import OrderTableHeading from './OrderTableHeading'
 import { orderCardStyle, orderStatusColors } from '../utils/orderStatus'
 import { useLiveRefresh } from '../live/liveUpdates'
+import OrderWorkInfo from './OrderWorkInfo'
+import OrderHistory from './OrderHistory'
+import { stationState, useNow } from '../utils/orderWork'
 
 function formatCurrency(amount) {
   return 'RWF ' + Number(amount).toLocaleString('en-US', {
@@ -44,7 +47,11 @@ export default function StationDisplay({
   startLabel = '▶ Start Preparing',
   readyLabel = '✓ Mark as Ready',
   showImage = false,
+  station: stationProp,
 }) {
+  // 'kitchen' or 'bar': the part of an order this screen prepares (orders can go to both).
+  const station = stationProp || (String(stationLabel).toLowerCase() === 'bar' ? 'bar' : 'kitchen')
+  const now = useNow(1000)
   // Reload when someone else in the business changes data (web or app).
   useLiveRefresh(() => loadOrders())
   const { user } = useAuth()
@@ -92,7 +99,7 @@ export default function StationDisplay({
 
   const handleStart = async (id) => {
     try {
-      await api.startPreparing(id, branchId)
+      await api.startPreparing(id, branchId, station)
       loadOrders()
     } catch (err) {
       alert(`${t('Error:')} ${err.message}`)
@@ -101,7 +108,7 @@ export default function StationDisplay({
 
   const handleReady = async (id) => {
     try {
-      await api.markAsReady(id, branchId)
+      await api.markAsReady(id, branchId, station)
       loadOrders()
     } catch (err) {
       alert(`${t('Error:')} ${err.message}`)
@@ -117,8 +124,10 @@ export default function StationDisplay({
     )
   }
 
-  const newOrders = orders.filter((o) => o.status === 'Open')
-  const preparingOrders = orders.filter((o) => o.status === 'Preparing')
+  // An order going to both stations stays 'Preparing' until both finished: here it is new
+  // until this station starts, and 'waiting for the other station' once this part is done.
+  const newOrders = orders.filter((o) => o.status === 'Open' || (o.status === 'Preparing' && stationState(o, station) === 'new'))
+  const preparingOrders = orders.filter((o) => o.status === 'Preparing' && stationState(o, station) !== 'new')
   const readyOrders = orders.filter((o) => o.status === 'Ready')
   const paidOrders = orders.filter((o) => o.status === 'Paid')
 
@@ -163,6 +172,8 @@ export default function StationDisplay({
       <div style={styles.itemsList}>
         {order.items.map((item, idx) => renderItem(item, idx))}
       </div>
+      <OrderWorkInfo order={order} now={now} station={station} />
+      <OrderHistory orderId={order.id} />
       <div style={styles.orderTotalRow}>
         <span style={styles.orderTotalLabel}>{t('Total')}</span>
         <span style={styles.orderTotalValue}>{formatCurrency(order.total || 0)}</span>
@@ -237,9 +248,15 @@ export default function StationDisplay({
               renderOrderCard(
                 idx + 1,
                 order,
-                <button style={{ ...styles.readyBtn, backgroundColor: '#28a745' }} onClick={() => handleReady(order.id)}>
-                  {t(readyLabel)}
-                </button>
+                stationState(order, station) === 'done' ? (
+                  <div style={{ ...styles.readyLabel, fontSize: '15px', color: '#b45309' }}>
+                    {t('Your part is ready — waiting for the other station')}
+                  </div>
+                ) : (
+                  <button style={{ ...styles.readyBtn, backgroundColor: '#28a745' }} onClick={() => handleReady(order.id)}>
+                    {t(readyLabel)}
+                  </button>
+                )
               )
             )}
           </div>
@@ -259,6 +276,8 @@ export default function StationDisplay({
                 <div style={styles.itemsList}>
                   {order.items.map((item, idx) => renderItem(item, idx))}
                 </div>
+                <OrderWorkInfo order={order} now={now} station={station} />
+      <OrderHistory orderId={order.id} />
                 <div style={styles.orderTotalRow}>
                   <span style={styles.orderTotalLabel}>{t('Total')}</span>
                   <span style={styles.orderTotalValue}>{formatCurrency(order.total || 0)}</span>
@@ -290,6 +309,8 @@ export default function StationDisplay({
                 <div style={styles.itemsList}>
                   {order.items.map((item, idx) => renderItem(item, idx))}
                 </div>
+                <OrderWorkInfo order={order} now={now} station={station} />
+      <OrderHistory orderId={order.id} />
                 <div style={styles.orderTotalRow}>
                   <span style={styles.orderTotalLabel}>{t('Total')}</span>
                   <span style={styles.orderTotalValue}>{formatCurrency(order.total || 0)}</span>

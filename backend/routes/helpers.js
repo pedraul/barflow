@@ -1,4 +1,5 @@
 import { query } from '../config/database.js'
+import { mapWork, toIso } from '../services/orderWork.js'
 
 let cachedBusinessId = null
 export async function getBusinessId() {
@@ -50,9 +51,11 @@ export const mapOrder = (o) => {
     total: Number(o.total_amount) || 0,
     status: o.status,
     createdAt: new Date(o.created_at).toLocaleString(),
+    arrivedAt: toIso(o.created_at),
     source: o.source || 'waiter',
     station: o.station || null,
     waiterId: o.waiter_id || o.user_id || null,
     waiterName,
+    work: mapWork(o.work),
   }
 }

@@ -8,6 +8,9 @@ import OrderTableHeading, { orderTableText } from '../../components/OrderTableHe
 import { orderCardStyle } from '../../utils/orderStatus'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import OrderWorkInfo from '../../components/OrderWorkInfo'
+import OrderHistory from '../../components/OrderHistory'
+import { useNow } from '../../utils/orderWork'
 
 const ACTIVE_STATUSES = ['Open', 'Preparing', 'Ready', 'Served']
 const STATUS_TABS = [
@@ -54,6 +57,7 @@ export default function AllOrdersPage({ eyebrow = 'Orders' }) {
   useLiveRefresh(() => load())
   const { t } = usePreferences()
   const { user } = useAuth()
+  const now = useNow(1000)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -110,6 +114,7 @@ export default function AllOrdersPage({ eyebrow = 'Orders' }) {
       const haystack = [
         orderNo(o.orderNumber), getOrderLocation(o), o.waiterName, o.source, o.station,
         ...(o.items || []).map((i) => i.name),
+        ...(o.work || []).map((w) => w.userName),
       ].join(' ').toLowerCase()
       return haystack.includes(q)
     })
@@ -210,6 +215,9 @@ export default function AllOrdersPage({ eyebrow = 'Orders' }) {
                   </li>
                 ))}
               </ul>
+
+              <OrderWorkInfo order={o} now={now} />
+              <OrderHistory orderId={o.id} />
 
               <div className="flex items-center justify-between text-sm">
                 <span className="font-semibold text-slate-900">{money(o.total)}</span>

@@ -20,7 +20,10 @@ export default function PageWrapper() {
   const title = (() => {
     const parts = location.pathname.split('/').filter(Boolean)
     if (parts.length === 0) return t('Home')
-    return parts.slice(-1)[0].replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    // An address ending in a record id ("/receipt/3f2a…") is titled by the part before it.
+    const isId = (part) => /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(part) || /^\d+$/.test(part)
+    const last = parts.length > 1 && isId(parts[parts.length - 1]) ? parts[parts.length - 2] : parts[parts.length - 1]
+    return last.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
   })()
 
   return (

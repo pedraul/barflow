@@ -13053,3 +13053,293 @@ svg {
   margin: 0 0 1rem; padding: 0.7rem 1rem; border-radius: 10px; font-size: 0.85rem;
   background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe;
 }
+
+/* Order work log: who is working on an order and for how long (components/OrderWorkInfo.jsx) */
+.order-work-info {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.72);
+  color: #334155;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.order-work-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.order-work-icon {
+  flex: 0 0 18px;
+  text-align: center;
+}
+.order-work-line.is-active { color: #92400e; font-weight: 700; }
+.order-work-line.is-done { color: #166534; }
+.order-work-line.is-wait { color: #9a3412; }
+.order-work-line.is-highlight {
+  margin: 0 -4px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  background: rgba(253, 126, 20, 0.14);
+}
+:root[data-theme='dark'] .order-work-info {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.45);
+  color: #cbd5e1;
+}
+:root[data-theme='dark'] .order-work-line.is-active { color: #fcd34d; }
+:root[data-theme='dark'] .order-work-line.is-done { color: #86efac; }
+:root[data-theme='dark'] .order-work-line.is-wait { color: #fdba74; }
+:root[data-theme='dark'] .order-work-line.is-highlight { background: rgba(253, 126, 20, 0.22); }
+
+/* Waiter table QR scanner (components/QRScanner.jsx) */
+.qr-scanner {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.72);
+}
+.qr-scanner-panel {
+  width: min(440px, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--surface, #ffffff);
+  color: var(--text-1, #0f172a);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.qr-scanner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  font-size: 17px;
+}
+.qr-scanner-close {
+  width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(100, 116, 139, 0.15);
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.qr-scanner-view {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000000;
+  aspect-ratio: 1 / 1;
+}
+.qr-scanner-view video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.qr-scanner-frame {
+  position: absolute;
+  inset: 18%;
+  border: 3px solid rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.35);
+}
+.qr-scanner-status {
+  position: absolute;
+  inset: auto 0 12px;
+  text-align: center;
+  color: #ffffff;
+  font-weight: 600;
+}
+.qr-scanner-hint,
+.qr-scanner-note {
+  margin: 10px 0;
+  font-size: 14px;
+}
+.qr-scanner-note { color: #9a3412; }
+.qr-scanner-error { margin: 8px 0 0; color: #b91c1c; font-size: 14px; }
+.qr-scanner-photo {
+  display: block;
+  padding: 12px;
+  border-radius: 10px;
+  background: #0f766e;
+  color: #ffffff;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+}
+.qr-scanner-photo input { display: none; }
+
+/* Waiter "My tables" (pages/waiter/MyTables.jsx) */
+.my-tables-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.my-tables-scan {
+  padding: 14px 22px !important;
+  border: 0;
+  border-radius: 12px;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.my-tables-scan:disabled { opacity: 0.7; cursor: wait; }
+.my-tables-waiting {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-weight: 700;
+}
+.my-tables-heading { margin: 20px 0 10px; font-size: 18px; }
+.my-tables-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.my-table-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e2e8f0);
+  border-left: 6px solid #94a3b8;
+  background: var(--surface, #ffffff);
+}
+.my-table-card.is-mine { border-left-color: #0f766e; }
+.my-table-card.needs-scan { border-left-color: #c2410c; box-shadow: 0 0 0 2px rgba(194, 65, 12, 0.25); }
+.my-table-number { font-size: 20px; font-weight: 800; }
+.my-table-meta { font-size: 13px; opacity: 0.85; }
+.my-table-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 13px; }
+.my-table-alert {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 13px;
+  font-weight: 700;
+}
+.scan-result { margin-bottom: 16px; }
+.scan-result-lines { margin: 0 0 12px; padding-left: 0; list-style: none; display: grid; gap: 6px; font-weight: 600; }
+.scan-result-orders { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.scan-result-orders li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #e2e8f0);
+}
+.scan-result-payment { font-size: 13px; opacity: 0.8; }
+:root[data-theme='dark'] .my-tables-waiting,
+:root[data-theme='dark'] .my-table-alert { background: rgba(194, 65, 12, 0.2); color: #fdba74; }
+
+/* Tables & QR Codes: the table's waiter (pages/operator/QRCodeManager.jsx) */
+.qr-waiter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+}
+.qr-waiter select {
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #cbd5e1);
+  background: var(--surface, #ffffff);
+  color: inherit;
+  font-size: 13px;
+}
+.qr-waiter small {
+  font-weight: 400;
+  color: var(--text-3, #64748b);
+}
+
+/* Order history: who did what, and when (components/OrderHistory.jsx) */
+.order-history { margin: 4px 0 10px; font-size: 13px; }
+.order-history-toggle {
+  width: auto !important;
+  min-height: 0 !important;
+  padding: 4px 0 !important;
+  border: 0;
+  background: none;
+  color: #1d4ed8;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.order-history-body {
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: rgba(255, 255, 255, 0.8);
+  color: #334155;
+}
+.order-history-title { margin: 0 0 8px; font-size: 15px; font-weight: 800; }
+.order-history-empty { margin: 0; opacity: 0.75; }
+.order-history-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.order-history-list li {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 8px;
+  line-height: 1.35;
+}
+.order-history-list time { grid-row: span 2; font-weight: 700; font-variant-numeric: tabular-nums; color: #0f172a; }
+.order-history-who { font-weight: 700; color: #0f172a; }
+.order-history-what { color: #475569; }
+:root[data-theme='dark'] .order-history-toggle { color: #93c5fd; }
+:root[data-theme='dark'] .order-history-body { background: rgba(15, 23, 42, 0.45); border-color: rgba(255, 255, 255, 0.1); color: #cbd5e1; }
+:root[data-theme='dark'] .order-history-list time,
+:root[data-theme='dark'] .order-history-who { color: #f1f5f9; }
+:root[data-theme='dark'] .order-history-what { color: #cbd5e1; }
+
+/* Customer receipt page (pages/customer/ReceiptPage.jsx) */
+.customer-receipt-page {
+  padding: 16px;
+  background: #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.customer-receipt-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+.customer-receipt-history { width: 100%; max-width: 380px; }
+@media print {
+  .customer-receipt-page { background: #ffffff; padding: 0; }
+  .customer-receipt-page .no-print { display: none !important; }
+}
+
+/* The business receipt keeps its own columns on every screen (the app's general grid and
+   phone rules would otherwise reflow it). components/BusinessReceipt.jsx */
+.business-receipt .receipt-meta-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  column-gap: 12px;
+  row-gap: 4px;
+  margin: 0 !important;
+}
+.business-receipt .receipt-item-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 1.5fr) minmax(0, 2.5fr) minmax(0, 2.5fr) !important;
+  column-gap: 6px;
+  margin: 0 !important;
+}
+.business-receipt .receipt-item-row > span:first-child { overflow-wrap: anywhere; }

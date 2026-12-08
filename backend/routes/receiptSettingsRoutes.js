@@ -1,72 +1,19 @@
 import { Router } from 'express'
 import { query } from '../config/database.js'
 import authMiddleware from '../middleware/authMiddleware.js'
+import { logAudit, getClientIp } from '../utils/audit.js'
+import {
+  cleanReceiptSettings, DEFAULT_RECEIPT_SETTINGS, ensureReceiptSettingsTable, readReceiptSettings,
+} from '../utils/receiptSettings.js'
 
 const router = Router()
-
-// Ensure the receipt_settings table exists (auto-create if missing)
-async function ensureTable() {
-  await query(`
-    CREATE TABLE IF NOT EXISTS receipt_settings (
-      id SERIAL PRIMARY KEY,
-      business_id INTEGER NOT NULL,
-      settings JSONB NOT NULL DEFAULT '{}'::jsonb,
-      created_at TIMESTAMP DEFAULT NOW(),
-      updated_at TIMESTAMP DEFAULT NOW(),
-      UNIQUE(business_id)
-    )
-  `)
-}
 
 // GET /api/operator/receipt-settings
 // Returns the receipt display settings for the current business.
 // Defaults are used when no settings row exists yet.
-const defaultSettings = {
-  showBusinessName: true,
-  businessNameText: '',
-  showDescription: true,
-  descriptionText: '',
-  showAddress: true,
-  addressText: '',
-  showPhone: true,
-  phoneText: '',
-  showEmail: true,
-  emailText: '',
-  showTin: true,
-  tinText: '',
-  showReceiptNo: true,
-  showDate: true,
-  showTime: true,
-  showWaiter: true,
-  showTable: true,
-  showOrderType: true,
-  showClientName: true,
-  showClientPhone: true,
-  showItems: true,
-  showSubtotal: true,
-  showDiscount: true,
-  showTotal: true,
-  showPaymentMethod: true,
-  showAmountPaid: true,
-  showPaymentRef: true,
-  showPaymentStatus: true,
-  showCustomerNumber: true,
-  showFooterNote: true,
-  footerNoteText: '',
-}
-
 router.get('/receipt-settings', authMiddleware, async (req, res) => {
   try {
-    await ensureTable()
-    const businessId = req.user.businessId
-    const { rows } = await query(
-      'SELECT settings FROM receipt_settings WHERE business_id = $1',
-      [businessId]
-    )
-    if (!rows.length) {
-      return res.json(defaultSettings)
-    }
-    res.json({ ...defaultSettings, ...rows[0].settings })
+    res.json(await readReceiptSettings(req.user.businessId))
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
@@ -76,7 +23,7 @@ router.get('/receipt-settings', authMiddleware, async (req, res) => {
 // Save the receipt display settings for the current business.
 router.put('/receipt-settings', authMiddleware, async (req, res) => {
   try {
-    await ensureTable()
+    await ensureReceiptSettingsTable()
     const businessId = req.user.businessId
     const { settings } = req.body
 
@@ -85,15 +32,7 @@ router.put('/receipt-settings', authMiddleware, async (req, res) => {
     }
 
     // Only allow known keys (booleans for toggles, strings for custom text)
-    const allowedKeys = Object.keys(defaultSettings)
-    const cleanSettings = {}
-    for (const key of allowedKeys) {
-      if (typeof settings[key] === 'boolean') {
-        cleanSettings[key] = settings[key]
-      } else if (typeof settings[key] === 'string') {
-        cleanSettings[key] = settings[key]
-      }
-    }
+    const cleanSettings = cleanReceiptSettings(settings)
 
     await query(
       `INSERT INTO receipt_settings (business_id, settings, updated_at)
@@ -103,7 +42,16 @@ router.put('/receipt-settings', authMiddleware, async (req, res) => {
       [businessId, JSON.stringify(cleanSettings)]
     )
 
-    res.json({ ...defaultSettings, ...cleanSettings })
+    await logAudit({
+      userId: req.user.id,
+      actorName: req.user.full_name || req.user.email,
+      action: 'Changed the receipt layout',
+      targetModule: 'Receipts',
+      ipAddress: getClientIp(req),
+      businessId,
+    })
+
+    res.json({ ...DEFAULT_RECEIPT_SETTINGS, ...cleanSettings })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }

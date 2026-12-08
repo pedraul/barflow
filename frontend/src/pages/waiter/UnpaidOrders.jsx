@@ -58,7 +58,15 @@ export default function WaiterUnpaidOrders() {
     [orders, waiterId]
   )
 
+  // A customer's QR order at a table is paid by scanning that table (the customer's phone
+  // shows the payment confirmed only after the scan).
+  const isTableQrOrder = (order) => order.source === 'qr' && order.tableNumber != null && order.tableNumber !== ''
+
   const handlePay = (order) => {
+    if (isTableQrOrder(order)) {
+      navigate('/waiter/tables?scan=1')
+      return
+    }
     navigate('/waiter/checkout', {
       state: {
         order,
@@ -122,7 +130,7 @@ export default function WaiterUnpaidOrders() {
                   className="pay-action"
                   onClick={() => handlePay(order)}
                   style={{ minWidth: 160 }}
-                >{t("Pay now")}</button>
+                >{isTableQrOrder(order) ? t("Scan table to take payment") : t("Pay now")}</button>
               </div>
             </div>
           ))}

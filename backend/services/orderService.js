@@ -1,6 +1,8 @@
 import { query, pool } from '../config/database.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
 import { isDrinkCategory, resolveOrderStation } from '../utils/orderStation.js'
+import { actorOf, logWorkEvent } from './orderWork.js'
+import { findTableWaiter } from './tableService.js'
 
 export async function createOrderCore({
   businessId,
@@ -91,7 +93,11 @@ export async function createOrderCore({
   )
   const orderNumber = String(countResult.rows[0].count + 1).padStart(3, '0')
 
-  const userId = req?.user?.id || null
+  // A QR order goes to the waiter looking after its table (if the table has one).
+  const tableWaiter = source === 'qr'
+    ? await findTableWaiter({ businessId, branchId, tableNumber: tableName }).catch(() => null)
+    : null
+  const userId = tableWaiter?.waiter_id || req?.user?.id || null
   const createdBy = source === 'qr'
     ? `Customer (Table ${tableName})`
     : req?.user?.full_name || req?.user?.email || 'Staff'
@@ -157,13 +163,36 @@ export async function createOrderCore({
       orderId,
       status,
       createdBy,
-      `Order created via ${source} by ${createdBy}`,
+      `Order created via ${source === 'qr' ? 'QR menu' : source} by ${createdBy}${tableWaiter ? `; sent to Table ${tableName}'s waiter ${tableWaiter.waiter_name}` : ''}`,
     ]
   )
 
+  // Work log: who took the order (waiter) or which waiter it went to (QR table).
+  if (source === 'qr' && tableWaiter) {
+    await logWorkEvent(null, {
+      orderId,
+      businessId,
+      branchId,
+      station: 'waiter',
+      stage: 'assigned',
+      actor: { userId: tableWaiter.waiter_id, userName: tableWaiter.waiter_name, userRole: 'waiter' },
+      note: `Table ${tableName} is looked after by ${tableWaiter.waiter_name}`,
+    }).catch((error) => console.error('[order work] assignment not logged:', error.message))
+  } else if (source !== 'qr' && req?.user?.id) {
+    await logWorkEvent(null, {
+      orderId,
+      businessId,
+      branchId,
+      station: String(req.user.role || '').toLowerCase() === 'waiter' ? 'waiter' : String(req.user.role || 'staff').toLowerCase(),
+      stage: 'taken',
+      actor: actorOf(req),
+      note: tableName ? `Order for ${/^\d+$/.test(String(tableName)) ? `Table ${tableName}` : tableName}` : null,
+    }).catch((error) => console.error('[order work] order taking not logged:', error.message))
+  }
+
   if (!req?.skipAudit) {
     await logAudit({
-      userId,
+      userId: req?.user?.id || null,
       actorName: auditActor,
       action: `Created order ${orderNumber} (${source}, ${totalAmount} RWF)`,
       targetModule: 'Orders',
@@ -181,7 +210,8 @@ export async function createOrderCore({
     source,
     tableNumber: tableName,
     customerName: customerName || null,
-    waiterName: source === 'waiter' ? req?.user?.full_name || req?.user?.email || '' : '',
+    waiterId: userId,
+    waiterName: tableWaiter?.waiter_name || (source === 'waiter' ? req?.user?.full_name || req?.user?.email || '' : ''),
     subtotal,
     tax: taxAmount,
     total: totalAmount,
@@ -261,7 +291,8 @@ const productsResult = await query(
   }
 
   const userId = req?.user?.id || null
-  const actorName = req?.user?.full_name || req?.user?.email || 'System'
+  // No signed-in user: the customer added the items from the QR menu.
+  const actorName = req?.user ? req.user.full_name || req.user.email || 'Staff' : 'Customer'
 
   const client = await pool.connect()
   try {
@@ -344,8 +375,8 @@ const productsResult = await query(
 
     await client.query(
       `INSERT INTO order_status_history (order_id, status, changed_by, note)
-       VALUES ($1, $2, 'staff', 'Items added to order by ' || $3)`,
-      [orderId, order.status, actorName]
+       VALUES ($1, $2, $3, $4)`,
+      [orderId, order.status, actorName, `Added items: ${resolved.map((r) => `${r.product.name} ×${r.quantity}`).join(', ')}`]
     )
 
     await client.query('COMMIT')
@@ -484,8 +515,8 @@ export async function restockOrderItems({ orderId, items, reason, req, businessI
 
     await client.query(
       `INSERT INTO order_status_history (order_id, status, changed_by, note)
-       VALUES ($1, $2, 'staff', 'Inventory restocked: ' || $3)`,
-      [orderId, order.status, reason.trim()]
+       VALUES ($1, $2, $3, 'Returned items to stock: ' || $4)`,
+      [orderId, order.status, actorName, reason.trim()]
     )
 
     await client.query('COMMIT')

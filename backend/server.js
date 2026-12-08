@@ -8,6 +8,7 @@ import { isTransactionEncryptionConfigured } from './utils/transactionCrypto.js'
 import { migrate, ensureBaseSchema } from './migrations/run.js'
 import { seed } from './seeders/seed.js'
 import { announceChanges } from './services/liveUpdates.js'
+import { activityLogger } from './middleware/activityLog.js'
 import { repairProductImages } from './utils/productImage.js'
 import { query } from './config/database.js'
 
@@ -48,6 +49,8 @@ app.use('/api', (req, res, next) => {
 })
 // After each successful change, tell the business's other open screens (web and app) to reload.
 app.use('/api', announceChanges)
+// Every change gets an activity log entry: who did it and when.
+app.use('/api', activityLogger)
 app.use('/api', apiRouter)
 
 // Prepare the database, then start the server
@@ -75,6 +78,8 @@ async function start() {
         '20261121_scope_accounting_records.sql',
         '20261122_create_expenses_and_documents.sql',
         '20261204_add_product_image_version.sql',
+        '20261208_order_work_log_and_table_waiters.sql',
+        '20261208_fix_receipt_settings_business_id.sql',
       ],
     }).catch((error) => {
       console.error('[startup] A database migration failed (server continues):', error.message)

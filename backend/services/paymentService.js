@@ -1,6 +1,8 @@
 import { query } from '../config/database.js'
 import { randomUUID } from 'node:crypto'
 import { getMobileMoneyPaymentStatus, requestMobileMoneyPayment } from './mobileMoneyProviders.js'
+import { logWorkEvent, startWork } from './orderWork.js'
+import { recordOrderEvent } from './orderHistory.js'
 
 /**
  * Payment Service
@@ -11,9 +13,14 @@ import { getMobileMoneyPaymentStatus, requestMobileMoneyPayment } from './mobile
 async function loadPayment(paymentId) {
   const { rows } = await query(
     `SELECT p.*, o.total_amount, o.table_number, o.order_number, o.customer_phone,
+            o.source AS order_source, o.payment_confirmed_at, o.branch_id AS order_branch_id,
+            o.business_id AS order_business_id,
+            o.user_id AS order_waiter_id, w.full_name AS order_waiter_name,
+            ${tableRegisteredSql('o')} AS table_registered,
             b.name AS business_name
      FROM payments p
      JOIN orders o ON o.id = p.order_id
+     LEFT JOIN users w ON w.id = o.user_id
      JOIN businesses b ON b.id = o.business_id
      WHERE p.id = $1`,
     [paymentId]
@@ -22,13 +29,68 @@ async function loadPayment(paymentId) {
   return rows[0]
 }
 
+/**
+ * QR orders placed at a table: the customer sees the payment as confirmed only after the
+ * table's waiter scanned the table QR. Cash is handed to that waiter, so a cash payment is
+ * completed by that scan; mobile money completes when the provider confirms it.
+ */
+export function needsWaiterConfirmation(order) {
+  const source = order?.order_source ?? order?.source
+  const table = order?.table_number
+  // Only a table that is set up in the branch has a waiter who can scan it.
+  return String(source || '').toLowerCase() === 'qr' && table != null && String(table).trim() !== ''
+    && order?.table_registered === true
+}
+
+/** SQL: whether the order's table is set up in its branch (select it AS table_registered). */
+export const tableRegisteredSql = (alias = 'o') => `EXISTS (
+  SELECT 1 FROM dining_tables dt
+  WHERE dt.business_id = ${alias}.business_id AND dt.branch_id = ${alias}.branch_id
+    AND dt.table_number::text = ${alias}.table_number
+)`
+
+const waiterOf = (row) => (row?.order_waiter_id
+  ? { userId: row.order_waiter_id, userName: row.order_waiter_name || null, userRole: 'waiter' }
+  : { userId: null, userName: null, userRole: 'waiter' })
+
+const METHOD_LABELS = { cash: 'cash', mtn_momo: 'MTN MoMo', airtel_money: 'Airtel Money', card: 'card' }
+const methodLabel = (method) => METHOD_LABELS[method] || String(method || 'payment')
+
+function awaitingWaiter(payment) {
+  return {
+    verified: true,
+    status: 'awaiting_waiter',
+    paid: true,
+    waiterName: payment.order_waiter_name || null,
+    tableNumber: payment.table_number || null,
+    receipt: null,
+    smsSent: false,
+  }
+}
+
+function pendingCash(payment) {
+  return {
+    verified: false,
+    status: 'pending_cash',
+    awaitingWaiter: true,
+    waiterName: payment.order_waiter_name || null,
+    tableNumber: payment.table_number || null,
+    receipt: null,
+    smsSent: false,
+  }
+}
+
 export async function initiatePayment({ orderId, method, customerPhone }) {
   if (!['mtn_momo', 'airtel_money', 'cash'].includes(method)) {
     throw new Error(`Unsupported payment method: ${method}`)
   }
   const { rows: orderRows } = await query(
-    `SELECT id, business_id, branch_id, total_amount, status, customer_phone
-     FROM orders WHERE id = $1 LIMIT 1`,
+    `SELECT o.id, o.business_id, o.branch_id, o.total_amount, o.status, o.customer_phone,
+            o.source, o.table_number, o.user_id AS order_waiter_id, w.full_name AS order_waiter_name,
+            ${tableRegisteredSql('o')} AS table_registered
+     FROM orders o
+     LEFT JOIN users w ON w.id = o.user_id
+     WHERE o.id = $1 LIMIT 1`,
     [orderId]
   )
   const order = orderRows[0]
@@ -38,6 +100,10 @@ export async function initiatePayment({ orderId, method, customerPhone }) {
   if (!Number.isFinite(amount) || amount <= 0) throw new Error('Order has an invalid payment amount')
   const phone = String(customerPhone || '').trim()
   if (method !== 'cash' && !phone) throw new Error('A customer mobile number is required')
+  const waiterConfirms = needsWaiterConfirmation(order)
+  const cashMessage = waiterConfirms
+    ? `Hand ${formatCurrency(amount)} in cash to ${order.order_waiter_name || 'your waiter'}. Your payment is confirmed once your waiter scans your table's QR code.`
+    : 'Cash payment completed automatically.'
 
   const { rows: pendingPayments } = await query(
     `SELECT id, reference, method, provider_status
@@ -47,6 +113,20 @@ export async function initiatePayment({ orderId, method, customerPhone }) {
      LIMIT 1`,
     [order.id]
   )
+  if (pendingPayments.length && pendingPayments[0].method === 'cash' && method !== 'cash' && waiterConfirms) {
+    // Cash a waiter has not collected yet: the customer may still pay by mobile money instead.
+    await query(
+      `UPDATE payments SET provider_status = 'CANCELLED'
+       WHERE id = $1 AND paid_at IS NULL RETURNING id`,
+      [pendingPayments[0].id]
+    )
+    // Nobody worked on that cash payment: drop its waiting entry.
+    await query(
+      `DELETE FROM order_work_log WHERE order_id = $1 AND stage = 'payment' AND ended_at IS NULL`,
+      [order.id]
+    ).catch((error) => console.error('[order work] cash wait not removed:', error.message))
+    pendingPayments.shift()
+  }
   if (pendingPayments.length) {
     const pending = pendingPayments[0]
     if (pending.method !== method) {
@@ -60,7 +140,7 @@ export async function initiatePayment({ orderId, method, customerPhone }) {
         ? await verifyPayment(pending.id)
         : { status: 'pending' }),
       message: method === 'cash'
-        ? 'Cash payment completed automatically.'
+        ? cashMessage
         : 'A payment request is already in progress. Approve it on your phone or wait for provider confirmation.',
     }
   }
@@ -77,6 +157,30 @@ export async function initiatePayment({ orderId, method, customerPhone }) {
 
   if (method === 'cash') {
     if (phone) await query('UPDATE orders SET customer_phone = $1 WHERE id = $2', [phone, order.id])
+    if (waiterConfirms) {
+      // The waiter of the table collects the cash; their table scan completes the payment.
+      await startWork(null, {
+        orderId: order.id,
+        businessId: order.business_id,
+        branchId: order.branch_id,
+        station: 'waiter',
+        stage: 'payment',
+        actor: waiterOf(order),
+        note: 'Customer chose cash; waiting for the waiter to collect it and scan the table',
+      }).catch((error) => console.error('[order work] payment wait not logged:', error.message))
+      await recordOrderEvent(null, {
+        orderId: order.id,
+        by: 'Customer',
+        note: `Chose to pay ${formatCurrency(amount)} in cash to ${order.order_waiter_name || "the table's waiter"}`,
+      }).catch(() => {})
+      return {
+        paymentId,
+        reference,
+        success: true,
+        message: cashMessage,
+        ...pendingCash(order),
+      }
+    }
     const completed = await verifyPayment(paymentId)
     return {
       paymentId,
@@ -95,6 +199,11 @@ export async function initiatePayment({ orderId, method, customerPhone }) {
       [paymentId, providerPayment.provider, providerPayment.providerTxnId, providerPayment.providerStatus]
     )
     await query('UPDATE orders SET customer_phone = $1 WHERE id = $2', [phone, order.id])
+    await recordOrderEvent(null, {
+      orderId: order.id,
+      by: 'Customer',
+      note: `Started a ${methodLabel(method)} payment of ${formatCurrency(amount)}`,
+    }).catch(() => {})
   } catch (error) {
     await query(
       `UPDATE payments SET provider_status = 'FAILED', provider_payload = $2
@@ -113,7 +222,7 @@ export async function initiatePayment({ orderId, method, customerPhone }) {
   }
 }
 
-async function completePayment(payment, providerStatus, providerPayload) {
+async function completePayment(payment, providerStatus, providerPayload, { confirmedBy = null } = {}) {
   const existingReceipt = await query(
     `SELECT receipt_data FROM receipts WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1`,
     [payment.order_id]
@@ -138,13 +247,16 @@ async function completePayment(payment, providerStatus, providerPayload) {
      WHERE id = $1 AND status != 'Paid'`,
     [payment.order_id, payment.method]
   )
+  // Who: the waiter confirming cash, the customer for mobile money, else the order's waiter.
+  const paidBy = confirmedBy?.userName
+    || (payment.method === 'cash' ? payment.order_waiter_name || 'Cash' : 'Customer')
   await query(
     `INSERT INTO order_status_history (order_id, status, changed_by, note)
-     SELECT $1, 'Paid', 'system', 'Payment completed via ' || $2
+     SELECT $1, 'Paid', $3, 'Paid by ' || $2 || ' (' || $4 || ')'
      WHERE NOT EXISTS (
        SELECT 1 FROM order_status_history WHERE order_id = $1 AND status = 'Paid'
      )`,
-    [payment.order_id, payment.method]
+    [payment.order_id, methodLabel(payment.method), paidBy, `${formatCurrency(payment.amount)}`]
   )
   await query(
      `UPDATE payments
@@ -152,12 +264,59 @@ async function completePayment(payment, providerStatus, providerPayload) {
       WHERE id = $1 RETURNING id`,
      [payment.id, providerStatus, JSON.stringify(providerPayload || {})]
   )
+  await recordPaymentWork(payment, { confirmedBy })
   return { verified: true, status: 'completed', receipt, smsSent: false }
 }
 
-export async function verifyPayment(paymentId) {
+/**
+ * Work log + customer confirmation once money is in. Table QR orders wait for the waiter's
+ * scan (unless that waiter is the one confirming right now); other orders are confirmed now.
+ */
+async function recordPaymentWork(payment, { confirmedBy = null } = {}) {
+  try {
+    const base = {
+      orderId: payment.order_id,
+      businessId: payment.order_business_id || payment.business_id,
+      branchId: payment.order_branch_id || payment.branch_id,
+    }
+    if (needsWaiterConfirmation(payment) && !confirmedBy) {
+      await startWork(null, {
+        ...base,
+        station: 'waiter',
+        stage: 'payment',
+        actor: waiterOf(payment),
+        note: `Paid by ${methodLabel(payment.method)}; waiting for the waiter to scan the table`,
+      })
+      return
+    }
+    if (confirmedBy) return // the table scan records its own confirmation
+    await query(
+      `UPDATE orders SET payment_confirmed_at = COALESCE(payment_confirmed_at, NOW())
+       WHERE id = $1`,
+      [payment.order_id]
+    )
+    await logWorkEvent(null, {
+      ...base,
+      station: payment.order_waiter_id ? 'waiter' : 'customer',
+      stage: 'payment',
+      actor: payment.order_waiter_id ? waiterOf(payment) : { userName: 'Customer', userRole: 'customer' },
+      note: `Paid by ${methodLabel(payment.method)}`,
+    })
+  } catch (error) {
+    console.error('[order work] payment not logged:', error.message)
+  }
+}
+
+/**
+ * Checks a payment. `customerView` is for the customer's own screens: a table QR order
+ * shows as paid ('completed', with its receipt) only after the table's waiter scanned the
+ * table; before that it is 'awaiting_waiter'.
+ */
+export async function verifyPayment(paymentId, { customerView = false } = {}) {
   const payment = await loadPayment(paymentId)
+  const waiterConfirms = needsWaiterConfirmation(payment)
   if (payment.paid_at) {
+    if (customerView && waiterConfirms && !payment.payment_confirmed_at) return awaitingWaiter(payment)
     const receiptResult = await query(
       `SELECT receipt_data FROM receipts WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1`,
       [payment.order_id]
@@ -171,6 +330,8 @@ export async function verifyPayment(paymentId) {
     }
   }
   if (payment.method === 'cash') {
+    // A table's cash is completed by its waiter's scan, never automatically.
+    if (waiterConfirms) return pendingCash(payment)
     return completePayment(payment, 'CASH_AUTO_COMPLETED', { automatic: true })
   }
 
@@ -180,7 +341,9 @@ export async function verifyPayment(paymentId) {
     [paymentId, providerResult.providerStatus, JSON.stringify(providerResult.payload || {})]
   )
   if (providerResult.status === 'completed') {
-    return completePayment(payment, providerResult.providerStatus, providerResult.payload)
+    const completed = await completePayment(payment, providerResult.providerStatus, providerResult.payload)
+    if (customerView && waiterConfirms && !payment.payment_confirmed_at) return awaitingWaiter(payment)
+    return completed
   }
   if (providerResult.status === 'failed') {
     return { verified: false, status: 'failed', providerStatus: providerResult.providerStatus, receipt: null, smsSent: false }
@@ -188,13 +351,21 @@ export async function verifyPayment(paymentId) {
   return { verified: false, status: 'pending', providerStatus: providerResult.providerStatus, receipt: null, smsSent: false }
 }
 
-export async function confirmCashPayment(paymentId, { businessId, branchId }) {
+export async function confirmCashPayment(paymentId, { businessId, branchId }, { confirmedBy = null } = {}) {
   const payment = await loadPayment(paymentId)
   if (payment.method !== 'cash' || payment.business_id !== businessId || payment.branch_id !== branchId) {
     throw new Error('Cash payment not found for this branch')
   }
   if (payment.paid_at) return verifyPayment(paymentId)
-  return completePayment(payment, 'CASH_RECEIVED', { confirmedBy: 'staff' })
+  if (confirmedBy) {
+    await query('UPDATE payments SET received_by = $2 WHERE id = $1 AND received_by IS NULL RETURNING id', [paymentId, confirmedBy.userId])
+  }
+  return completePayment(
+    payment,
+    'CASH_RECEIVED',
+    { confirmedBy: confirmedBy ? { userId: confirmedBy.userId, name: confirmedBy.userName } : 'staff' },
+    { confirmedBy }
+  )
 }
 
 /**

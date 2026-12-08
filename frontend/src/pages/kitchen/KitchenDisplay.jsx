@@ -10,6 +10,7 @@ export default function KitchenDisplay() {
       title={t("👨‍🍳 Kitchen Display")}
       accent="#fd7e14"
       stationLabel="Kitchen"
+      station="kitchen"
       fetchOrders={api.fetchKitchenOrders}
       newHeading="🆕 New Orders"
       preparingHeading="👨‍🍳 In Progress"

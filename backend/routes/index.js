@@ -24,6 +24,7 @@ import accountantRoutes from './accountantRoutes.js'
 import branchRoutes from './branchRoutes.js'
 import shiftRoutes from './shiftRoutes.js'
 import staffPermissionRoutes from './staffPermissionRoutes.js'
+import activityRoutes from './activityRoutes.js'
 import { seed } from '../seeders/seed.js'
 import { liveStream } from '../services/liveUpdates.js'
 
@@ -192,6 +193,7 @@ router.use('/reports', reportRoutes)
 router.use('/backup', backupRoutes)
 router.use('/shifts', shiftRoutes)
 router.use('/staff-permissions', staffPermissionRoutes)
+router.use('/activity', activityRoutes)
 
 // Mount Owner-specific routes under /api/v1/owner
 router.use('/v1/owner', ownerRoutes)

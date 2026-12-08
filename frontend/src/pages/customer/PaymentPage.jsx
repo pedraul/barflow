@@ -6,6 +6,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
 import * as api from '../../api/endpoints'
 import CustomerAddItemsModal from '../../components/CustomerAddItemsModal'
+import { CustomerReceipt } from './ReceiptPage'
 
 const PAYMENT_METHODS = [
   { id: 'mtn_momo', name: 'MTN Mobile Money', icon: '📱', color: '#ffc107' },
@@ -70,6 +71,12 @@ export default function PaymentPage() {
           setPaymentLinkError(`${t('This order is already')} ${String(result.status).toLowerCase()}.`)
           return
         }
+        if (result.paymentConfirmed || result.awaitingWaiterConfirmation) {
+          setPaymentLinkError(result.paymentConfirmed
+            ? t('This order is already paid.')
+            : `${t('This order is paid. Waiting for')} ${result.waiterName || t('your waiter')} ${t('to scan your table to confirm it.')}`)
+          return
+        }
         setCurrentOrder({
           id: result.orderId || result.id,
           orderId: result.orderId || result.id,
@@ -94,7 +101,9 @@ export default function PaymentPage() {
   useEffect(() => {
     const pendingOnline = step === 'ussd' && paymentResult?.status === 'pending'
     const pendingCash = step === 'cash' && paymentResult?.status === 'pending_cash'
-    if (!pendingOnline && !pendingCash) return undefined
+    // Paid at a table: the payment shows as confirmed once the table's waiter scans the table.
+    const awaitingWaiter = step === 'awaiting'
+    if (!pendingOnline && !pendingCash && !awaitingWaiter) return undefined
 
     let active = true
     let checking = false
@@ -108,6 +117,11 @@ export default function PaymentPage() {
           setReceipt(result.receipt)
           setSmsSent(Boolean(result.smsSent))
           setStep('receipt')
+        } else if (result.status === 'awaiting_waiter') {
+          if (step !== 'awaiting') {
+            setPaymentResult((current) => ({ ...current, status: 'awaiting_waiter', waiterName: result.waiterName || current?.waiterName }))
+            setStep('awaiting')
+          }
         } else if (result.status === 'failed') {
           setPaymentResult((current) => ({ ...current, status: 'failed' }))
           setError(t("The payment was declined or could not be completed. Please try again."))
@@ -289,12 +303,17 @@ export default function PaymentPage() {
         setStep('ussd')
       } else if (result.status === 'pending_cash') {
         setStep('cash')
+      } else if (result.status === 'awaiting_waiter') {
+        setStep('awaiting')
       } else {
         const verifyResult = await api.verifyPayment(result.paymentId)
         if (verifyResult.status === 'completed') {
           setReceipt(verifyResult.receipt)
           setSmsSent(verifyResult.smsSent)
           setStep('receipt')
+        } else if (verifyResult.status === 'awaiting_waiter') {
+          setPaymentResult((current) => ({ ...current, status: 'awaiting_waiter', waiterName: verifyResult.waiterName || current?.waiterName }))
+          setStep('awaiting')
         }
       }
     } catch (err) {
@@ -314,6 +333,9 @@ export default function PaymentPage() {
         setReceipt(verifyResult.receipt)
         setSmsSent(verifyResult.smsSent)
         setStep('receipt')
+      } else if (verifyResult.status === 'awaiting_waiter') {
+        setPaymentResult((current) => ({ ...current, status: 'awaiting_waiter', waiterName: verifyResult.waiterName || current?.waiterName }))
+        setStep('awaiting')
       } else if (verifyResult.status === 'failed') {
         setPaymentResult((current) => ({ ...current, status: 'failed' }))
         setError(t("The payment was declined or could not be completed. Please try again."))
@@ -357,13 +379,58 @@ export default function PaymentPage() {
   }
 
   if (step === 'cash' && paymentResult) {
+    const waiterName = paymentResult.waiterName
     return (
       <div style={styles.container}>
         <div style={styles.ussdContainer}>
-          <h2 style={styles.ussdTitle}>{t("Completing cash payment")}</h2>
-          <p style={styles.ussdSubtitle}>{t("Your order will be marked paid automatically. No staff approval is needed.")}</p>
+          <h2 style={styles.ussdTitle}>{paymentResult.awaitingWaiter ? t("Pay your waiter in cash") : t("Completing cash payment")}</h2>
+          <p style={styles.ussdSubtitle}>
+            {paymentResult.awaitingWaiter
+              ? `${t("Hand the cash to")} ${waiterName || t("your waiter")}. ${t("Your payment is confirmed once your waiter scans your table's QR code. This page updates by itself.")}`
+              : t("Your order will be marked paid automatically. No staff approval is needed.")}
+          </p>
           <div style={styles.ussdDetails}>
             <div style={styles.ussdRow}><span>{t("Amount")}</span><strong>{formatCurrency(activeOrder.total || activeOrder.total_amount)}</strong></div>
+            {paymentResult.tableNumber && <div style={styles.ussdRow}><span>{t("Table")}</span><strong>{paymentResult.tableNumber}</strong></div>}
+            {waiterName && <div style={styles.ussdRow}><span>{t("Your waiter")}</span><strong>{waiterName}</strong></div>}
+            <div style={styles.ussdRow}><span>{t("Reference")}</span><strong>{paymentResult.reference}</strong></div>
+          </div>
+          {paymentResult.awaitingWaiter && (
+            <div style={styles.ussdInstructions}>
+              <h3 style={styles.instructionsTitle}>{t("Waiting for your waiter")}</h3>
+              <p style={styles.instructionStep}>{t("Keep this page open. You will see your receipt as soon as your waiter confirms the payment.")}</p>
+            </div>
+          )}
+          {paymentResult.awaitingWaiter && (
+            <button
+              style={styles.secondaryBtn}
+              onClick={() => {
+                setStep('select')
+                setPaymentResult(null)
+                setSelectedMethod(null)
+                setError(null)
+              }}
+            >{t("Pay with mobile money instead")}</button>
+          )}
+          {error && <div style={styles.errorBox}>{t(error)}</div>}
+        </div>
+      </div>
+    )
+  }
+
+  // Step: paid, waiting for the table's waiter to scan the table and confirm it
+  if (step === 'awaiting' && paymentResult) {
+    const waiterName = paymentResult.waiterName
+    return (
+      <div style={styles.container}>
+        <div style={styles.ussdContainer}>
+          <h2 style={styles.ussdTitle}>{t("Payment received")}</h2>
+          <p style={styles.ussdSubtitle}>
+            {`${t("Waiting for")} ${waiterName || t("your waiter")} ${t("to scan your table's QR code to confirm your payment. This page updates by itself.")}`}
+          </p>
+          <div style={styles.ussdDetails}>
+            <div style={styles.ussdRow}><span>{t("Amount")}</span><strong>{formatCurrency(activeOrder.total || activeOrder.total_amount)}</strong></div>
+            {waiterName && <div style={styles.ussdRow}><span>{t("Your waiter")}</span><strong>{waiterName}</strong></div>}
             <div style={styles.ussdRow}><span>{t("Reference")}</span><strong>{paymentResult.reference}</strong></div>
           </div>
           {error && <div style={styles.errorBox}>{t(error)}</div>}
@@ -431,7 +498,7 @@ export default function PaymentPage() {
     )
   }
 
-  // Step: Show Receipt
+  // Step: Show Receipt — the business's own receipt, with who did what and when.
   if (step === 'receipt' && receipt) {
     return (
       <div style={styles.container}>
@@ -439,65 +506,19 @@ export default function PaymentPage() {
           <div style={styles.receiptHeader}>
             <h1 style={styles.receiptTitle}>{t("Payment Successful!")}</h1>
           </div>
-
-          <div style={styles.receiptCard}>
-            <div style={styles.receiptBusiness}>
-              <h2 style={styles.businessName}>{receipt.businessName}</h2>
-              <p style={styles.receiptNumber}>{t("Receipt:")}{' '}{receipt.receiptNumber}</p>
-            </div>
-
-            <div style={styles.receiptInfo}>
-              <div style={styles.receiptRow}>
-                <span>{t("Order")}</span>
-                <span>{receipt.orderNumber}</span>
-              </div>
-              <div style={styles.receiptRow}>
-                <span>{t("Table")}</span>
-                <span>{receipt.tableNumber}</span>
-              </div>
-              <div style={styles.receiptRow}>
-                <span>{t("Payment")}</span>
-                <span>{receipt.paymentMethod.replace('_', ' ').toUpperCase()}</span>
-              </div>
-              {receipt.waiterName && (
-                <div style={styles.receiptRow}>
-                  <span>{t("Waiter")}</span>
-                  <span>{receipt.waiterName}</span>
-                </div>
-              )}
-              <div style={styles.receiptRow}>
-                <span>{t("Date")}</span>
-                <span>{receipt.date}</span>
-              </div>
-              <div style={styles.receiptRow}>
-                <span>{t("Reference")}</span>
-                <span>{receipt.reference}</span>
-              </div>
-            </div>
-
-            <div style={styles.receiptItems}>
-              <h3 style={styles.itemsTitle}>{t("Items")}</h3>
-              {receipt.items.map((item, index) => (
-                <div key={index} style={styles.receiptItemRow}>
-                  <span style={styles.itemName}>{item.name}{' '}{t("x")}{item.quantity}</span>
-                  <span>{formatCurrency(item.lineTotal)}</span>
-                </div>
-              ))}
-            </div>
-
-            <div style={styles.receiptTotal}>
-              <span>{t("Total Paid")}</span>
-              <span style={styles.totalAmount}>{formatCurrency(receipt.total)}</span>
-            </div>
-          </div>
-
-          <p style={styles.thankYou}>{t("Thank you for your order! 🎉")}</p>
-
+          {receipt.waiterName && (
+            <p style={styles.thankYou}>{`✓ ${t("Payment confirmed by your waiter")} ${receipt.waiterName}`}</p>
+          )}
           {smsSent && (
             <p style={styles.smsSentText}>{t("📱 Receipt sent to your phone")}</p>
           )}
-
-          <Link to={newOrderPath} style={styles.primaryBtn} onClick={resetSession}>{t("Start New Order")}</Link>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <CustomerReceipt
+              orderId={activeOrder.orderId || activeOrder.id}
+              footer={<Link to={newOrderPath} style={{ ...styles.primaryBtn, marginBottom: 0, width: 'auto', display: 'inline-block', textDecoration: 'none' }} onClick={resetSession}>{t("Start New Order")}</Link>}
+            />
+          </div>
+          <p style={styles.thankYou}>{t("Thank you for your order! 🎉")}</p>
         </div>
       </div>
     )
@@ -904,6 +925,18 @@ const styles = {
     cursor: 'pointer',
     width: '100%',
     marginBottom: '40px',
+  },
+  secondaryBtn: {
+    padding: '12px 24px',
+    backgroundColor: 'white',
+    color: '#1a1a2e',
+    border: '1px solid #cbd5e1',
+    borderRadius: '8px',
+    fontSize: '15px',
+    fontWeight: '600',
+    cursor: 'pointer',
+    width: '100%',
+    marginTop: '12px',
   },
   emptyContainer: {
     display: 'flex',

@@ -2,7 +2,7 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import Layout from '../components/Layout'
 import {
-  LayoutDashboard, ShoppingBag, Plus, ClipboardList, User, LogOut, MessageSquare, History, DollarSign, ListOrdered
+  LayoutDashboard, ShoppingBag, Plus, ClipboardList, User, LogOut, MessageSquare, History, DollarSign, ListOrdered, QrCode
 } from 'lucide-react'
 import { SidebarLink } from '../components/ui/SharedComponents'
 import { useAuth } from '../context/AuthContext'
@@ -14,6 +14,7 @@ const WAITER_LINKS = [
     { path: '/waiter/', label: 'Dashboard', icon: <LayoutDashboard size={18} /> },
   ]},
   { section: 'Orders', items: [
+    { path: '/waiter/tables', label: 'My tables', icon: <QrCode size={18} /> },
     { path: '/waiter/new-order', label: 'Bar menu', icon: <Plus size={18} /> },
     { path: '/waiter/cart', label: 'My cart', icon: <ShoppingBag size={18} /> },
     { path: '/waiter/unpaid-orders', label: 'Unpaid orders', icon: <DollarSign size={18} /> },
