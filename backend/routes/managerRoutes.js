@@ -100,16 +100,18 @@ router.get('/tables', ...managerOrOwner, async (req, res) => {
 router.get('/tables/waiters', ...managerOrOwner, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: false })
+    // onShift: the waiter has clocked in and not out (available right now); listed first.
     const { rows } = await query(
       `SELECT u.id, u.full_name,
-              (SELECT COUNT(*)::int FROM dining_tables t WHERE t.waiter_id = u.id AND t.branch_id = $2) AS tables
+              (SELECT COUNT(*)::int FROM dining_tables t WHERE t.waiter_id = u.id AND t.branch_id = $2) AS tables,
+              EXISTS (SELECT 1 FROM staff_shifts s WHERE s.user_id = u.id AND s.ended_at IS NULL) AS on_shift
        FROM users u
        WHERE u.business_id = $1 AND u.role = 'waiter' AND u.is_active = TRUE
          AND (u.branch_id = $2 OR u.branch_id IS NULL)
-       ORDER BY u.full_name`,
+       ORDER BY on_shift DESC, u.full_name`,
       [scope.businessId, scope.branchId]
     )
-    res.json(rows.map((u) => ({ id: u.id, name: u.full_name, tables: Number(u.tables) || 0 })))
+    res.json(rows.map((u) => ({ id: u.id, name: u.full_name, tables: Number(u.tables) || 0, onShift: u.on_shift === true })))
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }

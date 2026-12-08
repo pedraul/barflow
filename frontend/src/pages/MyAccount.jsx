@@ -57,6 +57,10 @@ export default function MyAccount() {
   const [salaryStatus, setSalaryStatus] = useState(null)
   const [salaryLoading, setSalaryLoading] = useState(false)
   const isOwner = String(user?.role || '').toLowerCase() === 'owner'
+  // Table QR codes: a waiter sees only their own tables; managers and owners see every table
+  // and give them to waiters; other roles have no table QR codes.
+  const isWaiter = String(user?.role || '').toLowerCase() === 'waiter'
+  const managesTables = isOwner || String(user?.role || '').toLowerCase() === 'manager'
   const addTablesPath = isOwner ? '/owner/table-qr' : String(user?.role || '').toLowerCase() === 'manager' ? '/operator/qr-codes' : null
   const qrBranchId = isOwner
     ? (activeBranchId && activeBranchId !== 'all' ? activeBranchId : branches.find((branch) => branch.isActive !== false)?.id || '')
@@ -264,10 +268,13 @@ export default function MyAccount() {
             </div>
           )}
 
+          {(isWaiter || managesTables) && (
           <div className="account-menu-qr">
             <div>
-              <h2>{t('Table QR codes')}</h2>
-              <p className="text-sm">{t('100 ready-to-use table QR codes, plus any additional table numbers registered to the selected branch.')}</p>
+              <h2>{isWaiter ? t("My tables' QR codes") : t('Tables & waiters')}</h2>
+              <p className="text-sm">{isWaiter
+                ? t('The QR codes of the tables assigned to you.')
+                : t('Every table of the branch, newly added ones included. Choose the waiter for each table; waiters on shift are listed first.')}</p>
             </div>
             {isOwner && (
               <label className="account-table-qr-branch">
@@ -286,6 +293,7 @@ export default function MyAccount() {
             )}
             <MenuQRWidget
               embedded
+              mode={isWaiter ? 'mine' : 'manage'}
               businessId={user?.businessId}
               businessSlug={user?.businessSlug}
               branchId={qrBranchId}
@@ -293,6 +301,7 @@ export default function MyAccount() {
               addTablesPath={addTablesPath}
             />
           </div>
+          )}
         </section>
       )}
 
