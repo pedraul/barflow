@@ -181,6 +181,13 @@ export function OwnerProvider({ children }) {
     return data
   }, [withActiveBranch])
 
+  // One stock item in detail (Stock & Value page). `branchId`: the branch of the clicked item.
+  const fetchStockItem = useCallback(async (productId, branchId) => {
+    const qs = new URLSearchParams(branchId ? { branchId } : withActiveBranch()).toString()
+    const { data } = await api.get(`/v1/owner/stock/${encodeURIComponent(productId)}${qs ? `?${qs}` : ''}`)
+    return data
+  }, [withActiveBranch])
+
   const fetchRevenueLogs = useCallback(async (params = {}) => {
     return withLoading(async () => {
       const qs = new URLSearchParams(withActiveBranch(params)).toString()
@@ -444,7 +451,7 @@ export function OwnerProvider({ children }) {
     fetchSalaries, processPayout, checkPayrollPayout, startPayrollPayout,
     createWithdrawal, fetchWithdrawalLogs,
     createTransfer, approveTransfer, fetchTransferLogs,
-    fetchRevenue, fetchRevenueLogs, fetchRevenueDetails,
+    fetchRevenue, fetchRevenueLogs, fetchRevenueDetails, fetchStockItem,
     fetchReportSummary, exportReport,
     fetchQROrders, fetchWaiters, fetchWaiterOrders, fetchOrderHistory,
     fetchAuditLogs, fetchAuditLogsExport,
