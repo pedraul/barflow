@@ -1,12 +1,14 @@
 import { Router } from 'express'
 import { query } from '../config/database.js'
-import { initiatePayment, verifyPayment } from '../services/paymentService.js'
+import { initiatePayment, verifyPayment, needsWaiterConfirmation, tableRegisteredSql } from '../services/paymentService.js'
 import { createOrderCore, addItemsToOrder } from '../services/orderService.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
 import authMiddleware from '../middleware/authMiddleware.js'
 import { readPaymentMethods } from '../utils/paymentMethods.js'
 import { ensurePaymentMethodsColumn } from '../controllers/ownerController.js'
 import { pictureAddress, productPictureSql } from '../utils/productImage.js'
+import { buildReceiptDocument } from '../services/receiptDocument.js'
+import { orderLabel } from '../services/orderHistory.js'
 
 const router = Router()
 
@@ -211,10 +213,14 @@ await logAudit({
  */
 router.get('/order/:orderId/status', async (req, res) => {
   try {
+    if (!UUID_RE.test(String(req.params.orderId))) return res.status(404).json({ error: 'Order not found' })
     const { rows } = await query(
-      `SELECT id, order_number, status, total_amount, table_number, order_type, source, created_at,
-              completed_at
-       FROM orders WHERE id = $1`,
+      `SELECT o.id, o.order_number, o.status, o.total_amount, o.table_number, o.order_type, o.source, o.created_at,
+              o.completed_at, o.payment_confirmed_at, w.full_name AS waiter_name,
+              ${tableRegisteredSql('o')} AS table_registered
+       FROM orders o
+       LEFT JOIN users w ON w.id = o.user_id
+       WHERE o.id = $1`,
       [req.params.orderId]
     )
     if (!rows.length) {
@@ -227,13 +233,13 @@ router.get('/order/:orderId/status', async (req, res) => {
          WHERE order_id = $1 AND paid_at IS NULL
            AND method IN ('mtn_momo', 'airtel_money')
            AND COALESCE(provider_status, 'PENDING') NOT IN ('FAILED', 'TF', 'CANCELLED')
-         ORDER BY created_at DESC LIMIT 1`,
+         LIMIT 1`,
         [order.id]
       )
       if (pendingPayments.length) {
         try {
           await verifyPayment(pendingPayments[0].id)
-          const { rows: refreshed } = await query('SELECT status, source FROM orders WHERE id = $1', [order.id])
+          const { rows: refreshed } = await query('SELECT status, source, payment_confirmed_at FROM orders WHERE id = $1', [order.id])
           if (refreshed.length) order = { ...order, ...refreshed[0] }
         } catch (verificationError) {
           // Keep returning the current order state; provider status can be checked again on the next poll.
@@ -245,7 +251,21 @@ router.get('/order/:orderId/status', async (req, res) => {
     if (order.source === 'qr' && order.status === 'Paid') {
       displayStatus = 'Served'
     }
-    res.json({ ...order, orderId: order.id, order_number: order.order_number, status: displayStatus })
+    // A table's payment shows as confirmed once the table's waiter scanned the table.
+    const waiterConfirms = needsWaiterConfirmation(order)
+    const paid = order.status === 'Paid'
+    const paymentConfirmed = paid && (!waiterConfirms || Boolean(order.payment_confirmed_at))
+    const { payment_confirmed_at: confirmedAt, waiter_name: waiterName, table_registered: _registered, ...publicOrder } = order
+    res.json({
+      ...publicOrder,
+      orderId: order.id,
+      order_number: order.order_number,
+      status: displayStatus,
+      waiterName: waiterName || null,
+      paymentConfirmed,
+      awaitingWaiterConfirmation: paid && !paymentConfirmed,
+      paymentConfirmedAt: paymentConfirmed ? confirmedAt || null : null,
+    })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
@@ -270,10 +290,12 @@ router.post('/payment/initiate', async (req, res) => {
     })
 
     const { rows } = await query('SELECT business_id FROM orders WHERE id = $1', [orderId])
+    // The waiter's screens update live (e.g. "cash waiting at Table 5").
+    res.locals.liveBusinessId = rows[0]?.business_id || null
     await logAudit({
       userId: req.user?.id || null,
       actorName: req.user?.full_name || req.user?.email || 'Customer',
-      action: `Initiated payment for order ${orderId}: ${method}`,
+      action: `Started a ${method} payment for ${await orderLabel(orderId)}`,
       targetModule: 'Payments',
       ipAddress: getClientIp(req),
       businessId: rows[0]?.business_id || null,
@@ -287,7 +309,7 @@ router.post('/payment/initiate', async (req, res) => {
 
 router.get('/payment/:paymentId/status', async (req, res) => {
   try {
-    res.json(await verifyPayment(req.params.paymentId))
+    res.json(await verifyPayment(req.params.paymentId, { customerView: true }))
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
@@ -378,9 +400,17 @@ router.post('/orders/mine', async (req, res) => {
   try {
     const { rows } = await query(
       `SELECT o.id, o.order_number, o.status, o.total_amount, o.table_number, o.order_type, o.source, o.created_at,
+              o.payment_confirmed_at, w.full_name AS waiter_name, confirmer.full_name AS confirmed_by_name,
+              ${tableRegisteredSql('o')} AS table_registered,
               (o.status = 'Paid' OR EXISTS (
                  SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.paid_at IS NOT NULL
                )) AS is_paid,
+              (
+                SELECT p.method FROM payments p
+                WHERE p.order_id = o.id AND p.paid_at IS NULL
+                  AND COALESCE(p.provider_status, 'PENDING') NOT IN ('FAILED', 'TF', 'CANCELLED')
+                LIMIT 1
+              ) AS pending_method,
               (
                 SELECT COALESCE(json_agg(json_build_object(
                   'productId', oi.product_id,
@@ -394,17 +424,35 @@ router.post('/orders/mine', async (req, res) => {
                 WHERE oi.order_id = o.id
               ) AS items
        FROM orders o
+       LEFT JOIN users w ON w.id = o.user_id
+       LEFT JOIN users confirmer ON confirmer.id = o.payment_confirmed_by
        WHERE o.id = ANY($1::uuid[]) AND o.business_id = $2
        ORDER BY o.created_at DESC`,
       [orderIds, businessId]
     )
 
+    // active    = not paid yet, or paid but the table's waiter has not scanned the table yet
+    // confirmed = payment confirmed by the waiter in the last 30 minutes (shown, then dropped)
+    // closed    = cancelled, unknown, or confirmed earlier: the device stops tracking them
+    const CONFIRMED_SHOWN_MS = 30 * 60 * 1000
     const active = []
+    const confirmed = []
     const openIds = new Set()
     for (const o of rows) {
-      if (o.is_paid || o.status === 'Cancelled') continue
+      if (o.status === 'Cancelled') continue
+      const waiterConfirms = needsWaiterConfirmation(o)
+      let paymentState = o.pending_method === 'cash' ? 'cash_pending' : o.pending_method ? 'provider_pending' : 'unpaid'
+      if (o.is_paid) {
+        if (!waiterConfirms) continue
+        if (o.payment_confirmed_at) {
+          if (Date.now() - new Date(o.payment_confirmed_at).getTime() > CONFIRMED_SHOWN_MS) continue
+          paymentState = 'confirmed'
+        } else {
+          paymentState = 'awaiting_waiter'
+        }
+      }
       openIds.add(o.id)
-      active.push({
+      ;(paymentState === 'confirmed' ? confirmed : active).push({
         orderId: o.id,
         orderNumber: o.order_number,
         status: o.status,
@@ -413,6 +461,10 @@ router.post('/orders/mine', async (req, res) => {
         orderType: o.order_type,
         source: o.source,
         createdAt: o.created_at,
+        waiterName: o.waiter_name || '',
+        paymentState,
+        paymentConfirmedAt: paymentState === 'confirmed' ? o.payment_confirmed_at : null,
+        paymentConfirmedBy: paymentState === 'confirmed' ? o.confirmed_by_name || '' : '',
         items: (o.items || []).map((item) => ({
           productId: item.productId,
           name: item.name,
@@ -423,7 +475,7 @@ router.post('/orders/mine', async (req, res) => {
         })),
       })
     }
-    res.json({ active, closed: orderIds.filter((id) => !openIds.has(id)) })
+    res.json({ active, confirmed, closed: orderIds.filter((id) => !openIds.has(id)) })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
@@ -487,8 +539,36 @@ router.post('/payment/verify', async (req, res) => {
   }
 
   try {
-    const result = await verifyPayment(paymentId)
+    const result = await verifyPayment(paymentId, { customerView: true })
     res.json(result)
+  } catch (error) {
+    res.status(500).json({ error: error.message })
+  }
+})
+
+/**
+ * GET /api/customer/order/:orderId/receipt
+ * The business's receipt for a paid order, as the customer sees it. For a QR order at a
+ * table it opens only once the table's waiter scanned the table to confirm the payment.
+ */
+router.get('/order/:orderId/receipt', async (req, res) => {
+  try {
+    if (!UUID_RE.test(String(req.params.orderId))) return res.status(404).json({ error: 'Receipt not found' })
+    const { rows } = await query(
+      `SELECT o.source, o.table_number, o.status, o.payment_confirmed_at, ${tableRegisteredSql('o')} AS table_registered
+       FROM orders o WHERE o.id = $1`,
+      [req.params.orderId]
+    )
+    const order = rows[0]
+    if (!order) return res.status(404).json({ error: 'Receipt not found' })
+    if (order.status !== 'Paid') {
+      return res.status(409).json({ error: 'This order is not paid yet.', code: 'NOT_PAID' })
+    }
+    if (needsWaiterConfirmation(order) && !order.payment_confirmed_at) {
+      return res.status(409).json({ error: 'Your waiter has not confirmed this payment yet.', code: 'AWAITING_WAITER' })
+    }
+    res.set('Cache-Control', 'no-store')
+    res.json(await buildReceiptDocument(req.params.orderId))
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
@@ -500,6 +580,15 @@ router.post('/payment/verify', async (req, res) => {
  */
 router.get('/receipt/:orderId', async (req, res) => {
   try {
+    if (!UUID_RE.test(String(req.params.orderId))) return res.status(404).json({ error: 'Receipt not found' })
+    const { rows: orderRows } = await query(
+      `SELECT o.source, o.table_number, o.status, o.payment_confirmed_at, ${tableRegisteredSql('o')} AS table_registered
+       FROM orders o WHERE o.id = $1`,
+      [req.params.orderId]
+    )
+    if (orderRows[0] && needsWaiterConfirmation(orderRows[0]) && !orderRows[0].payment_confirmed_at) {
+      return res.status(404).json({ error: 'Your waiter has not confirmed this payment yet.' })
+    }
     const { rows } = await query(
       `SELECT receipt_number, payment_method, amount_paid, customer_phone, receipt_data, created_at
        FROM receipts WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1`,

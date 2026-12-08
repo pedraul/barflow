@@ -2,7 +2,7 @@ const platformPaths = new Set([
   'login', 'forgot-password', 'reset-password', 'auth', 'register', 'subscription-expired',
   'owner', 'admin', 'menu', 'cart', 'payment', 'settings', 'dashboard', 'manager',
   'accountant', 'waiter', 'operator', 'kitchen', 'bar', 'notifications', 'my-account',
-  'qr-manager',
+  'qr-manager', 'my-orders', 'pay', 'receipt',
 ])
 
 export function slugifyWorkspace(value) {

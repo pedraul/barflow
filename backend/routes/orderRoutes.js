@@ -4,7 +4,13 @@ import { mapOrder } from './helpers.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
 import { createOrderCore, restockOrderItems, addItemsToOrder } from '../services/orderService.js'
 import authMiddleware from '../middleware/authMiddleware.js'
+import roleMiddleware from '../middleware/roleMiddleware.js'
 import { getBranchContext } from '../middleware/branchContext.js'
+import { actorOf, closeOpenWork, logServed, mapWork, orderWorkSql, toIso, WORK_STAGES } from '../services/orderWork.js'
+import { scanTable } from '../services/tableService.js'
+import { getOrderHistory, orderLabel, recordOrderEvent } from '../services/orderHistory.js'
+import { buildReceiptDocument } from '../services/receiptDocument.js'
+import { needsWaiterConfirmation, tableRegisteredSql } from '../services/paymentService.js'
 
 const router = Router()
 
@@ -12,7 +18,7 @@ const router = Router()
 function ordersSelect(where = '', params = []) {
   return {
     text: `
-      SELECT o.*, order_waiter.full_name AS waiter_name, (
+      SELECT o.*, order_waiter.full_name AS waiter_name, ${orderWorkSql('o')} AS work, (
         SELECT COALESCE(json_agg(json_build_object(
           'productId', oi.product_id,
           'name', p.name,
@@ -105,13 +111,298 @@ router.get('/tables', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: false })
     const { rows } = await query(
-      `SELECT id, table_number
-       FROM dining_tables
-       WHERE business_id = $1 AND branch_id = $2
-       ORDER BY table_number`,
+      `SELECT t.id, t.table_number, t.waiter_id, u.full_name AS waiter_name
+       FROM dining_tables t
+       LEFT JOIN users u ON u.id = t.waiter_id AND u.is_active = TRUE
+       WHERE t.business_id = $1 AND t.branch_id = $2
+       ORDER BY t.table_number`,
       [scope.businessId, scope.branchId]
     )
-    res.json(rows.map((row) => ({ id: row.id, tableNumber: row.table_number })))
+    res.json(rows.map((row) => ({
+      id: row.id,
+      tableNumber: row.table_number,
+      waiterId: row.waiter_name ? row.waiter_id : null,
+      waiterName: row.waiter_name || '',
+    })))
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
+// Payment states of an order, for the tracking screens.
+const PAYMENT_STATE_SQL = `
+  CASE
+    WHEN o.status = 'Paid' AND o.payment_confirmed_at IS NOT NULL THEN 'confirmed'
+    WHEN o.status = 'Paid' THEN 'awaiting_waiter'
+    WHEN EXISTS (
+      SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.paid_at IS NULL AND p.method = 'cash'
+        AND COALESCE(p.provider_status, 'PENDING') NOT IN ('FAILED', 'TF', 'CANCELLED')
+    ) THEN 'cash_pending'
+    WHEN EXISTS (
+      SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.paid_at IS NULL
+        AND COALESCE(p.provider_status, 'PENDING') NOT IN ('FAILED', 'TF', 'CANCELLED')
+    ) THEN 'provider_pending'
+    ELSE 'unpaid'
+  END`
+
+/**
+ * GET /api/orders/tracking?branchId=&finished=1
+ * View only (manager, owner): every order still in progress (new, preparing, ready, served
+ * but unpaid, paid but not yet confirmed by the table's waiter) with who is working on it
+ * and since when. finished=1 adds today's paid / cancelled orders.
+ */
+router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), async (req, res) => {
+  try {
+    const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
+    const withFinished = ['1', 'true', 'yes'].includes(String(req.query.finished || '').toLowerCase())
+    const { rows } = await query(
+      `SELECT o.id, o.order_number, o.table_number, o.table_name, o.status, o.source, o.station, o.order_type,
+              o.total_amount, o.created_at, o.completed_at, o.payment_confirmed_at, o.user_id, o.branch_id,
+              u.full_name AS waiter_name, b.name AS branch_name,
+              confirmer.full_name AS payment_confirmed_by_name,
+              (SELECT MAX(h.created_at) FROM order_status_history h
+                WHERE h.order_id = o.id AND h.status = o.status::text) AS status_since,
+              ${PAYMENT_STATE_SQL} AS payment_state,
+              ${tableRegisteredSql('o')} AS table_registered,
+              ${orderWorkSql('o')} AS work,
+              (
+                SELECT COALESCE(json_agg(json_build_object('name', p.name, 'quantity', oi.quantity, 'category', p.category)), '[]')
+                FROM order_items oi JOIN products p ON p.id = oi.product_id
+                WHERE oi.order_id = o.id
+              ) AS items
+       FROM orders o
+       LEFT JOIN users u ON u.id = o.user_id
+       LEFT JOIN users confirmer ON confirmer.id = o.payment_confirmed_by
+       LEFT JOIN branches b ON b.id = o.branch_id
+       WHERE o.business_id = $1
+         AND ($2::uuid IS NULL OR o.branch_id = $2)
+         AND (
+           o.status IN ('Open', 'Preparing', 'Ready', 'Served')
+           OR (o.status = 'Paid' AND o.payment_confirmed_at IS NULL)
+           OR ($3::boolean AND o.status IN ('Paid', 'Cancelled') AND o.created_at >= date_trunc('day', NOW()))
+         )
+       ORDER BY o.created_at
+       LIMIT 500`,
+      [scope.businessId, scope.branchId, withFinished]
+    )
+    res.json({
+      serverTime: new Date().toISOString(),
+      orders: rows.map((o) => ({
+        id: o.id,
+        orderNumber: o.order_number,
+        tableNumber: o.table_number,
+        tableName: o.table_name,
+        status: o.status,
+        source: o.source,
+        station: o.station,
+        orderType: o.order_type,
+        total: Number(o.total_amount) || 0,
+        branchId: o.branch_id,
+        branchName: o.branch_name || '',
+        waiterId: o.user_id || null,
+        waiterName: o.waiter_name || '',
+        arrivedAt: toIso(o.created_at),
+        statusSince: toIso(o.status_since) || toIso(o.created_at),
+        completedAt: toIso(o.completed_at),
+        paymentState: o.payment_state,
+        // The table's waiter confirms this order's payment by scanning the table.
+        waiterConfirms: needsWaiterConfirmation(o),
+        paymentConfirmedAt: toIso(o.payment_confirmed_at),
+        paymentConfirmedBy: o.payment_confirmed_by_name || '',
+        items: (o.items || []).map((item) => ({ name: item.name, quantity: Number(item.quantity), category: item.category || '' })),
+        work: mapWork(o.work),
+      })),
+    })
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
+/**
+ * GET /api/orders/work-log?from=&to=&branchId=&userId=&stage=&station=
+ * Owner: who worked on which order, at which stage, when and for how long, plus a summary
+ * per worker. Dates are ISO strings; the default is the last 7 days.
+ */
+router.get('/work-log', authMiddleware, roleMiddleware('owner'), async (req, res) => {
+  try {
+    const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
+    const to = req.query.to ? new Date(req.query.to) : new Date()
+    const from = req.query.from ? new Date(req.query.from) : new Date(to.getTime() - 7 * 24 * 60 * 60 * 1000)
+    if (!Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from > to) {
+      return res.status(400).json({ error: 'Choose a valid date range.' })
+    }
+    const uuid = (value) => (/^[0-9a-f-]{36}$/i.test(String(value || '')) ? String(value) : null)
+    const stage = WORK_STAGES.includes(String(req.query.stage || '')) ? String(req.query.stage) : null
+    const station = /^[a-z_]{2,20}$/.test(String(req.query.station || '')) ? String(req.query.station) : null
+
+    const { rows } = await query(
+      `SELECT w.id, w.station, w.stage, w.user_id, w.started_at, w.ended_at, w.note,
+              COALESCE(u.full_name, w.user_name) AS user_name,
+              COALESCE(w.user_role, u.role::text) AS user_role,
+              EXTRACT(EPOCH FROM (COALESCE(w.ended_at, NOW()) - w.started_at))::bigint AS seconds,
+              o.id AS order_id, o.order_number, o.table_number, o.table_name, o.status AS order_status,
+              o.total_amount, o.source, b.name AS branch_name,
+              (
+                SELECT string_agg(p.name || ' ×' || TRIM(TO_CHAR(oi.quantity, 'FM999999990.###')), ', ' ORDER BY p.name)
+                FROM order_items oi JOIN products p ON p.id = oi.product_id
+                WHERE oi.order_id = o.id
+              ) AS items_text
+       FROM order_work_log w
+       JOIN orders o ON o.id = w.order_id
+       LEFT JOIN users u ON u.id = w.user_id
+       LEFT JOIN branches b ON b.id = o.branch_id
+       WHERE w.business_id = $1
+         AND ($2::uuid IS NULL OR o.branch_id = $2)
+         AND w.started_at >= $3 AND w.started_at <= $4
+         AND ($5::uuid IS NULL OR w.user_id = $5)
+         AND ($6::text IS NULL OR w.stage = $6)
+         AND ($7::text IS NULL OR w.station = $7)
+       ORDER BY w.started_at DESC
+       LIMIT 2000`,
+      [scope.businessId, scope.branchId, from.toISOString(), to.toISOString(), uuid(req.query.userId), stage, station]
+    )
+
+    const entries = rows.map((r) => ({
+      id: r.id,
+      station: r.station,
+      stage: r.stage,
+      userId: r.user_id || null,
+      userName: r.user_name || (r.station === 'customer' ? 'Customer' : ''),
+      userRole: r.user_role || '',
+      startedAt: toIso(r.started_at),
+      endedAt: toIso(r.ended_at),
+      inProgress: !r.ended_at,
+      seconds: Math.max(0, Number(r.seconds) || 0),
+      note: r.note || '',
+      orderId: r.order_id,
+      orderNumber: r.order_number,
+      tableNumber: r.table_number,
+      tableName: r.table_name,
+      orderStatus: r.order_status,
+      orderTotal: Number(r.total_amount) || 0,
+      orderSource: r.source,
+      branchName: r.branch_name || '',
+      items: r.items_text || '',
+    }))
+
+    // Per-worker summary. Instant events (taking / assignment) count, but carry no time.
+    const byWorker = new Map()
+    for (const e of entries) {
+      if (!e.userId && !e.userName) continue
+      const key = e.userId || `name:${e.userName}`
+      if (!byWorker.has(key)) {
+        byWorker.set(key, {
+          userId: e.userId, userName: e.userName, userRole: e.userRole,
+          orders: new Set(), entries: 0, stages: {},
+        })
+      }
+      const w = byWorker.get(key)
+      w.entries += 1
+      w.orders.add(e.orderId)
+      const s = (w.stages[e.stage] ||= { count: 0, seconds: 0, finished: 0, inProgress: 0 })
+      s.count += 1
+      if (e.inProgress) s.inProgress += 1
+      else { s.finished += 1; s.seconds += e.seconds }
+    }
+    const summary = [...byWorker.values()].map((w) => ({
+      ...w,
+      orders: w.orders.size,
+      stages: Object.fromEntries(Object.entries(w.stages).map(([key, value]) => [key, {
+        ...value,
+        averageSeconds: value.finished ? Math.round(value.seconds / value.finished) : 0,
+      }])),
+    })).sort((a, b) => b.entries - a.entries)
+
+    const { rows: workers } = await query(
+      `SELECT id, full_name, role FROM users
+       WHERE business_id = $1 AND role <> 'owner' AND ($2::uuid IS NULL OR branch_id = $2 OR branch_id IS NULL)
+       ORDER BY full_name`,
+      [scope.businessId, scope.branchId]
+    )
+
+    res.json({
+      from: from.toISOString(),
+      to: to.toISOString(),
+      entries,
+      summary,
+      workers: workers.map((u) => ({ id: u.id, name: u.full_name, role: u.role })),
+      truncated: rows.length >= 2000,
+    })
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
+/**
+ * GET /api/orders/my-tables
+ * The tables of the signed-in staff member's branch: whose they are and what is happening
+ * at each (waiters see theirs first; a table without a waiter is taken by scanning it).
+ */
+router.get('/my-tables', authMiddleware, async (req, res) => {
+  try {
+    const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: false })
+    const { rows } = await query(
+      `SELECT t.id, t.table_number, t.waiter_id, t.waiter_assigned_at, t.waiter_assigned_via,
+              CASE WHEN u.is_active THEN u.full_name END AS waiter_name, b.name AS branch_name,
+              stats.active_orders, stats.unpaid_total, stats.awaiting_confirmation
+       FROM dining_tables t
+       JOIN branches b ON b.id = t.branch_id
+       LEFT JOIN users u ON u.id = t.waiter_id
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*)::int AS active_orders,
+                COALESCE(SUM(o.total_amount) FILTER (WHERE o.status <> 'Paid'), 0) AS unpaid_total,
+                COUNT(*) FILTER (WHERE o.source = 'qr' AND o.payment_confirmed_at IS NULL AND (
+                  o.status = 'Paid' OR EXISTS (
+                    SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.paid_at IS NULL AND p.method = 'cash'
+                      AND COALESCE(p.provider_status, 'PENDING') NOT IN ('FAILED', 'TF', 'CANCELLED')
+                  )
+                ))::int AS awaiting_confirmation
+         FROM orders o
+         WHERE o.business_id = t.business_id AND o.branch_id = t.branch_id
+           AND o.table_number = t.table_number::text
+           AND o.status <> 'Cancelled' AND (o.status <> 'Paid' OR o.payment_confirmed_at IS NULL)
+           AND o.created_at > NOW() - INTERVAL '24 hours'
+       ) stats ON TRUE
+       WHERE t.business_id = $1 AND t.branch_id = $2
+       ORDER BY t.table_number`,
+      [scope.businessId, scope.branchId]
+    )
+    const me = String(req.user?.id || '')
+    res.json({
+      branchId: scope.branchId,
+      branchName: rows[0]?.branch_name || req.user?.branchName || '',
+      tables: rows.map((t) => {
+        const waiterId = t.waiter_name ? t.waiter_id : null
+        return {
+          id: t.id,
+          tableNumber: t.table_number,
+          waiterId,
+          waiterName: t.waiter_name || '',
+          mine: Boolean(waiterId) && String(waiterId) === me,
+          assignedAt: toIso(t.waiter_assigned_at),
+          assignedVia: waiterId ? t.waiter_assigned_via || null : null,
+          activeOrders: Number(t.active_orders) || 0,
+          unpaidTotal: Number(t.unpaid_total) || 0,
+          awaitingConfirmation: Number(t.awaiting_confirmation) || 0,
+        }
+      }),
+    })
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
+/**
+ * POST /api/orders/tables/scan
+ * A waiter scanned a table's QR code. Body: { businessId, branchId, table, collectCashFor? }
+ * (the first three come from the code). Takes a free table, receives its QR orders and
+ * confirms the table's payments — see services/tableService.js.
+ */
+router.post('/tables/scan', authMiddleware, async (req, res) => {
+  try {
+    const { businessId, branchId, table, collectCashFor } = req.body || {}
+    const result = await scanTable(req, { businessId, branchId, tableNumber: table, collectCashFor })
+    res.json(result)
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
@@ -123,7 +414,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
     const { rows } = await query(
-      `SELECT o.*, order_waiter.full_name AS waiter_name, (
+      `SELECT o.*, order_waiter.full_name AS waiter_name, ${orderWorkSql('o')} AS work, (
          SELECT COALESCE(json_agg(json_build_object(
            'productId', oi.product_id,
            'name', p.name,
@@ -144,6 +435,39 @@ router.get('/:id', authMiddleware, async (req, res) => {
       return res.status(404).json({ error: 'Order not found' })
     }
     res.json(mapOrder(rows[0]))
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
+// The order, if it belongs to the caller's business (and branch, for branch staff).
+async function findOrderInScope(req) {
+  if (!/^[0-9a-f-]{36}$/i.test(String(req.params.id))) return null
+  const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
+  const { rows } = await query(
+    `SELECT id FROM orders WHERE id = $1 AND business_id = $2 AND ($3::uuid IS NULL OR branch_id = $3)`,
+    [req.params.id, scope.businessId, scope.branchId]
+  )
+  return rows[0] || null
+}
+
+// GET /api/orders/:id/history — every action on the order: who did it and when.
+router.get('/:id/history', authMiddleware, async (req, res) => {
+  try {
+    const order = await findOrderInScope(req)
+    if (!order) return res.status(404).json({ error: 'Order not found' })
+    res.json({ orderId: order.id, history: await getOrderHistory(order.id) })
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
+// GET /api/orders/:id/receipt — the business's receipt for the order (staff view).
+router.get('/:id/receipt', authMiddleware, async (req, res) => {
+  try {
+    const order = await findOrderInScope(req)
+    if (!order) return res.status(404).json({ error: 'Order not found' })
+    res.json(await buildReceiptDocument(order.id))
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
@@ -240,10 +564,23 @@ router.patch('/:id', authMiddleware, async (req, res) => {
     )
     if (!result.rows.length) return res.status(404).json({ error: 'Order not found in your branch.' })
 
+    await recordOrderEvent(null, {
+      orderId: req.params.id,
+      status,
+      by: actorOf(req).userName || 'Staff',
+      note: `Status changed to ${status}`,
+    }).catch(() => {})
+    try {
+      if (status === 'Served') await logServed(null, { orderId: req.params.id, actor: actorOf(req), note: 'Delivered' })
+      else if (status === 'Cancelled') await closeOpenWork(null, req.params.id, `Order cancelled by ${actorOf(req).userName || 'staff'}`)
+    } catch (workError) {
+      console.error('[order work] status change not logged:', workError.message)
+    }
+
     await logAudit({
       userId: req.user?.id,
       actorName: req.user?.full_name || req.user?.email || 'System',
-      action: `Updated order ${req.params.id} status to ${status}`,
+      action: `Changed ${await orderLabel(req.params.id)} to ${status}`,
       targetModule: 'Orders',
       ipAddress: getClientIp(req),
       businessId: req.user?.businessId,
@@ -282,7 +619,7 @@ router.post('/:id/add-items', authMiddleware, async (req, res) => {
     await logAudit({
       userId: req.user?.id,
       actorName: req.user?.full_name || req.user?.email || 'System',
-      action: `Added ${items.length} item(s) to order ${id}`,
+      action: `Added ${items.length} item(s) to ${await orderLabel(id)}`,
       targetModule: 'Orders',
       ipAddress: getClientIp(req),
       businessId: req.user?.businessId,
@@ -325,7 +662,7 @@ router.patch('/:id/restock', authMiddleware, async (req, res) => {
     await logAudit({
       userId: req.user?.id,
       actorName: req.user?.full_name || req.user?.email || 'System',
-      action: `Restocked ${items.length} item(s) from order ${id}: ${reason.trim()}`,
+      action: `Returned ${items.length} item(s) of ${await orderLabel(id)} to stock: ${reason.trim()}`,
       targetModule: 'Orders',
       ipAddress: getClientIp(req),
       businessId: req.user?.businessId,
@@ -341,7 +678,7 @@ router.delete('/:id', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req)
     const result = await query(
-      'DELETE FROM orders WHERE id = $1 AND business_id = $2 AND branch_id = $3 RETURNING id',
+      'DELETE FROM orders WHERE id = $1 AND business_id = $2 AND branch_id = $3 RETURNING id, order_number, table_number',
       [req.params.id, scope.businessId, scope.branchId]
     )
     if (!result.rows.length) return res.status(404).json({ error: 'Order not found in your branch.' })
@@ -349,7 +686,7 @@ router.delete('/:id', authMiddleware, async (req, res) => {
     await logAudit({
       userId: req.user?.id,
       actorName: req.user?.full_name || req.user?.email || 'System',
-      action: `Deleted order ${req.params.id}`,
+      action: `Deleted order ${result.rows[0].order_number}${result.rows[0].table_number ? ` (Table ${result.rows[0].table_number})` : ''}`,
       targetModule: 'Orders',
       ipAddress: getClientIp(req),
       businessId: req.user?.businessId,
@@ -419,7 +756,7 @@ router.get('/waiter/history', authMiddleware, async (req, res) => {
               ) AS items
        FROM orders o
        LEFT JOIN users u ON u.id = o.user_id
-       WHERE o.user_id = $1 AND o.source = 'waiter' AND o.business_id = $2
+       WHERE o.user_id = $1 AND o.source IN ('waiter', 'qr') AND o.business_id = $2
          AND ($3::uuid IS NULL OR o.branch_id = $3)
          ${dateFilter}
        ORDER BY o.created_at DESC`,

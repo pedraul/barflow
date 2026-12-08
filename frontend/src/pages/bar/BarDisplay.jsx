@@ -10,6 +10,7 @@ export default function BarDisplay() {
       title={t("🍺 Bar Display")}
       accent="#17a2b8"
       stationLabel="Bar"
+      station="bar"
       fetchOrders={api.fetchBarOrders}
       newHeading="🆕 New Drink Orders"
       preparingHeading="🍸 Preparing"

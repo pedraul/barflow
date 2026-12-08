@@ -11,11 +11,15 @@ import OrderRestockModal from '../../components/OrderRestockModal'
 import AddItemsToOrderModal from '../../components/AddItemsToOrderModal'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import OrderWorkInfo from '../../components/OrderWorkInfo'
+import OrderHistory from '../../components/OrderHistory'
+import { useNow } from '../../utils/orderWork'
 
 export default function WaiterOrders() {
   // Reload when someone else in the business changes data (web or app).
   useLiveRefresh(() => loadOrders())
   const { t } = usePreferences()
+  const now = useNow(1000)
   const [orders, setOrders] = useState([])
   const [readyOrders, setReadyOrders] = useState([])
   const navigate = useNavigate()
@@ -194,6 +198,9 @@ export default function WaiterOrders() {
                   ))}
                 </div>
 
+                <OrderWorkInfo order={order} now={now} />
+                <OrderHistory orderId={order.id} />
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', fontSize: '14px', fontWeight: 600 }}>
                   <span>{t("Total:")}{' '}{formatCurrency(order.total)}</span>
                   <OrderStatusBadge status={order.status} />
@@ -254,7 +261,25 @@ export default function WaiterOrders() {
                       {delivering === order.id ? t("Delivering...") : t("✓ Pick up & deliver")}
                     </button>
                   )}
-                  {order.status === 'Served' && (
+                  {order.status === 'Served' && order.source === 'qr' && order.tableNumber != null && (
+                    <button
+                      type="button"
+                      style={{
+                        flex: 1,
+                        padding: '12px',
+                        backgroundColor: '#0f766e',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '8px',
+                        fontSize: '16px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                      title={t("The customer's payment is confirmed when you scan their table's QR code.")}
+                      onClick={() => navigate('/waiter/tables?scan=1')}
+                    >{t("Scan table to take payment")}</button>
+                  )}
+                  {order.status === 'Served' && !(order.source === 'qr' && order.tableNumber != null) && (
                     <button
                       type="button"
                       style={{

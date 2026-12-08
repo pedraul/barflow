@@ -62,13 +62,13 @@ import AccountantLayout from '../layouts/AccountantLayout'
 import WaiterLayout from '../layouts/WaiterLayout'
 import OwnerQRWorkspace from '../pages/owner/OwnerQRWorkspace'
 import OwnerWaiterOrders from '../pages/owner/OwnerWaiterOrders'
-import OwnerAuditLogViewer from '../pages/owner/AuditLogViewer'
 import { CustomerProvider } from '../context/CustomerContext'
 import MenuPage from '../pages/customer/MenuPage'
 import CartPage from '../pages/customer/CartPage'
 import PaymentPage from '../pages/customer/PaymentPage'
 import MyOrdersPage from '../pages/customer/MyOrdersPage'
 import PayPage from '../pages/customer/PayPage'
+import ReceiptPage from '../pages/customer/ReceiptPage'
 import QRCodeManager from '../pages/operator/QRCodeManager'
 import KitchenDisplay from '../pages/kitchen/KitchenDisplay'
 import KitchenLayout from '../layouts/KitchenLayout'
@@ -89,6 +89,11 @@ import ShiftsPage from '../pages/shared/ShiftsPage'
 import StaffManagementPage from '../pages/shared/StaffManagementPage'
 import OwnerStaffAccess from '../pages/owner/StaffAccess'
 import RoleLayout from '../layouts/RoleLayout'
+import OrderTrackingPage from '../pages/shared/OrderTrackingPage'
+import OwnerWorkLogs from '../pages/owner/WorkLogs'
+import WaiterMyTables from '../pages/waiter/MyTables'
+import ActivityLogPage from '../pages/shared/ActivityLogPage'
+import TableWaitersPage from '../pages/shared/TableWaitersPage'
 
 export default function AppRoutes() {
   return (
@@ -121,6 +126,7 @@ export default function AppRoutes() {
       <Route path="/payment" element={<CustomerProvider><PaymentPage /></CustomerProvider>} />
       <Route path="/my-orders" element={<CustomerProvider><MyOrdersPage /></CustomerProvider>} />
       <Route path="/pay/:businessId" element={<PayPage />} />
+      <Route path="/receipt/:orderId" element={<CustomerProvider><ReceiptPage /></CustomerProvider>} />
 
       {/* Owner Routes */}
       <Route
@@ -264,7 +270,7 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute checkSubscription allow={['Owner']}>
             <OwnerLayout>
-              <OwnerAuditLogViewer />
+              <ActivityLogPage eyebrow="Reports & Logs" />
             </OwnerLayout>
           </ProtectedRoute>
         }
@@ -954,6 +960,88 @@ export default function AppRoutes() {
             <BarLayout>
               <AllOrdersPage eyebrow="Bar" />
             </BarLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Order tracking (view only): who is working on each order and for how long */}
+      <Route
+        path="/manager/order-tracking"
+        element={
+          <ProtectedRoute checkSubscription allow={['Manager']}>
+            <ManagerLayout>
+              <OrderTrackingPage eyebrow="Manager workspace" />
+            </ManagerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/owner/order-tracking"
+        element={
+          <ProtectedRoute checkSubscription allow={['Owner']}>
+            <OwnerLayout>
+              <OrderTrackingPage eyebrow="Owner workspace" />
+            </OwnerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Manager / owner: give each table to a waiter */}
+      <Route
+        path="/manager/table-waiters"
+        element={
+          <ProtectedRoute checkSubscription allow={['Manager']}>
+            <ManagerLayout>
+              <TableWaitersPage tablesPath="/operator/qr-codes" />
+            </ManagerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/owner/table-waiters"
+        element={
+          <ProtectedRoute checkSubscription allow={['Owner']}>
+            <OwnerLayout>
+              <TableWaitersPage tablesPath="/owner/table-qr" />
+            </OwnerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Manager: who did what in the business, and when */}
+      <Route
+        path="/manager/activity"
+        element={
+          <ProtectedRoute checkSubscription allow={['Manager']}>
+            <ManagerLayout>
+              <ActivityLogPage eyebrow="Manager workspace" />
+            </ManagerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Owner: work log of every worker on every order */}
+      <Route
+        path="/owner/work-logs"
+        element={
+          <ProtectedRoute checkSubscription allow={['Owner']}>
+            <OwnerLayout>
+              <OwnerWorkLogs />
+            </OwnerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Waiter: tables they look after, scan a table's QR code */}
+      <Route
+        path="/waiter/tables"
+        element={
+          <ProtectedRoute checkSubscription allow={['Waiter']}>
+            <WaiterLayout>
+              <WaiterMyTables />
+            </WaiterLayout>
           </ProtectedRoute>
         }
       />

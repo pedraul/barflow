@@ -6,6 +6,8 @@ import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
 import { orderTableText, orderWaiterText } from '../../components/OrderTableHeading'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import Modal from '../../components/Modal'
+import OrderHistory from '../../components/OrderHistory'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const SOURCE_OPTIONS = ['', 'qr', 'waiter']
@@ -23,6 +25,7 @@ export default function ManagerOrders() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [restockOrder, setRestockOrder] = useState(null)
+  const [historyOrder, setHistoryOrder] = useState(null)
 
   const [status, setStatus] = useState('')
   const [source, setSource] = useState('')
@@ -209,7 +212,14 @@ export default function ManagerOrders() {
                     <td style={{ textAlign: 'right', color: 'var(--text-4)' }}>
                       {o.createdAt ? new Date(o.createdAt).toLocaleString() : '—'}
                     </td>
-                    <td style={{ textAlign: 'right' }}>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <button
+                        type="button"
+                        style={{ padding: '4px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e0', background: 'white', cursor: 'pointer', fontWeight: 600, marginRight: 6 }}
+                        onClick={() => setHistoryOrder(o)}
+                      >
+                        {t('History')}
+                      </button>
                       {canRestock && (
                         <button
                           type="button"
@@ -235,6 +245,13 @@ export default function ManagerOrders() {
           </div>
         )}
       </section>
+
+      {historyOrder && (
+        <Modal title={`${t('Order')} ${historyOrder.orderNumber ?? ''} — ${t('who did what, and when')}`} onClose={() => setHistoryOrder(null)}>
+          <OrderHistory orderId={historyOrder.id} collapsible={false} />
+          <button type="button" className="secondary-action" onClick={() => setHistoryOrder(null)}>{t('Close')}</button>
+        </Modal>
+      )}
 
       {restockOrder && (
         <OrderRestockModal

@@ -4,7 +4,7 @@ import { useOwner } from '../context/OwnerContext'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, CreditCard, Smartphone, ArrowLeftRight, Users,
-  TrendingUp, QrCode, UserCheck, FileText, Settings, LogOut, ArrowLeft, Clock, ShieldCheck, Package
+  TrendingUp, QrCode, UserCheck, FileText, Settings, LogOut, ArrowLeft, Clock, ShieldCheck, Package, Timer, ClipboardList, History
 } from 'lucide-react'
 import { SidebarLink } from '../components/ui/SharedComponents'
 import BranchBadge from '../components/BranchBadge'
@@ -20,7 +20,9 @@ const OWNER_LINKS = [
   { section: 'Orders', items: [
     { path: '/owner/qr-orders', label: 'QR Orders', icon: <QrCode size={18} />, perm: null },
     { path: '/owner/table-qr', label: 'Tables & QR Codes', icon: <QrCode size={18} />, perm: null },
+    { path: '/owner/table-waiters', label: 'Assign tables to waiters', icon: <UserCheck size={18} />, perm: null },
     { path: '/owner/waiter-orders', label: 'Waiter Orders', icon: <UserCheck size={18} />, perm: null },
+    { path: '/owner/order-tracking', label: 'Order tracking', icon: <Timer size={18} />, perm: null },
   ]},
   { section: 'Finance', items: [
     { path: '/owner/withdraw', label: 'Withdraw', icon: <Smartphone size={18} />, perm: 'canWithdraw' },
@@ -31,6 +33,8 @@ const OWNER_LINKS = [
   { section: 'Users & Access', items: [
     { path: '/owner/users', label: 'Users', icon: <Users size={18} />, perm: 'canManageUsers' },
     { path: '/owner/shifts', label: 'Shifts & performance', icon: <Clock size={18} />, perm: null },
+    { path: '/owner/work-logs', label: 'Work logs', icon: <ClipboardList size={18} />, perm: null },
+    { path: '/owner/audit-logs', label: 'Activity log', icon: <History size={18} />, perm: null },
     { path: '/owner/access', label: 'Staff access', icon: <ShieldCheck size={18} />, perm: null },
   ]},
   { section: 'Reports & Logs', items: [

@@ -1,0 +1,172 @@
+import { query } from '../config/database.js'
+
+/**
+ * Order work log: who worked on an order, at which stage, and for how long.
+ *
+ * Stages (see migrations/20261208_order_work_log_and_table_waiters.sql):
+ *   taken      a waiter took the order                     (instant)
+ *   assigned   a QR order went to the waiter of its table  (instant)
+ *   preparing  kitchen / bar staff prepared it             (start -> ready)
+ *   serving    a waiter picked it up and delivered it      (ready -> delivered)
+ *   payment    the payment was received / confirmed        (paid -> confirmed)
+ *
+ * Every function takes `db` (the pool's `query` wrapper or a transaction client) so it can
+ * run inside a caller's transaction.
+ */
+
+export const PREP_STATIONS = ['kitchen', 'bar']
+export const WORK_STAGES = ['taken', 'assigned', 'preparing', 'serving', 'payment']
+
+const defaultDb = { query }
+
+export function actorOf(req) {
+  return {
+    userId: req?.user?.id || null,
+    userName: req?.user?.full_name || req?.user?.email || null,
+    userRole: String(req?.user?.role || '').toLowerCase() || null,
+  }
+}
+
+/** The preparation stations an order needs: ['kitchen'], ['bar'] or both. */
+export function prepStationsOf(order) {
+  const station = String(order?.station || '').toLowerCase()
+  if (station === 'both') return ['kitchen', 'bar']
+  return [station === 'bar' ? 'bar' : 'kitchen']
+}
+
+/**
+ * Which station a start / ready press is for. An order for one station can only be that
+ * station; for an order going to both, it is the station the screen says (?station= or body),
+ * else the worker's role, else the address it was called on (/api/bar or /api/kitchen).
+ */
+export function prepStationFor(order, req) {
+  const stations = prepStationsOf(order)
+  if (stations.length === 1) return stations[0]
+  const requested = String(req?.body?.station || req?.query?.station || '').toLowerCase()
+  if (PREP_STATIONS.includes(requested)) return requested
+  const role = String(req?.user?.role || '').toLowerCase()
+  if (PREP_STATIONS.includes(role)) return role
+  return String(req?.baseUrl || '').toLowerCase().endsWith('/bar') ? 'bar' : 'kitchen'
+}
+
+/**
+ * Opens a work entry. Returns null when the same station already has this stage open for the
+ * order (someone else is on it).
+ */
+export async function startWork(db, { orderId, businessId, branchId, station, stage, actor, startedAt = null, note = null }) {
+  const { rows } = await (db || defaultDb).query(
+    `INSERT INTO order_work_log (order_id, business_id, branch_id, station, stage, user_id, user_name, user_role, started_at, note)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, COALESCE($9::timestamptz, NOW()), $10)
+     ON CONFLICT (order_id, station, stage) WHERE ended_at IS NULL DO NOTHING
+     RETURNING *`,
+    [orderId, businessId, branchId || null, station, stage, actor?.userId || null, actor?.userName || null, actor?.userRole || null, startedAt, note]
+  )
+  return rows[0] || null
+}
+
+/** Closes the open entry of this station and stage. Returns it, or null when none was open. */
+export async function finishWork(db, { orderId, station, stage, endedAt = null, note = null }) {
+  const { rows } = await (db || defaultDb).query(
+    `UPDATE order_work_log
+     SET ended_at = GREATEST(started_at, COALESCE($4::timestamptz, NOW())),
+         note = COALESCE($5, note)
+     WHERE order_id = $1 AND station = $2 AND stage = $3 AND ended_at IS NULL
+     RETURNING *`,
+    [orderId, station, stage, endedAt, note]
+  )
+  return rows[0] || null
+}
+
+/** Records finished work (or an instant event when startedAt is left out). */
+export async function logWorkEvent(db, { orderId, businessId, branchId, station, stage, actor, startedAt = null, endedAt = null, note = null }) {
+  const { rows } = await (db || defaultDb).query(
+    `INSERT INTO order_work_log (order_id, business_id, branch_id, station, stage, user_id, user_name, user_role, started_at, ended_at, note)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+             LEAST(COALESCE($9::timestamptz, NOW()), COALESCE($10::timestamptz, NOW())),
+             COALESCE($10::timestamptz, NOW()), $11)
+     RETURNING *`,
+    [orderId, businessId, branchId || null, station, stage, actor?.userId || null, actor?.userName || null, actor?.userRole || null, startedAt, endedAt, note]
+  )
+  return rows[0] || null
+}
+
+/** Closes whatever is still open on an order (e.g. it was cancelled). */
+export async function closeOpenWork(db, orderId, note = null) {
+  await (db || defaultDb).query(
+    `UPDATE order_work_log SET ended_at = GREATEST(started_at, NOW()), note = COALESCE($2, note)
+     WHERE order_id = $1 AND ended_at IS NULL`,
+    [orderId, note]
+  )
+}
+
+/**
+ * A waiter delivered the order: the serving time runs from when it was ready (the last
+ * station finished, or the 'Ready' status) to now.
+ */
+export async function logServed(db, { orderId, actor, note = null }) {
+  const client = db || defaultDb
+  const { rows } = await client.query(
+    `SELECT o.id, o.business_id, o.branch_id,
+            COALESCE(
+              (SELECT MAX(w.ended_at) FROM order_work_log w WHERE w.order_id = o.id AND w.stage = 'preparing'),
+              (SELECT MAX(h.created_at) FROM order_status_history h WHERE h.order_id = o.id AND h.status = 'Ready'),
+              NOW()
+            ) AS ready_at
+     FROM orders o WHERE o.id = $1`,
+    [orderId]
+  )
+  if (!rows.length) return null
+  const order = rows[0]
+  await closeOpenWork(client, orderId)
+  return logWorkEvent(client, {
+    orderId,
+    businessId: order.business_id,
+    branchId: order.branch_id,
+    station: 'waiter',
+    stage: 'serving',
+    actor,
+    startedAt: order.ready_at,
+    note,
+  })
+}
+
+/** SQL: the order's work entries as a JSON array (alias = the orders table alias). */
+export function orderWorkSql(alias = 'o') {
+  return `(
+    SELECT COALESCE(json_agg(json_build_object(
+      'id', w.id,
+      'station', w.station,
+      'stage', w.stage,
+      'userId', w.user_id,
+      'userName', w.user_name,
+      'userRole', w.user_role,
+      'startedAt', w.started_at,
+      'endedAt', w.ended_at,
+      'note', w.note
+    ) ORDER BY w.started_at, w.created_at), '[]'::json)
+    FROM order_work_log w
+    WHERE w.order_id = ${alias}.id
+  )`
+}
+
+const iso = (value) => {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null
+}
+
+export function mapWork(entries) {
+  return (Array.isArray(entries) ? entries : []).map((w) => ({
+    id: w.id,
+    station: w.station,
+    stage: w.stage,
+    userId: w.userId || null,
+    userName: w.userName || '',
+    userRole: w.userRole || '',
+    startedAt: iso(w.startedAt),
+    endedAt: iso(w.endedAt),
+    note: w.note || '',
+  }))
+}
+
+export { iso as toIso }

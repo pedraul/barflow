@@ -11,6 +11,7 @@ import {
 } from '../services/outboundPayoutService.js'
 import { getBranchContext } from '../middleware/branchContext.js'
 import { requireGrant } from '../utils/staffPermissions.js'
+import { assignTableWaiter } from '../services/tableService.js'
 
 const router = Router()
 
@@ -65,9 +66,14 @@ router.get('/tables', ...managerOrOwner, async (req, res) => {
       allowOwnerAll: false,
     })
     const { rows } = await query(
-      `SELECT t.id, t.table_number, t.branch_id, b.name AS branch_name, t.created_at
+      `SELECT t.id, t.table_number, t.branch_id, b.name AS branch_name, t.created_at,
+              t.waiter_id, t.waiter_assigned_at, t.waiter_assigned_via,
+              CASE WHEN u.is_active THEN u.full_name END AS waiter_name,
+              assigner.full_name AS assigned_by_name
        FROM dining_tables t
        JOIN branches b ON b.id = t.branch_id
+       LEFT JOIN users u ON u.id = t.waiter_id
+       LEFT JOIN users assigner ON assigner.id = t.waiter_assigned_by
        WHERE t.business_id = $1 AND t.branch_id = $2
        ORDER BY t.table_number`,
       [scope.businessId, scope.branchId]
@@ -78,7 +84,47 @@ router.get('/tables', ...managerOrOwner, async (req, res) => {
       branchId: row.branch_id,
       branchName: row.branch_name,
       createdAt: row.created_at,
+      // A deactivated waiter no longer holds the table.
+      waiterId: row.waiter_name ? row.waiter_id : null,
+      waiterName: row.waiter_name || '',
+      assignedAt: row.waiter_name ? row.waiter_assigned_at : null,
+      assignedVia: row.waiter_name ? row.waiter_assigned_via : null,
+      assignedBy: row.waiter_name ? row.assigned_by_name || '' : '',
     })))
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
+// GET /api/manager/tables/waiters?branchId= — active waiters of the branch, to assign tables to.
+router.get('/tables/waiters', ...managerOrOwner, async (req, res) => {
+  try {
+    const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: false })
+    const { rows } = await query(
+      `SELECT u.id, u.full_name,
+              (SELECT COUNT(*)::int FROM dining_tables t WHERE t.waiter_id = u.id AND t.branch_id = $2) AS tables
+       FROM users u
+       WHERE u.business_id = $1 AND u.role = 'waiter' AND u.is_active = TRUE
+         AND (u.branch_id = $2 OR u.branch_id IS NULL)
+       ORDER BY u.full_name`,
+      [scope.businessId, scope.branchId]
+    )
+    res.json(rows.map((u) => ({ id: u.id, name: u.full_name, tables: Number(u.tables) || 0 })))
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
+// PATCH /api/manager/tables/:id/waiter  Body: { waiterId | null, branchId? }
+// Gives the table (and its QR orders still in progress) to a waiter, or frees it.
+router.patch('/tables/:id/waiter', ...managerOrOwner, async (req, res) => {
+  try {
+    const scope = await getBranchContext(req, { requestedBranchId: req.body?.branchId || req.query.branchId, allowOwnerAll: false })
+    const waiterId = req.body?.waiterId ? String(req.body.waiterId) : null
+    if (!/^[0-9a-f-]{36}$/i.test(String(req.params.id))) return res.status(404).json({ error: 'Table not found in this branch.' })
+    if (waiterId && !/^[0-9a-f-]{36}$/i.test(waiterId)) return res.status(400).json({ error: 'Choose a waiter.' })
+    const result = await assignTableWaiter(req, scope, { tableId: req.params.id, waiterId })
+    res.json(result)
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }

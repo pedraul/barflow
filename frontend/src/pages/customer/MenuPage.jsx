@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
 import useMyCustomerOrders from '../../hooks/useMyCustomerOrders'
+import { useAuth } from '../../context/AuthContext'
 
 const money = (value) => `${Number(value || 0).toLocaleString('en-RW')} RWF`
 
@@ -28,6 +29,7 @@ export default function MenuPage() {
   const [cartOpen, setCartOpen] = useState(false)
   const [cartNotice, setCartNotice] = useState('')
 
+  const { user } = useAuth()
   const isFreshScan = !!searchParams.get('table')
   // The table from the scanned QR wins over any table remembered from an earlier scan.
   const scannedTable = searchParams.get('table') || tableNumber
@@ -50,6 +52,16 @@ export default function MenuPage() {
     params.delete('browse')
     return `/my-orders?${params.toString()}`
   })()
+
+  // A signed-in waiter who opens a table's QR link (e.g. with the phone camera) is scanning
+  // the table: take it / confirm its payments on the waiter's tables page instead.
+  useEffect(() => {
+    if (String(user?.role || '').toLowerCase() !== 'waiter' || !searchParams.get('table') || browsing) return
+    const params = new URLSearchParams({ table: searchParams.get('table') })
+    if (businessId) params.set('businessId', businessId)
+    if (branchId) params.set('branchId', branchId)
+    navigate(`/waiter/tables?${params.toString()}`, { replace: true })
+  }, [user?.role, searchParams, browsing, businessId, branchId, navigate])
 
   // Re-scanning the QR with unpaid orders lands on the order status page first.
   useEffect(() => {

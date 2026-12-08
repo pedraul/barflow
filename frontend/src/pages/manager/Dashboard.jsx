@@ -76,6 +76,14 @@ export default function ManagerDashboard() {
         <StatCard label={t('Pending Orders')} value={String(stats.pending)} linkText="View all" onClick={() => navigate('/manager/orders')} />
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl shadow-sm p-4">
+        <div>
+          <h3 className="font-bold text-slate-900 text-sm">{t('Tables & waiters')}</h3>
+          <p className="text-xs text-slate-500">{t("Give each table to a waiter: customers' QR orders at that table go to them.")}</p>
+        </div>
+        <button type="button" className="pay-action" onClick={() => navigate('/manager/table-waiters')}>{t('Assign tables to waiters')}</button>
+      </div>
+
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm">
         <div className="p-4 border-b border-slate-200 flex justify-between items-center">
           <h3 className="font-bold text-slate-900 text-sm">{t('Live Order Activity')}</h3>

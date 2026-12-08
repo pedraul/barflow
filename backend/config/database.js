@@ -1,7 +1,6 @@
 import pg from 'pg'
-import dotenv from 'dotenv'
-
-dotenv.config()
+// Scripts that use the database directly also get backend/.env, from any folder.
+import './env.js'
 
 // Database connection encryption (TLS).
 // - If DATABASE_URL sets sslmode (e.g. ?sslmode=require), pg follows it.

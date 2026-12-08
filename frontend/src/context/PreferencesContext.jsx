@@ -4,6 +4,7 @@ import financeTranslations from './translations/finance'
 import platformScreenTranslations from './translations/platform'
 import serviceTranslations from './translations/service'
 import sharedAuthTranslations from './translations/sharedAuth'
+import orderWorkTranslations from './translations/orderWork'
 
 const PreferencesContext = createContext(null)
 const THEME_KEY = 'barflow.theme'
@@ -657,6 +658,7 @@ export function PreferencesProvider({ children }) {
     || financeTranslations[language]?.[text]
     || serviceTranslations[language]?.[text]
     || sharedAuthTranslations[language]?.[text]
+    || orderWorkTranslations[language]?.[text]
     || text
   ), [language])
   const value = useMemo(() => ({ theme, setTheme, language, setLanguage, t }), [theme, language, t])

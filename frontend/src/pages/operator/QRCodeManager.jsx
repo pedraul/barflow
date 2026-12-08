@@ -1,10 +1,11 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import React, { useCallback, useEffect, useState } from 'react'
 import QRCode from '../../components/QRCode'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useOwner } from '../../context/OwnerContext'
 import { buildTableMenuUrl } from '../../config/tableMenuUrl'
-import { createManagedTable, fetchManagedTables } from '../../api/endpoints'
+import { assignTableWaiter, createManagedTable, fetchManagedTables, fetchTableWaiters } from '../../api/endpoints'
 import useMyGrants from '../../hooks/useMyGrants'
 import { useLiveRefresh } from '../../live/liveUpdates'
 
@@ -24,6 +25,8 @@ export default function QRCodeManager() {
   const [showBranchForm, setShowBranchForm] = useState(false)
   const [newBranch, setNewBranch] = useState({ name: '', address: '' })
   const [savingBranch, setSavingBranch] = useState(false)
+  const [waiters, setWaiters] = useState([])
+  const [assigningTableId, setAssigningTableId] = useState(null)
   const isOwner = String(user?.role || '').toLowerCase() === 'owner'
   const branchId = isOwner ? activeBranchId : user?.branchId
   const selectedBranch = branches.find((branch) => branch.id === branchId)
@@ -44,8 +47,12 @@ export default function QRCodeManager() {
     setLoading(true)
     setError('')
     try {
-      const result = await fetchManagedTables(branchId)
+      const [result, branchWaiters] = await Promise.all([
+        fetchManagedTables(branchId),
+        fetchTableWaiters(branchId).catch(() => []),
+      ])
       setTables(result)
+      setWaiters(branchWaiters)
     } catch (err) {
       setError(err.response?.data?.error || err.message || t("Could not load tables."))
     } finally {
@@ -88,6 +95,27 @@ export default function QRCodeManager() {
     }
   }
 
+  // Give a table to a waiter: its QR orders (and the payments to confirm) go to them.
+  const changeWaiter = async (table, waiterId) => {
+    setError('')
+    setMessage('')
+    setAssigningTableId(table.id)
+    try {
+      const updated = await assignTableWaiter(table.id, waiterId || null, branchId)
+      setTables((current) => current.map((item) => (item.id === table.id
+        ? { ...item, waiterId: updated.waiterId, waiterName: updated.waiterName, assignedVia: updated.assignedVia, assignedBy: user?.name || user?.full_name || '' }
+        : item)))
+      setMessage(updated.waiterId
+        ? `${t('Table')} ${table.tableNumber} ${t('is now looked after by')} ${updated.waiterName}.${updated.ordersHandedOver ? ` ${updated.ordersHandedOver} ${t('open order(s) moved to them.')}` : ''}`
+        : `${t('Table')} ${table.tableNumber} ${t('has no waiter now. The next waiter to scan it takes it.')}`)
+      fetchTableWaiters(branchId).then(setWaiters).catch(() => {})
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || t('Could not change the waiter.'))
+    } finally {
+      setAssigningTableId(null)
+    }
+  }
+
   const addBranch = async (event) => {
     event.preventDefault()
     const name = newBranch.name.trim()
@@ -122,7 +150,9 @@ export default function QRCodeManager() {
           <p className="eyebrow">{t("Table QR codes")}</p>
           <h1>{t("Tables & QR Codes")}</h1>
           <p>{t("Add each dining table, then print its QR code with the table number. Customers can scan it to open the menu and place an order for that table.")}</p>
+          <p>{t("Each table can have a waiter: orders placed with its QR code go to that waiter. Choose the waiter here, or a waiter takes a free table by scanning its QR code. A customer's payment shows as confirmed only after the table's waiter scans the table.")}</p>
         </div>
+        <Link to={isOwner ? '/owner/table-waiters' : '/manager/table-waiters'} className="pay-action no-print" style={{ textDecoration: 'none', alignSelf: 'flex-start', whiteSpace: 'nowrap' }}>{t('Assign tables to waiters')}</Link>
       </div>
 
       <section className="qr-controls no-print" aria-label={t("Table management")}>
@@ -230,6 +260,33 @@ export default function QRCodeManager() {
                   <strong className="qr-table-label">{t("CLIENT TABLE")}{' '}{table.tableNumber}</strong>
                   <span>{table.branchName}</span>
                 </div>
+                <label className="qr-waiter no-print">
+                  <span>{t('Waiter')}</span>
+                  <select
+                    value={table.waiterId || ''}
+                    onChange={(event) => changeWaiter(table, event.target.value)}
+                    disabled={assigningTableId === table.id}
+                    aria-label={`${t('Waiter for table')} ${table.tableNumber}`}
+                  >
+                    <option value="">{t('— No waiter —')}</option>
+                    {table.waiterId && !waiters.some((w) => w.id === table.waiterId) && (
+                      <option value={table.waiterId}>{table.waiterName}</option>
+                    )}
+                    {waiters.map((waiter) => (
+                      <option key={waiter.id} value={waiter.id}>
+                        {waiter.name}{waiter.tables ? ` (${waiter.tables} ${t('table(s)')})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {table.waiterId ? (
+                    <small>
+                      {table.assignedVia === 'scan' ? t('Taken by scanning the table') : t('Assigned by a manager')}
+                      {table.assignedBy && table.assignedVia !== 'scan' ? ` (${table.assignedBy})` : ''}
+                    </small>
+                  ) : (
+                    <small>{t('The first waiter to scan it takes it')}</small>
+                  )}
+                </label>
                 <button
                   type="button"
                   className="qr-card-print no-print"

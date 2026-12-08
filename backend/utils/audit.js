@@ -1,4 +1,5 @@
 import { query } from '../config/database.js'
+import { markActivityLogged } from './activityContext.js'
 
 function normalizeActorId(userId) {
   if (!userId) return null
@@ -70,6 +71,8 @@ export function serializeAuditLogs(rows = [], format = 'csv') {
 }
 
 export async function logAudit({ userId, actorName, action, targetModule, ipAddress, businessId, metadata }) {
+  // This request recorded what it did, so no automatic entry is needed (middleware/activityLog.js).
+  markActivityLogged()
   try {
     const normalizedActorId = normalizeActorId(userId)
     const normalizedActorName = actorName || 'System'
@@ -107,7 +110,7 @@ export function buildAuditVisibilityClause({ role, businessId, userId, actorName
   }
 
   if (normalizedRole === 'manager') {
-    clauses.push(`(${alias}.actor_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id = ${alias}.actor_id AND u.business_id = $1 AND COALESCE(u.role, '') <> 'owner'))`)
+    clauses.push(`(${alias}.actor_id IS NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id = ${alias}.actor_id AND u.business_id = $1 AND COALESCE(u.role::text, '') <> 'owner'))`)
     return { where: `WHERE ${clauses.join(' AND ')}`, params }
   }
 

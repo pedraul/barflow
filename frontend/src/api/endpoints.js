@@ -468,6 +468,81 @@ export async function createManagedTable(tableNumber, branchId) {
   return data
 }
 
+// ===== TABLE WAITERS =====
+/** Manager / owner: active waiters of a branch, to give tables to. */
+export async function fetchTableWaiters(branchId) {
+  const params = branchId && branchId !== 'all' ? { branchId } : undefined
+  const { data } = await api.get('/manager/tables/waiters', params ? { params } : undefined)
+  return data
+}
+
+/** Manager / owner: give a table to a waiter (waiterId null = nobody). */
+export async function assignTableWaiter(tableId, waiterId, branchId) {
+  const { data } = await api.patch(`/manager/tables/${tableId}/waiter`, { waiterId: waiterId || null, branchId })
+  return data
+}
+
+/** The tables of my branch: whose they are and what is waiting at each. */
+export async function fetchMyTables() {
+  const { data } = await api.get('/orders/my-tables')
+  return data
+}
+
+/** Waiter: I scanned a table's QR code ({ businessId, branchId, table } from the code). */
+export async function scanTableCode({ businessId, branchId, table, collectCashFor }) {
+  const { data } = await api.post('/orders/tables/scan', { businessId, branchId, table, collectCashFor })
+  return data
+}
+
+// ===== ORDER HISTORY, RECEIPTS & ACTIVITY =====
+/** Every action on an order: [{ at, by, status, note }]. */
+export async function fetchOrderHistory(orderId) {
+  const { data } = await api.get(`/orders/${orderId}/history`)
+  return data.history || []
+}
+
+/** Staff: the business's receipt for an order (components/BusinessReceipt.jsx). */
+export async function fetchOrderReceipt(orderId) {
+  const { data } = await api.get(`/orders/${orderId}/receipt`)
+  return data
+}
+
+/** Customer: the receipt of their paid order (once the table's waiter confirmed it). */
+export async function fetchCustomerReceipt(orderId) {
+  const { data } = await api.get(`/customer/order/${encodeURIComponent(orderId)}/receipt`)
+  return data
+}
+
+/** Owner / manager: who did what in the business, and when. */
+export async function fetchActivity(params = {}) {
+  const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null))
+  const { data } = await api.get('/activity', { params: clean })
+  return data
+}
+
+// ===== ORDER TRACKING & WORK LOG =====
+/** Manager / owner: every order in progress with who is working on it (view only). */
+export async function fetchOrderTracking({ branchId, finished = false } = {}) {
+  const params = {}
+  if (branchId && branchId !== 'all') params.branchId = branchId
+  if (finished) params.finished = 1
+  const { data } = await api.get('/orders/tracking', { params })
+  return data
+}
+
+/** Owner: who worked on which order, when and for how long. */
+export async function fetchWorkLog({ from, to, branchId, userId, stage, station } = {}) {
+  const params = {}
+  if (from) params.from = from
+  if (to) params.to = to
+  if (branchId && branchId !== 'all') params.branchId = branchId
+  if (userId) params.userId = userId
+  if (stage) params.stage = stage
+  if (station) params.station = station
+  const { data } = await api.get('/orders/work-log', { params })
+  return data
+}
+
 export async function fetchOperatorRoutedReport() {
   const { data } = await api.get('/operator/routed-report')
   return data
@@ -504,13 +579,15 @@ export async function fetchKitchenOrders(branchId) {
   return data
 }
 
-export async function startPreparing(id, branchId) {
-  const { data } = await api.patch(`/kitchen/orders/${id}/start`, {}, branchId ? { params: { branchId } } : undefined)
+// `station` ('kitchen' | 'bar') says which part of an order going to both is meant; the
+// server records the signed-in worker as the one preparing it.
+export async function startPreparing(id, branchId, station = 'kitchen') {
+  const { data } = await api.patch(`/${station === 'bar' ? 'bar' : 'kitchen'}/orders/${id}/start`, { station }, branchId ? { params: { branchId } } : undefined)
   return data
 }
 
-export async function markAsReady(id, branchId) {
-  const { data } = await api.patch(`/kitchen/orders/${id}/ready`, {}, branchId ? { params: { branchId } } : undefined)
+export async function markAsReady(id, branchId, station = 'kitchen') {
+  const { data } = await api.patch(`/${station === 'bar' ? 'bar' : 'kitchen'}/orders/${id}/ready`, { station }, branchId ? { params: { branchId } } : undefined)
   return data
 }
 

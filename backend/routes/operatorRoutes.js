@@ -7,6 +7,9 @@ import { getBranchContext } from '../middleware/branchContext.js'
 import { resolveOrderStation } from '../utils/orderStation.js'
 import { sealTransactionBy } from '../services/transactionLedger.js'
 import { pictureAddress, productPictureSql } from '../utils/productImage.js'
+import { actorOf, closeOpenWork, logServed, logWorkEvent, mapWork, orderWorkSql, startWork } from '../services/orderWork.js'
+import { needsWaiterConfirmation, tableRegisteredSql } from '../services/paymentService.js'
+import { orderLabel } from '../services/orderHistory.js'
 
 const router = Router()
 
@@ -21,6 +24,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
       `SELECT o.id, o.order_number, o.table_number, o.order_type, o.status, o.source,
               o.total_amount, o.subtotal, o.tax_amount, o.created_at, o.station, o.user_id,
               u.full_name AS waiter_name,
+              ${orderWorkSql('o')} AS work,
               b.name AS business_name,
               b.contact_phone AS business_phone,
               b.contact_email AS business_email,
@@ -136,14 +140,14 @@ router.patch('/orders/:id/route', authMiddleware, async (req, res) => {
     const currentStatusRow = await query('SELECT status FROM orders WHERE id = $1', [id])
     await query(
       `INSERT INTO order_status_history (order_id, status, changed_by, note)
-       VALUES ($1, $2, 'operator', 'Routed to ' || $3 || ' (station updated)')`,
-       [id, currentStatusRow.rows[0].status, routedStation]
+       VALUES ($1, $2, $3, 'Routed to ' || $4 || ' (station updated)')`,
+       [id, currentStatusRow.rows[0].status, req.user?.full_name || req.user?.email || 'operator', routedStation]
     )
 
 await logAudit({
        userId: req.user?.id,
        actorName: req.user?.full_name || req.user?.email || 'Operator',
-       action: `Routed order ${id} to ${routedStation}`,
+       action: `Routed ${await orderLabel(id)} to ${routedStation}`,
        targetModule: 'Orders',
        ipAddress: getClientIp(req),
        businessId: req.user?.businessId,
@@ -179,16 +183,24 @@ router.patch('/orders/:id/status', authMiddleware, async (req, res) => {
       return res.status(404).json({ error: 'Order not found in your business' })
     }
 
+    const actor = actorOf(req)
     await query(
       `INSERT INTO order_status_history (order_id, status, changed_by, note)
-       VALUES ($1, $2, 'staff', 'Status updated to ' || $2)`,
-      [id, status]
+       VALUES ($1, $2, $3, 'Status updated to ' || $2 || ' by ' || $3)`,
+      [id, status, actor.userName || 'staff']
     )
+    // Work log: who delivered it (and how long it waited after being ready), or a cancellation.
+    try {
+      if (status === 'Served') await logServed(null, { orderId: id, actor, note: 'Picked up and delivered' })
+      else if (status === 'Cancelled') await closeOpenWork(null, id, `Order cancelled by ${actor.userName || 'staff'}`)
+    } catch (workError) {
+      console.error('[order work] status change not logged:', workError.message)
+    }
 
 await logAudit({
        userId: req.user?.id,
        actorName: req.user?.full_name || req.user?.email || 'Staff',
-       action: `Updated order ${id} status to ${status}`,
+       action: `Changed ${await orderLabel(id)} to ${status}`,
        targetModule: 'Orders',
        ipAddress: getClientIp(req),
        businessId: req.user?.businessId,
@@ -285,10 +297,42 @@ router.post('/orders/:id/mark-paid', authMiddleware, async (req, res) => {
     // Payment was written inside the transaction: seal it now that it is committed.
     await sealTransactionBy('payments', 'reference', reference, 'created')
 
+    // Work log. A table QR customer still sees the payment as confirmed only after the
+    // table's waiter scans the table; any other order is confirmed now.
+    try {
+      const actor = actorOf(req)
+      const base = { orderId: order.id, businessId: scope.businessId, branchId: scope.branchId }
+      await logWorkEvent(null, {
+        ...base,
+        station: actor.userRole || 'operator',
+        stage: 'payment',
+        actor,
+        note: `Marked paid (${method})`,
+      })
+      const { rows: registered } = await query(
+        `SELECT ${tableRegisteredSql('o')} AS table_registered FROM orders o WHERE o.id = $1`,
+        [order.id]
+      )
+      if (needsWaiterConfirmation({ ...order, table_registered: registered[0]?.table_registered === true })) {
+        const { rows: waiterRows } = await query('SELECT full_name FROM users WHERE id = $1', [order.user_id])
+        await startWork(null, {
+          ...base,
+          station: 'waiter',
+          stage: 'payment',
+          actor: { userId: order.user_id || null, userName: waiterRows[0]?.full_name || null, userRole: 'waiter' },
+          note: 'Paid at the cashier; waiting for the waiter to scan the table',
+        })
+      } else {
+        await query('UPDATE orders SET payment_confirmed_at = COALESCE(payment_confirmed_at, NOW()), payment_confirmed_by = COALESCE(payment_confirmed_by, $2) WHERE id = $1', [order.id, req.user.id])
+      }
+    } catch (workError) {
+      console.error('[order work] payment not logged:', workError.message)
+    }
+
 await logAudit({
        userId: req.user?.id,
        actorName: req.user?.full_name || req.user?.email || 'Operator',
-       action: `Marked order ${id} as paid`,
+       action: `Marked ${await orderLabel(id)} as paid (${method})`,
        targetModule: 'Orders',
        ipAddress: getClientIp(req),
        businessId: req.user?.businessId,
@@ -358,7 +402,7 @@ router.get('/routed-report', authMiddleware, async (req, res) => {
        JOIN orders o ON o.id = h.order_id
        JOIN order_items oi ON oi.order_id = o.id
        JOIN products p ON p.id = oi.product_id
-       WHERE h.changed_by = 'operator' AND h.note LIKE 'Routed to %' AND o.business_id = $1
+       WHERE h.note LIKE 'Routed to % (station updated)' AND o.business_id = $1
          AND ($2::uuid IS NULL OR o.branch_id = $2)
        ORDER BY h.created_at DESC`,
       [scope.businessId, scope.branchId]
@@ -397,12 +441,12 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
     const counts = await query(
-      `SELECT UPPER(LEFT(TRIM(status), 1)) || LOWER(SUBSTRING(TRIM(status) FROM 2)) AS status,
+      `SELECT UPPER(LEFT(TRIM(status::text), 1)) || LOWER(SUBSTRING(TRIM(status::text) FROM 2)) AS status,
               COALESCE(source, 'other') AS source,
               COUNT(*) AS count
        FROM orders
       WHERE business_id = $1 AND ($2::uuid IS NULL OR branch_id = $2)
-       GROUP BY UPPER(LEFT(TRIM(status), 1)) || LOWER(SUBSTRING(TRIM(status) FROM 2)), COALESCE(source, 'other')`,
+       GROUP BY UPPER(LEFT(TRIM(status::text), 1)) || LOWER(SUBSTRING(TRIM(status::text) FROM 2)), COALESCE(source, 'other')`,
           [scope.businessId, scope.branchId]
     )
     const todaySales = await query(
@@ -446,7 +490,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
           [scope.businessId, scope.branchId]
     )
     const { rows: business } = await query(
-      `SELECT name, currency_code, address, city, country, contact_phone, contact_email, registration_code, tax_id, description
+      `SELECT name, currency_code, address, city, country, contact_phone, contact_email, registration_code, NULL::text AS tax_id, description
        FROM businesses WHERE id = $1`,
       [scope.businessId]
     )
@@ -511,6 +555,8 @@ function mapOperatorOrder(o, req) {
     station: o.station || null,
     waiterId: o.user_id || null,
     waiterName: o.waiter_name || '',
+    work: mapWork(o.work),
+    arrivedAt: createdAt && Number.isFinite(createdAt.getTime()) ? createdAt.toISOString() : null,
     businessName: o.business_name || '',
     businessPhone: o.business_phone || '',
     businessEmail: o.business_email || '',
