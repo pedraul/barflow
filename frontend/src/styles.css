@@ -13922,7 +13922,13 @@ input:is([type='date'], [type='month'], [type='time'], [type='datetime-local']):
 }
 .customer-receipt-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
 .customer-receipt-history { width: 100%; max-width: 380px; }
+/* The order itself (progress, items, waiter, who confirmed the payment) above the receipt */
+.customer-receipt-order { width: 100%; max-width: 520px; text-align: left; }
+/* A confirmed order's receipt inside its card on My orders */
+.customer-order-receipt-inline { display: flex !important; flex-direction: column; align-items: center; margin-top: 8px; }
+.customer-receipt-actions a.pay-action { display: inline-flex; align-items: center; text-decoration: none; }
 @media print {
+  .customer-receipt-order { display: none !important; }
   .customer-receipt-page { background: #ffffff; padding: 0; }
   .customer-receipt-page .no-print { display: none !important; }
 }
