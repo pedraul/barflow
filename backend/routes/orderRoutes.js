@@ -455,9 +455,11 @@ router.get('/:id', authMiddleware, async (req, res) => {
   }
 })
 
+const isOrderId = (value) => /^[0-9a-f-]{36}$/i.test(String(value))
+
 // The order, if it belongs to the caller's business (and branch, for branch staff).
 async function findOrderInScope(req) {
-  if (!/^[0-9a-f-]{36}$/i.test(String(req.params.id))) return null
+  if (!isOrderId(req.params.id)) return null
   const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
   const { rows } = await query(
     `SELECT id FROM orders WHERE id = $1 AND business_id = $2 AND ($3::uuid IS NULL OR branch_id = $3)`,
@@ -467,7 +469,9 @@ async function findOrderInScope(req) {
 }
 
 // GET /api/orders/:id/history — every action on the order: who did it and when.
-router.get('/:id/history', authMiddleware, async (req, res) => {
+// Only for an order id: anything else (e.g. /waiter/history, declared further down) goes on
+// to its own route.
+router.get('/:id/history', (req, res, next) => (isOrderId(req.params.id) ? next() : next('route')), authMiddleware, async (req, res) => {
   try {
     const order = await findOrderInScope(req)
     if (!order) return res.status(404).json({ error: 'Order not found' })
@@ -478,7 +482,7 @@ router.get('/:id/history', authMiddleware, async (req, res) => {
 })
 
 // GET /api/orders/:id/receipt — the business's receipt for the order (staff view).
-router.get('/:id/receipt', authMiddleware, async (req, res) => {
+router.get('/:id/receipt', (req, res, next) => (isOrderId(req.params.id) ? next() : next('route')), authMiddleware, async (req, res) => {
   try {
     const order = await findOrderInScope(req)
     if (!order) return res.status(404).json({ error: 'Order not found' })
