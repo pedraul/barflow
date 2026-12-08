@@ -14,6 +14,8 @@ import { needsWaiterConfirmation, tableRegisteredSql } from '../services/payment
 
 const router = Router()
 
+const isWaiter = (req) => String(req.user?.role || '').toLowerCase() === 'waiter'
+
 // Shared SELECT that joins order items so the response always includes `items`
 function ordersSelect(where = '', params = []) {
   return {
@@ -106,17 +108,20 @@ router.get('/', authMiddleware, async (req, res) => {
 
 // GET /api/orders/tables
 // Read-only list of the dining tables in the caller's branch, so waiters can
-// pick the table an order is for. (Declared before /:id so it isn't shadowed.)
+// pick the table an order is for. A waiter gets only the tables assigned to them.
+// (Declared before /:id so it isn't shadowed.)
 router.get('/tables', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: false })
+    const waiterOnly = isWaiter(req) ? req.user.id : null
     const { rows } = await query(
       `SELECT t.id, t.table_number, t.waiter_id, u.full_name AS waiter_name
        FROM dining_tables t
        LEFT JOIN users u ON u.id = t.waiter_id AND u.is_active = TRUE
        WHERE t.business_id = $1 AND t.branch_id = $2
+         AND ($3::uuid IS NULL OR t.waiter_id = $3)
        ORDER BY t.table_number`,
-      [scope.businessId, scope.branchId]
+      [scope.businessId, scope.branchId, waiterOnly]
     )
     res.json(rows.map((row) => ({
       id: row.id,
@@ -335,12 +340,18 @@ router.get('/work-log', authMiddleware, roleMiddleware('owner'), async (req, res
 
 /**
  * GET /api/orders/my-tables
- * The tables of the signed-in staff member's branch: whose they are and what is happening
- * at each (waiters see theirs first; a table without a waiter is taken by scanning it).
+ * The tables of the signed-in staff member's branch and what is happening at each.
+ * A waiter sees only the tables assigned to them (a free table is taken by scanning its QR
+ * code); branchTableCount says how many tables the branch has in all.
  */
 router.get('/my-tables', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: false })
+    const waiterOnly = isWaiter(req) ? req.user.id : null
+    const { rows: countRows } = await query(
+      'SELECT COUNT(*)::int AS count FROM dining_tables WHERE business_id = $1 AND branch_id = $2',
+      [scope.businessId, scope.branchId]
+    )
     const { rows } = await query(
       `SELECT t.id, t.table_number, t.waiter_id, t.waiter_assigned_at, t.waiter_assigned_via,
               CASE WHEN u.is_active THEN u.full_name END AS waiter_name, b.name AS branch_name,
@@ -364,13 +375,15 @@ router.get('/my-tables', authMiddleware, async (req, res) => {
            AND o.created_at > NOW() - INTERVAL '24 hours'
        ) stats ON TRUE
        WHERE t.business_id = $1 AND t.branch_id = $2
+         AND ($3::uuid IS NULL OR (t.waiter_id = $3 AND u.is_active))
        ORDER BY t.table_number`,
-      [scope.businessId, scope.branchId]
+      [scope.businessId, scope.branchId, waiterOnly]
     )
     const me = String(req.user?.id || '')
     res.json({
       branchId: scope.branchId,
       branchName: rows[0]?.branch_name || req.user?.branchName || '',
+      branchTableCount: Number(countRows[0]?.count) || 0,
       tables: rows.map((t) => {
         const waiterId = t.waiter_name ? t.waiter_id : null
         return {
@@ -495,6 +508,30 @@ router.post('/', authMiddleware, async (req, res) => {
   }
   const businessId = scope.businessId
   const branchId = scope.branchId
+
+  // A waiter works only on the tables assigned to them. A table set up in the branch that is
+  // free or another waiter's is refused (a free table is taken by scanning its QR code).
+  if (isWaiter(req) && /^\d+$/.test(String(customer ?? '').trim())) {
+    try {
+      const { rows: tableRows } = await query(
+        `SELECT t.waiter_id, CASE WHEN u.is_active THEN u.full_name END AS waiter_name
+         FROM dining_tables t LEFT JOIN users u ON u.id = t.waiter_id
+         WHERE t.business_id = $1 AND t.branch_id = $2 AND t.table_number = $3::integer`,
+        [businessId, branchId, String(customer).trim()]
+      )
+      const table = tableRows[0]
+      if (table && String(table.waiter_id || '') !== String(req.user.id)) {
+        return res.status(403).json({
+          error: table.waiter_name
+            ? `Table ${String(customer).trim()} is ${table.waiter_name}'s table. Choose one of your tables, or ask a manager to give it to you.`
+            : `Table ${String(customer).trim()} is not one of your tables yet. Scan its QR code on My tables to take it, or ask a manager.`,
+          code: 'NOT_YOUR_TABLE',
+        })
+      }
+    } catch (error) {
+      return res.status(500).json({ error: error.message })
+    }
+  }
 
   try {
     // Quick dedupe protection: if the same waiter submits the same items

@@ -1,8 +1,8 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import React, { useEffect, useState, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
-import { createWaiterOrder, fetchBranchTables } from '../../api/endpoints'
+import { createWaiterOrder, fetchMyTables } from '../../api/endpoints'
 
 // Table selection: '' = not chosen yet, WALK_IN = no table, otherwise the table number.
 const WALK_IN = 'walk-in'
@@ -32,12 +32,18 @@ export default function WaiterCart() {
   const [submitting, setSubmitting] = useState(false)
   const [tables, setTables] = useState([])
   const [tablesLoaded, setTablesLoaded] = useState(false)
+  // Whether the branch has tables at all: a waiter only gets the tables assigned to them.
+  const [branchHasTables, setBranchHasTables] = useState(false)
 
-  // Branch tables (the same ones that have printed QR codes) for the picker.
+  // The waiter's own tables (the same ones that have printed QR codes) for the picker.
   useEffect(() => {
     let cancelled = false
-    fetchBranchTables()
-      .then((list) => { if (!cancelled) setTables(Array.isArray(list) ? list : []) })
+    fetchMyTables()
+      .then((data) => {
+        if (cancelled) return
+        setTables(Array.isArray(data?.tables) ? data.tables : [])
+        setBranchHasTables(Number(data?.branchTableCount) > 0)
+      })
       .catch(() => { if (!cancelled) setTables([]) })
       .finally(() => { if (!cancelled) setTablesLoaded(true) })
     return () => { cancelled = true }
@@ -52,6 +58,11 @@ export default function WaiterCart() {
       else sessionStorage.removeItem('waiter_table')
     } catch { /* storage unavailable */ }
   }
+
+  useEffect(() => {
+    if (!tablesLoaded || !branchHasTables || !table || table === WALK_IN) return
+    if (!tables.some((tb) => String(tb.tableNumber) === table)) chooseTable('')
+  }, [tablesLoaded, branchHasTables, tables, table])
 
   useEffect(() => {
     const storedBiz = sessionStorage.getItem('waiter_business_id') || ''
@@ -227,6 +238,24 @@ export default function WaiterCart() {
                     </button>
                   )
                 })}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={table === WALK_IN}
+                  onClick={() => chooseTable(WALK_IN)}
+                  className={`waiter-table-chip is-walkin${table === WALK_IN ? ' is-selected' : ''}`}
+                >
+                  {t("Walk-in")}
+                </button>
+              </div>
+            </>
+          ) : branchHasTables ? (
+            <>
+              <p className="waiter-table-picker-hint">
+                {t("You have no tables yet. Scan a table's QR code on My tables to take it, or ask a manager. You can still take a Walk-in order.")}
+                {' '}<Link to="/waiter/tables">{t('Go to My tables')}</Link>
+              </p>
+              <div className="waiter-table-grid" role="radiogroup" aria-label={t("Choose a table")}>
                 <button
                   type="button"
                   role="radio"
