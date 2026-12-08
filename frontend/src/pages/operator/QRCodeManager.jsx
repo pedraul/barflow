@@ -1,6 +1,7 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import React, { useCallback, useEffect, useState } from 'react'
 import QRCode from '../../components/QRCode'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useOwner } from '../../context/OwnerContext'
 import { buildTableMenuUrl } from '../../config/tableMenuUrl'
@@ -151,6 +152,7 @@ export default function QRCodeManager() {
           <p>{t("Add each dining table, then print its QR code with the table number. Customers can scan it to open the menu and place an order for that table.")}</p>
           <p>{t("Each table can have a waiter: orders placed with its QR code go to that waiter. Choose the waiter here, or a waiter takes a free table by scanning its QR code. A customer's payment shows as confirmed only after the table's waiter scans the table.")}</p>
         </div>
+        <Link to={isOwner ? '/owner/table-waiters' : '/manager/table-waiters'} className="pay-action no-print" style={{ textDecoration: 'none', alignSelf: 'flex-start', whiteSpace: 'nowrap' }}>{t('Assign tables to waiters')}</Link>
       </div>
 
       <section className="qr-controls no-print" aria-label={t("Table management")}>

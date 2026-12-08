@@ -4,7 +4,7 @@ import Layout from '../components/Layout'
 import {
   LayoutDashboard, ShoppingBag, ChefHat, CheckCircle2, BarChart3,
   FileText, Printer, Utensils, GlassWater,
-  FileSpreadsheet, Bell, User, ArrowLeftRight, TrendingUp, Settings, LogOut, Wallet, QrCode, Clock, Timer, History
+  FileSpreadsheet, Bell, User, ArrowLeftRight, TrendingUp, Settings, LogOut, Wallet, QrCode, Clock, Timer, History, UserCheck
 } from 'lucide-react'
 import { SidebarLink } from '../components/ui/SharedComponents'
 import { useAuth } from '../context/AuthContext'
@@ -21,6 +21,7 @@ const MANAGER_LINKS = [
     { path: '/manager/bar-menu', label: 'Bar menu', icon: <GlassWater size={18} /> },
     { path: '/manager/kitchen-menu', label: 'Kitchen menu', icon: <ChefHat size={18} /> },
     { path: '/operator/qr-codes', label: 'Tables & QR Codes', icon: <QrCode size={18} /> },
+    { path: '/manager/table-waiters', label: 'Assign tables to waiters', icon: <UserCheck size={18} /> },
   ]},
   { section: 'Staff', items: [
     { path: '/manager/shifts', label: 'Shifts & performance', icon: <Clock size={18} /> },

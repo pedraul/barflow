@@ -1,0 +1,93 @@
+/* "Assign tables to waiters" (TableWaitersPage.jsx). Own class names: the app's general grid and
+   phone rules would otherwise reshape these blocks. */
+
+.tw-note { margin: 0; color: #64748b; font-size: 14px; }
+.tw-branch { display: flex; flex-direction: column; gap: 4px; max-width: 320px; font-size: 13px; font-weight: 600; }
+
+.tw-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 18px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 14px;
+  background: #ffffff;
+}
+.tw-empty p { margin: 0; color: #475569; }
+
+.tw-waiters {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px;
+  margin: 0 !important;
+}
+@media (min-width: 900px) { .tw-waiters { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+.tw-waiter {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #e2e8f0;
+  border-left: 5px solid #0f766e;
+  border-radius: 12px;
+  background: #ffffff;
+}
+.tw-waiter strong { font-size: 15px; overflow-wrap: anywhere; }
+.tw-waiter span { font-size: 13px; color: #475569; overflow-wrap: anywhere; }
+.tw-waiter-free { border-left-color: #94a3b8; }
+
+.tw-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f0fdfa;
+  border: 1px solid #99f6e4;
+  font-weight: 600;
+}
+.tw-bulk select { width: auto !important; min-width: 180px; flex: 1 1 180px; }
+
+.tw-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 12px;
+  margin: 0 !important;
+}
+@media (min-width: 640px) { .tw-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; } }
+@media (min-width: 1024px) { .tw-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; } }
+.tw-table {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-left: 6px solid #94a3b8;
+  border-radius: 14px;
+  background: #ffffff;
+}
+.tw-table.is-assigned { border-left-color: #0f766e; }
+.tw-table-number { font-size: 20px; font-weight: 800; }
+.tw-table-select { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: #475569; }
+.tw-table-select select { width: 100% !important; font-size: 14px; }
+.tw-table-info { font-size: 12px; color: #64748b; }
+
+/* Phone app text rules would make everything one size. */
+.tw-grid .tw-table .tw-table-number { font-size: 20px !important; }
+.tw-grid .tw-table .tw-table-info,
+.tw-waiters .tw-waiter span { font-size: 12px !important; }
+.tw-waiters .tw-waiter strong { font-size: 15px !important; }
+
+:root[data-theme='dark'] .tw-table,
+:root[data-theme='dark'] .tw-waiter,
+:root[data-theme='dark'] .tw-empty { background: var(--surface, #0f172a); border-color: rgba(255, 255, 255, 0.12); color: #e2e8f0; }
+:root[data-theme='dark'] .tw-table.is-assigned,
+:root[data-theme='dark'] .tw-waiter { border-left-color: #14b8a6; }
+:root[data-theme='dark'] .tw-bulk { background: rgba(20, 184, 166, 0.12); border-color: rgba(20, 184, 166, 0.35); }
+:root[data-theme='dark'] .tw-waiter span,
+:root[data-theme='dark'] .tw-table-info,
+:root[data-theme='dark'] .tw-table-select,
+:root[data-theme='dark'] .tw-note,
+:root[data-theme='dark'] .tw-empty p { color: #94a3b8; }

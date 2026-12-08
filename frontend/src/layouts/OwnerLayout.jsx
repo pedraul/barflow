@@ -18,6 +18,7 @@ const OWNER_LINKS = [
   { section: 'Orders', items: [
     { path: '/owner/qr-orders', label: 'QR Orders', icon: <QrCode size={18} />, perm: null },
     { path: '/owner/table-qr', label: 'Tables & QR Codes', icon: <QrCode size={18} />, perm: null },
+    { path: '/owner/table-waiters', label: 'Assign tables to waiters', icon: <UserCheck size={18} />, perm: null },
     { path: '/owner/waiter-orders', label: 'Waiter Orders', icon: <UserCheck size={18} />, perm: null },
     { path: '/owner/order-tracking', label: 'Order tracking', icon: <Timer size={18} />, perm: null },
   ]},

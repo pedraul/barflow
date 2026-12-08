@@ -92,6 +92,7 @@ import OrderTrackingPage from '../pages/shared/OrderTrackingPage'
 import OwnerWorkLogs from '../pages/owner/WorkLogs'
 import WaiterMyTables from '../pages/waiter/MyTables'
 import ActivityLogPage from '../pages/shared/ActivityLogPage'
+import TableWaitersPage from '../pages/shared/TableWaitersPage'
 
 export default function AppRoutes() {
   return (
@@ -980,6 +981,29 @@ export default function AppRoutes() {
           <ProtectedRoute checkSubscription allow={['Owner']}>
             <OwnerLayout>
               <OrderTrackingPage eyebrow="Owner workspace" />
+            </OwnerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Manager / owner: give each table to a waiter */}
+      <Route
+        path="/manager/table-waiters"
+        element={
+          <ProtectedRoute checkSubscription allow={['Manager']}>
+            <ManagerLayout>
+              <TableWaitersPage tablesPath="/operator/qr-codes" />
+            </ManagerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/owner/table-waiters"
+        element={
+          <ProtectedRoute checkSubscription allow={['Owner']}>
+            <OwnerLayout>
+              <TableWaitersPage tablesPath="/owner/table-qr" />
             </OwnerLayout>
           </ProtectedRoute>
         }
