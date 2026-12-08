@@ -2,20 +2,12 @@ import React, { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
 import { usePreferences } from '../../context/PreferencesContext'
-import OrderTableHeading from '../../components/OrderTableHeading'
-import { orderCardStyle } from '../../utils/orderStatus'
+import CustomerOrderSummary from '../../components/CustomerOrderSummary'
 import useMyCustomerOrders from '../../hooks/useMyCustomerOrders'
 import { untrackCustomerOrders } from '../../utils/customerOrderTracker'
 
 const money = (value) => `${Number(value || 0).toLocaleString('en-RW')} RWF`
 
-const STEPS = [
-  { key: 'Open', label: 'Received' },
-  { key: 'Preparing', label: 'Preparing' },
-  { key: 'Ready', label: 'Ready' },
-  { key: 'Served', label: 'Served' },
-]
-const stepIndex = (status) => (status === 'Paid' ? STEPS.length - 1 : Math.max(0, STEPS.findIndex((s) => s.key === status)))
 const clock = (value) => (value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
 
 /**
@@ -66,48 +58,8 @@ export default function MyOrdersPage() {
           <div className="py-16 text-center text-slate-500">{t('Loading your orders…')}</div>
         ) : (
           <div className="space-y-4">
-            {orders.map((order) => {
-              const current = stepIndex(order.status)
-              return (
-                <article key={order.orderId} className="rounded-xl border border-slate-200 p-5 shadow-sm" style={orderCardStyle(order.status)}>
-                  <OrderTableHeading order={order} size="lg" style={{ marginBottom: 12 }} />
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-lg font-bold">{t('Order')} {String(order.orderNumber ?? '').padStart(3, '0')}</h2>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                        <span>{new Date(order.createdAt).toLocaleTimeString()}</span>
-                      </p>
-                    </div>
-                    <strong className="text-lg">{money(order.total)}</strong>
-                  </div>
-
-                  <ol className="my-4 grid grid-cols-4 gap-1" aria-label={t('Order progress')}>
-                    {STEPS.map((step, i) => {
-                      const done = i <= current
-                      return (
-                        <li key={step.key} className="flex flex-col items-center gap-1 text-center">
-                          <span className={`grid h-9 w-9 place-items-center rounded-full ${done ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-400'} ${i === current ? 'ring-4 ring-emerald-100' : ''}`}>
-                            <span className="text-sm font-bold">{i + 1}</span>
-                          </span>
-                          <span className={`text-xs font-semibold ${done ? 'text-emerald-700' : 'text-slate-400'}`}>{t(step.label)}</span>
-                        </li>
-                      )
-                    })}
-                  </ol>
-
-                  <ul className="divide-y divide-slate-100 border-y border-slate-100 text-sm">
-                    {order.items.map((item, idx) => (
-                      <li key={`${item.productId}-${idx}`} className="flex justify-between py-2">
-                        <span>{item.name} <span className="text-slate-500">×{item.quantity}</span></span>
-                        <span className="font-medium">{money(item.lineTotal || item.price * item.quantity)}</span>
-                      </li>
-                    ))}
-                  </ul>
-
-                  {order.waiterName && (
-                    <p className="mt-3 text-sm text-slate-600">{t('Your waiter')}: <strong>{order.waiterName}</strong></p>
-                  )}
-
+            {orders.map((order) => (
+              <CustomerOrderSummary key={order.orderId} order={order}>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
                     {order.paymentState === 'awaiting_waiter' ? (
                       <span className="rounded-lg bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800">
@@ -130,9 +82,8 @@ export default function MyOrdersPage() {
                       >{order.paymentState === 'unpaid' || !order.paymentState ? t('Pay') : t('Payment options')}</button>
                     )}
                   </div>
-                </article>
-              )
-            })}
+              </CustomerOrderSummary>
+            ))}
 
             {confirmed.map((order) => (
               <article key={order.orderId} className="rounded-xl border border-emerald-200 bg-emerald-50 p-5 shadow-sm">

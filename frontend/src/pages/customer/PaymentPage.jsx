@@ -6,6 +6,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
 import * as api from '../../api/endpoints'
 import CustomerAddItemsModal from '../../components/CustomerAddItemsModal'
+import CustomerOrderSummary from '../../components/CustomerOrderSummary'
 import { CustomerReceipt } from './ReceiptPage'
 
 const PAYMENT_METHODS = [
@@ -138,6 +139,28 @@ export default function PaymentPage() {
       window.clearInterval(interval)
     }
   }, [step, paymentResult])
+
+  // While the customer waits for the waiter (paid, or cash to hand over), the order stays on
+  // screen: items, progress and waiter, kept up to date.
+  const [orderDetails, setOrderDetails] = useState(null)
+  const waitingForWaiter = step === 'awaiting' || step === 'cash'
+  const detailsOrderId = activeOrder?.orderId || activeOrder?.id
+  useEffect(() => {
+    if (!waitingForWaiter || !detailsOrderId || !businessId) return undefined
+    let active = true
+    const load = () => api.fetchMyCustomerOrders([detailsOrderId], businessId)
+      .then(({ active: open = [], confirmed = [] }) => {
+        const found = [...open, ...confirmed].find((order) => order.orderId === detailsOrderId)
+        if (active && found) setOrderDetails(found)
+      })
+      .catch(() => {})
+    load()
+    const interval = window.setInterval(load, 5000)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [waitingForWaiter, detailsOrderId, businessId])
 
   // If no order, allow looking up by table number
   if (!activeOrder) {
@@ -378,8 +401,21 @@ export default function PaymentPage() {
     }
   }
 
+  // The order shown while waiting: live details when loaded, else what this page already has.
+  const shownOrder = orderDetails || {
+    orderId: detailsOrderId,
+    orderNumber: activeOrder.orderNumber,
+    tableNumber: activeOrder.tableNumber || paymentResult?.tableNumber,
+    orderType: activeOrder.orderType,
+    total: activeOrder.total || activeOrder.total_amount,
+    items: activeOrder.items || [],
+    status: activeOrder.status,
+    waiterName: paymentResult?.waiterName || '',
+    createdAt: activeOrder.createdAt,
+  }
+
   if (step === 'cash' && paymentResult) {
-    const waiterName = paymentResult.waiterName
+    const waiterName = orderDetails?.waiterName || paymentResult.waiterName
     return (
       <div style={styles.container}>
         <div style={styles.ussdContainer}>
@@ -389,10 +425,16 @@ export default function PaymentPage() {
               ? `${t("Hand the cash to")} ${waiterName || t("your waiter")}. ${t("Your payment is confirmed once your waiter scans your table's QR code. This page updates by itself.")}`
               : t("Your order will be marked paid automatically. No staff approval is needed.")}
           </p>
+          <div style={styles.waitingOrder}>
+            <CustomerOrderSummary order={{ ...shownOrder, waiterName }}>
+              {paymentResult.awaitingWaiter && (
+                <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-800">
+                  {t('Cash — waiting for')} {waiterName || t('your waiter')} {t('to collect it and scan your table')}
+                </p>
+              )}
+            </CustomerOrderSummary>
+          </div>
           <div style={styles.ussdDetails}>
-            <div style={styles.ussdRow}><span>{t("Amount")}</span><strong>{formatCurrency(activeOrder.total || activeOrder.total_amount)}</strong></div>
-            {paymentResult.tableNumber && <div style={styles.ussdRow}><span>{t("Table")}</span><strong>{paymentResult.tableNumber}</strong></div>}
-            {waiterName && <div style={styles.ussdRow}><span>{t("Your waiter")}</span><strong>{waiterName}</strong></div>}
             <div style={styles.ussdRow}><span>{t("Reference")}</span><strong>{paymentResult.reference}</strong></div>
           </div>
           {paymentResult.awaitingWaiter && (
@@ -420,7 +462,7 @@ export default function PaymentPage() {
 
   // Step: paid, waiting for the table's waiter to scan the table and confirm it
   if (step === 'awaiting' && paymentResult) {
-    const waiterName = paymentResult.waiterName
+    const waiterName = orderDetails?.waiterName || paymentResult.waiterName
     return (
       <div style={styles.container}>
         <div style={styles.ussdContainer}>
@@ -428,9 +470,14 @@ export default function PaymentPage() {
           <p style={styles.ussdSubtitle}>
             {`${t("Waiting for")} ${waiterName || t("your waiter")} ${t("to scan your table's QR code to confirm your payment. This page updates by itself.")}`}
           </p>
+          <div style={styles.waitingOrder}>
+            <CustomerOrderSummary order={{ ...shownOrder, waiterName }}>
+              <p className="mt-4 rounded-lg bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-800">
+                {t('Paid — waiting for')} {waiterName || t('your waiter')} {t('to scan your table to confirm it')}
+              </p>
+            </CustomerOrderSummary>
+          </div>
           <div style={styles.ussdDetails}>
-            <div style={styles.ussdRow}><span>{t("Amount")}</span><strong>{formatCurrency(activeOrder.total || activeOrder.total_amount)}</strong></div>
-            {waiterName && <div style={styles.ussdRow}><span>{t("Your waiter")}</span><strong>{waiterName}</strong></div>}
             <div style={styles.ussdRow}><span>{t("Reference")}</span><strong>{paymentResult.reference}</strong></div>
           </div>
           {error && <div style={styles.errorBox}>{t(error)}</div>}
@@ -799,6 +846,14 @@ const styles = {
     padding: '16px',
     marginBottom: '20px',
     boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
+  },
+  // The order (items, progress, waiter) shown while waiting for the waiter.
+  waitingOrder: {
+    width: '100%',
+    marginBottom: '16px',
+    textAlign: 'left',
+    backgroundColor: 'white',
+    borderRadius: '12px',
   },
   ussdRow: {
     display: 'flex',
