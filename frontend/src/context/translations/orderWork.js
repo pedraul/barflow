@@ -233,6 +233,20 @@ const entries = [
   ["You have no tables yet. Scan a table's QR code on My tables to take it, or ask a manager. You can still take a Walk-in order.", "Nta meza ufite. Sikana kode ya QR y’imeza kuri Ameza yanjye kugira ngo uyifate, cyangwa usabe umuyobozi. Ushobora gufata amabwiriza y’umukiriya utaziranye.", "Vous n’avez pas encore de table. Scannez le code QR d’une table dans Mes tables pour la prendre, ou demandez à un gérant. Vous pouvez toujours prendre une commande de passage."],
   ["Go to My tables", "Jya ku Ameza yanjye", "Aller à Mes tables"],
   ["Served by:", "Byazanywe na:", "Servi par :"],
+
+  // My account: table QR codes (components/MenuQRWidget.jsx)
+  ["Every table of the branch, newly added ones included. Choose the waiter for each table; waiters on shift are listed first.", "Ameza yose y’ishami, harimo n’ayongewemo vuba. Hitamo umukozi wa buri meza; abakozi bari ku kazi ubu bashyizwe imbere.", "Toutes les tables de l’agence, y compris les nouvelles. Choisissez le serveur de chaque table ; les serveurs en service sont en tête de liste."],
+  ["My tables' QR codes", "Kode za QR z’ameza yanjye", "Codes QR de mes tables"],
+  ["New", "Gishya", "Nouvelle"],
+  ["New tables are added in", "Ameza mashya yongerwamo muri", "Les nouvelles tables s’ajoutent dans"],
+  ["No waiter yet", "Nta mukozi irabona", "Pas encore de serveur"],
+  ["Print QR codes of my tables", "Capa kode za QR z’ameza yanjye", "Imprimer les codes QR de mes tables"],
+  ["The QR codes of the tables assigned to you.", "Kode za QR z’ameza wahawe.", "Les codes QR des tables qui vous sont attribuées."],
+  ["and appear here at once, ready to give to a waiter.", "kandi ahita agaragara hano, yiteguye guhabwa umukozi.", "et apparaissent ici aussitôt, prêtes à être attribuées à un serveur."],
+  ["new", "mashya", "nouvelle(s)"],
+  ["on shift", "ari ku kazi", "en service"],
+  ["waiter(s) on shift", "abakozi bari ku kazi", "serveur(s) en service"],
+  ["without a waiter", "nta mukozi", "sans serveur"],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))

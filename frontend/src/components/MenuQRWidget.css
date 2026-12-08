@@ -1,0 +1,42 @@
+/* Table QR codes on My account (MenuQRWidget.jsx): waiter picker, "New" / "No waiter yet" marks. */
+
+.account-table-qr-summary { margin: 0 0 0.75rem; color: var(--text-3, #64748b); font-size: 0.9rem; }
+.account-table-qr-summary strong { color: #b45309; }
+
+.account-table-qr-card.needs-waiter { border-color: #fdba74; box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.18); }
+
+.account-table-qr-badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.qr-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+.qr-badge-new { background: #dbeafe; color: #1e40af; }
+.qr-badge-free { background: #ffedd5; color: #9a3412; }
+
+.account-table-qr-waiter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+.account-table-qr-card .account-table-qr-waiter span { color: var(--text-3, #64748b); font-size: 12px; }
+.account-table-qr-waiter select {
+  width: 100% !important;
+  padding: 6px 8px;
+  border: 1px solid var(--border, #cbd5e1);
+  border-radius: 8px;
+  background: var(--surface, #ffffff);
+  color: inherit;
+  font-size: 13px;
+}
+
+:root[data-theme='dark'] .qr-badge-new { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
+:root[data-theme='dark'] .qr-badge-free { background: rgba(251, 146, 60, 0.2); color: #fdba74; }
+:root[data-theme='dark'] .account-table-qr-summary strong { color: #fdba74; }
