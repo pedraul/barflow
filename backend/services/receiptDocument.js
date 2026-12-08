@@ -38,7 +38,7 @@ export async function buildReceiptDocument(orderId) {
   const order = rows[0]
   if (!order) return null
 
-  const [{ rows: items }, { rows: payments }, { rows: receipts }, settings, history] = await Promise.all([
+  const [{ rows: items }, { rows: payments }, { rows: receipts }, settings, history, { rows: served }] = await Promise.all([
     query(
       `SELECT p.name, oi.quantity, oi.unit_price, oi.line_total
        FROM order_items oi JOIN products p ON p.id = oi.product_id
@@ -61,6 +61,13 @@ export async function buildReceiptDocument(orderId) {
     ),
     readReceiptSettings(order.business_id),
     getOrderHistory(orderId),
+    // Who picked the order up and delivered it (any waiter can).
+    query(
+      `SELECT user_name, ended_at FROM order_work_log
+       WHERE order_id = $1 AND stage = 'serving'
+       ORDER BY ended_at DESC NULLS LAST LIMIT 1`,
+      [orderId]
+    ),
   ])
 
   const payment = payments[0] || null
@@ -116,6 +123,7 @@ export async function buildReceiptDocument(orderId) {
       paidAt: iso(payment?.paid_at) || (paid ? iso(order.completed_at) : null),
       receivedBy: payment?.received_by_name || '',
     },
+    servedBy: served[0] ? { by: served[0].user_name || '', at: iso(served[0].ended_at) } : null,
     confirmation: order.payment_confirmed_at
       ? { by: order.confirmed_by_name || '', at: iso(order.payment_confirmed_at) }
       : null,

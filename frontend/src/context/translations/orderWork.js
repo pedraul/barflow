@@ -232,6 +232,7 @@ const entries = [
   // Waiter cart: only the waiter's own tables
   ["You have no tables yet. Scan a table's QR code on My tables to take it, or ask a manager. You can still take a Walk-in order.", "Nta meza ufite. Sikana kode ya QR y’imeza kuri Ameza yanjye kugira ngo uyifate, cyangwa usabe umuyobozi. Ushobora gufata amabwiriza y’umukiriya utaziranye.", "Vous n’avez pas encore de table. Scannez le code QR d’une table dans Mes tables pour la prendre, ou demandez à un gérant. Vous pouvez toujours prendre une commande de passage."],
   ["Go to My tables", "Jya ku Ameza yanjye", "Aller à Mes tables"],
+  ["Served by:", "Byazanywe na:", "Servi par :"],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))
