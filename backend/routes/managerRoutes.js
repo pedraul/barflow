@@ -132,6 +132,25 @@ router.patch('/tables/:id/waiter', ...managerOrOwner, async (req, res) => {
   }
 })
 
+// PATCH /api/manager/tables/number/:tableNumber/waiter  Body: { waiterId | null, branchId? }
+// The same by table number: a ready-made table (1–100) not used yet is registered when it
+// gets its first waiter (My account lists every ready-made table).
+router.patch('/tables/number/:tableNumber/waiter', ...managerOrOwner, async (req, res) => {
+  try {
+    const scope = await getBranchContext(req, { requestedBranchId: req.body?.branchId || req.query.branchId, allowOwnerAll: false })
+    const waiterId = req.body?.waiterId ? String(req.body.waiterId) : null
+    const tableNumber = Number(req.params.tableNumber)
+    if (!/^\d+$/.test(String(req.params.tableNumber)) || !Number.isSafeInteger(tableNumber) || tableNumber <= 0) {
+      return res.status(404).json({ error: 'Table not found in this branch.' })
+    }
+    if (waiterId && !/^[0-9a-f-]{36}$/i.test(waiterId)) return res.status(400).json({ error: 'Choose a waiter.' })
+    const result = await assignTableWaiter(req, scope, { tableNumber, waiterId })
+    res.json(result)
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message })
+  }
+})
+
 // Owners can always add tables; managers only when the owner granted 'manage_tables'.
 router.post('/tables', ...managerOrOwner, requireGrant('manage_tables'), async (req, res) => {
   const tableNumber = Number(req.body.tableNumber)

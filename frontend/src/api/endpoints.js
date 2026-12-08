@@ -482,6 +482,12 @@ export async function assignTableWaiter(tableId, waiterId, branchId) {
   return data
 }
 
+// By table number: a ready-made table (1–100) not used yet is registered when it gets a waiter.
+export async function assignTableWaiterByNumber(tableNumber, waiterId, branchId) {
+  const { data } = await api.patch(`/manager/tables/number/${encodeURIComponent(tableNumber)}/waiter`, { waiterId: waiterId || null, branchId })
+  return data
+}
+
 /** The tables of my branch: whose they are and what is waiting at each. */
 export async function fetchMyTables() {
   const { data } = await api.get('/orders/my-tables')

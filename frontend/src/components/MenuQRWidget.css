@@ -1,7 +1,31 @@
 /* Table QR codes on My account (MenuQRWidget.jsx): waiter picker, "New" / "No waiter yet" marks. */
 
-.account-table-qr-summary { margin: 0 0 0.75rem; color: var(--text-3, #64748b); font-size: 0.9rem; }
-.account-table-qr-summary strong { color: #b45309; }
+/* Filter buttons: All / Without a waiter / With a waiter / New. */
+.qr-pick-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 0.85rem; }
+.qr-pick-row .qr-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 12px !important;
+  border: 1px solid var(--border, #cbd5e1) !important;
+  border-radius: 999px !important;
+  background: var(--surface, #ffffff) !important;
+  color: var(--text-2, #334155) !important;
+  font-size: 13px !important;
+  font-weight: 700;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.qr-pick-row .qr-pick b { font-weight: 800; color: var(--text-3, #64748b); }
+.qr-pick-row .qr-pick.is-free b { color: #b45309; }
+.qr-pick-row .qr-pick.is-active {
+  border-color: #4f46e5 !important;
+  background: #4f46e5 !important;
+  color: #ffffff !important;
+}
+.qr-pick-row .qr-pick.is-active b { color: #ffffff; }
+.qr-onshift-note { color: var(--text-3, #64748b); font-size: 13px; font-weight: 600; }
 
 .account-table-qr-card.needs-waiter { border-color: #fdba74; box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.18); }
 
@@ -39,4 +63,5 @@
 
 :root[data-theme='dark'] .qr-badge-new { background: rgba(59, 130, 246, 0.2); color: #93c5fd; }
 :root[data-theme='dark'] .qr-badge-free { background: rgba(251, 146, 60, 0.2); color: #fdba74; }
-:root[data-theme='dark'] .account-table-qr-summary strong { color: #fdba74; }
+:root[data-theme='dark'] .qr-pick-row .qr-pick.is-free b { color: #fdba74; }
+:root[data-theme='dark'] .qr-pick-row .qr-pick.is-active b { color: #ffffff; }
