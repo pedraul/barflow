@@ -250,6 +250,18 @@ const entries = [
   ["With a waiter", "Afite umukozi", "Avec un serveur"],
   ["Without a waiter", "Nta mukozi", "Sans serveur"],
   ["Print the QR codes shown", "Capa kode za QR zigaragara", "Imprimer les codes QR affichés"],
+
+  // Waiter: confirm a customer's payment by scanning the table (WaiterPaymentAlert, MyTables)
+  ["Collect the cash, then scan the table; the customer then sees the receipt.", "Akira amafaranga, hanyuma usikane ameza; umukiriya ahita abona inyemezabwishyu.", "Encaissez l’espèce, puis scannez la table ; le client voit alors le reçu."],
+  ["Confirm payment", "Emeza ubwishyu", "Confirmer le paiement"],
+  ["Order progress", "Aho itumiza rigeze", "Avancement de la commande"],
+  ["Payments waiting for your scan", "Ubwishyu butegereje ko usikana", "Paiements en attente de votre scan"],
+  ["Scan the QR code on Table", "Sikana kode ya QR iri ku meza", "Scannez le code QR de la table"],
+  ["Scan the table to confirm; the customer then sees the receipt.", "Sikana ameza kugira ngo wemeze; umukiriya ahita abona inyemezabwishyu.", "Scannez la table pour confirmer ; le client voit alors le reçu."],
+  ["That is the QR code of Table", "Iyi ni kode ya QR y’ameza", "C’est le code QR de la table"],
+  ["To confirm the payment, scan the QR code on Table", "Kugira ngo wemeze ubwishyu, sikana kode ya QR iri ku meza", "Pour confirmer le paiement, scannez le code QR de la table"],
+  ["the customer paid", "umukiriya yishyuye", "le client a payé"],
+  ["the customer will pay you in cash", "umukiriya azakwishyura mu mafaranga", "le client vous paiera en espèces"],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))

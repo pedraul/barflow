@@ -356,7 +356,7 @@ router.get('/my-tables', authMiddleware, async (req, res) => {
     const { rows } = await query(
       `SELECT t.id, t.table_number, t.waiter_id, t.waiter_assigned_at, t.waiter_assigned_via,
               CASE WHEN u.is_active THEN u.full_name END AS waiter_name, b.name AS branch_name,
-              stats.active_orders, stats.unpaid_total, stats.awaiting_confirmation
+              stats.active_orders, stats.unpaid_total, stats.awaiting_confirmation, stats.awaiting_paid
        FROM dining_tables t
        JOIN branches b ON b.id = t.branch_id
        LEFT JOIN users u ON u.id = t.waiter_id
@@ -368,7 +368,9 @@ router.get('/my-tables', authMiddleware, async (req, res) => {
                     SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.paid_at IS NULL AND p.method = 'cash'
                       AND COALESCE(p.provider_status, 'PENDING') NOT IN ('FAILED', 'TF', 'CANCELLED')
                   )
-                ))::int AS awaiting_confirmation
+                ))::int AS awaiting_confirmation,
+                -- of those: already paid (the customer waits for the scan to see the receipt)
+                COUNT(*) FILTER (WHERE o.source = 'qr' AND o.payment_confirmed_at IS NULL AND o.status = 'Paid')::int AS awaiting_paid
          FROM orders o
          WHERE o.business_id = t.business_id AND o.branch_id = t.branch_id
            AND o.table_number = t.table_number::text
@@ -398,6 +400,8 @@ router.get('/my-tables', authMiddleware, async (req, res) => {
           activeOrders: Number(t.active_orders) || 0,
           unpaidTotal: Number(t.unpaid_total) || 0,
           awaitingConfirmation: Number(t.awaiting_confirmation) || 0,
+          // Paid orders waiting for the scan; the rest of awaitingConfirmation is cash to collect.
+          awaitingPaid: Number(t.awaiting_paid) || 0,
         }
       }),
     })

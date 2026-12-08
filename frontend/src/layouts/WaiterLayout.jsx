@@ -8,6 +8,7 @@ import { SidebarLink } from '../components/ui/SharedComponents'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
 import GrantedStaffLinks from '../components/GrantedStaffLinks'
+import WaiterPaymentAlert from '../components/WaiterPaymentAlert'
 
 const WAITER_LINKS = [
   { section: 'Waiter', items: [
@@ -72,5 +73,5 @@ export default function WaiterLayout({ children }) {
 
   return <Layout sidebar={sidebar} links={WAITER_ITEMS} tabs={WAITER_TABS} logoutButton={
     <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')}>{t('Logout')}</button>
-  }>{children}</Layout>
+  }><WaiterPaymentAlert />{children}</Layout>
 }
