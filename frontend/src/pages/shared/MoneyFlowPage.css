@@ -1,0 +1,116 @@
+/* Money received (MoneyFlowPage.jsx). Class names avoid "tab"/"filters"/"grid": phone styles
+   restyle anything whose class contains those words. Phone styles also make every direct child
+   of .page a one-column grid, hence the display !important below. */
+.money-flow-page .mf-controls { display: flex !important; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 0 0 16px; }
+.money-flow-page .mf-periods,
+.money-flow-page .mf-receivers { display: flex; flex-wrap: wrap; gap: 8px; }
+.money-flow-page .mf-chip {
+  min-height: 36px;
+  padding: 6px 14px !important;
+  border: 1px solid var(--border, #cbd5e1) !important;
+  border-radius: 999px !important;
+  background: var(--surface, #ffffff) !important;
+  color: var(--text-2, #334155) !important;
+  font-size: 13px !important;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.money-flow-page .mf-chip.is-on { border-color: #0f766e !important; background: #0f766e !important; color: #ffffff !important; }
+.money-flow-page .mf-dates { display: flex; flex-wrap: wrap; gap: 10px; }
+.money-flow-page .mf-dates label,
+.money-flow-page .mf-branch { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 700; color: var(--text-3, #64748b); }
+.money-flow-page .mf-dates input,
+.money-flow-page .mf-branch select { min-height: 36px; padding: 6px 10px; border: 1px solid var(--border, #cbd5e1); border-radius: 8px; background: var(--surface, #ffffff); color: inherit; font-size: 14px; }
+
+.money-flow-page .mf-total { margin: 0 0 12px; font-size: 15px; color: var(--text-2, #334155); }
+.money-flow-page .mf-total strong { font-size: 18px; color: var(--text-1, #0f172a); }
+.money-flow-page .mf-warn { color: #b45309; font-weight: 600; }
+.money-flow-page .mf-note { margin: 0 0 12px; font-size: 13px; color: var(--text-3, #64748b); }
+.money-flow-page .mf-empty { padding: 18px; text-align: center; color: var(--text-3, #64748b); }
+
+/* Group cards: Cash / QR payment / Mobile money / Card */
+.money-flow-page .mf-groups { display: flex !important; flex-wrap: wrap; gap: 12px; margin: 0 0 18px; }
+.money-flow-page .mf-group {
+  flex: 1 1 190px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 0 !important;
+  padding: 14px 16px !important;
+  border: 2px solid var(--border, #e2e8f0) !important;
+  border-radius: 14px !important;
+  background: var(--surface, #ffffff) !important;
+  color: var(--text-1, #0f172a) !important;
+  text-align: left;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+  cursor: pointer;
+}
+.money-flow-page .mf-group.is-on { border-color: #0f766e !important; box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15) !important; }
+.money-flow-page .mf-group-icon { font-size: 22px; line-height: 1.2; }
+.money-flow-page .mf-group-label { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3, #64748b); }
+.money-flow-page .mf-group-total { font-size: 22px; font-weight: 900; }
+.money-flow-page .mf-group-count { font-size: 13px; color: var(--text-3, #64748b); }
+.money-flow-page .mf-group-cash.is-on { background: #f0fdf4 !important; }
+.money-flow-page .mf-group-qr.is-on { background: #eff6ff !important; }
+.money-flow-page .mf-group-mobile_money.is-on { background: #fefce8 !important; }
+
+/* Payments of the chosen group */
+.money-flow-page .mf-detail { display: block !important; padding: 18px; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; background: var(--surface, #ffffff); }
+.money-flow-page .mf-detail h2 { margin: 0 0 4px; font-size: 18px; }
+.money-flow-page .mf-receivers { margin: 0 0 14px; }
+.money-flow-page .mf-list { display: flex; flex-direction: column; border-top: 1px solid var(--border, #e2e8f0); }
+.money-flow-page .mf-row {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr 0.7fr 0.7fr 0.8fr 1fr;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 0 !important;
+  padding: 10px 8px !important;
+  border: none !important;
+  border-bottom: 1px solid var(--border, #e2e8f0) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: inherit !important;
+  font-size: 14px !important;
+  text-align: left;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.money-flow-page button.mf-row:hover { background: rgba(15, 118, 110, 0.05) !important; }
+.money-flow-page .mf-head { cursor: default; font-size: 12px !important; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-3, #64748b) !important; }
+.money-flow-page .mf-who { display: flex; flex-direction: column; min-width: 0; }
+.money-flow-page .mf-who small { display: block; color: var(--text-3, #64748b); font-size: 12px; }
+.money-flow-page .mf-who small::first-letter { text-transform: uppercase; }
+.money-flow-page .mf-amount { text-align: right; font-weight: 800; }
+.money-flow-page .mf-item.is-open { background: rgba(15, 118, 110, 0.04); }
+.money-flow-page .mf-more { padding: 10px 12px 16px; border-bottom: 1px solid var(--border, #e2e8f0); }
+.money-flow-page .mf-more dl { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 0 0 12px; }
+.money-flow-page .mf-more dt { font-size: 12px; font-weight: 700; color: var(--text-3, #64748b); }
+.money-flow-page .mf-more dd { margin: 2px 0 0; font-weight: 600; }
+.money-flow-page .mf-ref { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
+
+/* Phones: each payment as a small card with labels */
+@media (max-width: 700px) {
+  .money-flow-page .mf-head { display: none !important; }
+  .money-flow-page .mf-row { grid-template-columns: 1fr 1fr !important; gap: 6px 12px; padding: 12px 6px !important; }
+  .money-flow-page .mf-row > span::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--text-3, #64748b);
+  }
+  .money-flow-page .mf-who { grid-column: 1 / -1; }
+  .money-flow-page .mf-amount { text-align: left; }
+  .money-flow-page .mf-group { flex-basis: 140px; }
+  .money-flow-page .mf-group-total { font-size: 19px; }
+}
+
+:root[data-theme='dark'] .money-flow-page .mf-group-cash.is-on,
+:root[data-theme='dark'] .money-flow-page .mf-group-qr.is-on,
+:root[data-theme='dark'] .money-flow-page .mf-group-mobile_money.is-on { background: rgba(15, 118, 110, 0.18) !important; }

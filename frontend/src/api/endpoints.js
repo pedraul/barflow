@@ -520,6 +520,16 @@ export async function fetchActivity(params = {}) {
   return data
 }
 
+/** Owner / manager: money received in a period, by how it came in and who received it. */
+export async function fetchMoneyFlow({ from, to, branchId } = {}) {
+  const params = {}
+  if (from) params.from = from
+  if (to) params.to = to
+  if (branchId) params.branchId = branchId
+  const { data } = await api.get('/money-flow', { params })
+  return data
+}
+
 // ===== ORDER TRACKING & WORK LOG =====
 /** Manager / owner: every order in progress with who is working on it (view only). */
 export async function fetchOrderTracking({ branchId, finished = false } = {}) {

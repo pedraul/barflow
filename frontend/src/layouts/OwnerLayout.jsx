@@ -4,7 +4,7 @@ import { useOwner } from '../context/OwnerContext'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard, CreditCard, Smartphone, ArrowLeftRight, Users,
-  TrendingUp, QrCode, UserCheck, FileText, Settings, LogOut, ArrowLeft, Clock, ShieldCheck, Package, Timer, ClipboardList, History
+  TrendingUp, QrCode, UserCheck, FileText, Settings, LogOut, ArrowLeft, Clock, ShieldCheck, Package, Timer, ClipboardList, History, Banknote
 } from 'lucide-react'
 import { SidebarLink } from '../components/ui/SharedComponents'
 import BranchBadge from '../components/BranchBadge'
@@ -26,6 +26,7 @@ const OWNER_LINKS = [
     { path: '/owner/withdraw', label: 'Withdraw', icon: <Smartphone size={18} />, perm: 'canWithdraw' },
     { path: '/owner/transfer', label: 'Transfer', icon: <ArrowLeftRight size={18} />, perm: 'canTransfer' },
     { path: '/owner/revenue', label: 'Revenue', icon: <TrendingUp size={18} />, perm: 'canViewRevenue' },
+    { path: '/owner/money-flow', label: 'Money received', icon: <Banknote size={18} />, perm: null },
     { path: '/owner/stock', label: 'Stock & Value', icon: <Package size={18} />, perm: null },
   ]},
   { section: 'Users & Access', items: [

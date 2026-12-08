@@ -92,6 +92,7 @@ import OrderTrackingPage from '../pages/shared/OrderTrackingPage'
 import OwnerWorkLogs from '../pages/owner/WorkLogs'
 import WaiterMyTables from '../pages/waiter/MyTables'
 import ActivityLogPage from '../pages/shared/ActivityLogPage'
+import MoneyFlowPage from '../pages/shared/MoneyFlowPage'
 import TableWaitersPage from '../pages/shared/TableWaitersPage'
 
 export default function AppRoutes() {
@@ -1016,6 +1017,28 @@ export default function AppRoutes() {
           <ProtectedRoute checkSubscription allow={['Manager']}>
             <ManagerLayout>
               <ActivityLogPage eyebrow="Manager workspace" />
+            </ManagerLayout>
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Owner / manager: money received by cash, QR payment, mobile money; who received it */}
+      <Route
+        path="/owner/money-flow"
+        element={
+          <ProtectedRoute checkSubscription allow={['Owner']}>
+            <OwnerLayout>
+              <MoneyFlowPage eyebrow="Finance" />
+            </OwnerLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/manager/money-flow"
+        element={
+          <ProtectedRoute checkSubscription allow={['Manager']}>
+            <ManagerLayout>
+              <MoneyFlowPage eyebrow="Manager workspace" />
             </ManagerLayout>
           </ProtectedRoute>
         }

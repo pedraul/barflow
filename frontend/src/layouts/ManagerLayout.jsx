@@ -4,7 +4,7 @@ import Layout from '../components/Layout'
 import {
   LayoutDashboard, ShoppingBag, ChefHat, CheckCircle2, BarChart3,
   FileText, Printer, Utensils, GlassWater,
-  FileSpreadsheet, Bell, User, ArrowLeftRight, TrendingUp, Settings, LogOut, Wallet, QrCode, Clock, Timer, History, UserCheck
+  FileSpreadsheet, Bell, User, ArrowLeftRight, TrendingUp, Settings, LogOut, Wallet, QrCode, Clock, Timer, History, UserCheck, Banknote
 } from 'lucide-react'
 import { SidebarLink } from '../components/ui/SharedComponents'
 import { useAuth } from '../context/AuthContext'
@@ -35,6 +35,7 @@ const MANAGER_LINKS = [
   { section: 'Reports', items: [
     { path: '/manager/reports', label: 'Reports', icon: <FileSpreadsheet size={18} /> },
     { path: '/manager/revenue', label: 'Revenue', icon: <TrendingUp size={18} /> },
+    { path: '/manager/money-flow', label: 'Money received', icon: <Banknote size={18} /> },
     { path: '/manager/activity', label: 'Activity log', icon: <History size={18} /> },
   ]},
   { section: 'Other', items: [
