@@ -184,10 +184,13 @@ router.patch('/orders/:id/status', authMiddleware, async (req, res) => {
     }
 
     const actor = actorOf(req)
+    // "Delivered by …" for a delivery: anyone can pick an order up, so it says who did.
     await query(
       `INSERT INTO order_status_history (order_id, status, changed_by, note)
-       VALUES ($1, $2, $3, 'Status updated to ' || $2 || ' by ' || $3)`,
-      [id, status, actor.userName || 'staff']
+       VALUES ($1, $2, $3, $4)`,
+      [id, status, actor.userName || 'staff', status === 'Served'
+        ? `Delivered by ${actor.userName || 'staff'}`
+        : `Status updated to ${status} by ${actor.userName || 'staff'}`]
     )
     // Work log: who delivered it (and how long it waited after being ready), or a cancellation.
     try {
@@ -200,7 +203,9 @@ router.patch('/orders/:id/status', authMiddleware, async (req, res) => {
 await logAudit({
        userId: req.user?.id,
        actorName: req.user?.full_name || req.user?.email || 'Staff',
-       action: `Changed ${await orderLabel(id)} to ${status}`,
+       action: status === 'Served' ? `Delivered ${await orderLabel(id)}`
+         : status === 'Cancelled' ? `Cancelled ${await orderLabel(id)}`
+         : `Changed ${await orderLabel(id)} to ${status}`,
        targetModule: 'Orders',
        ipAddress: getClientIp(req),
        businessId: req.user?.businessId,

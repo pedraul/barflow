@@ -20,7 +20,7 @@ const isWaiter = (req) => String(req.user?.role || '').toLowerCase() === 'waiter
 function ordersSelect(where = '', params = []) {
   return {
     text: `
-      SELECT o.*, order_waiter.full_name AS waiter_name, ${orderWorkSql('o')} AS work, (
+      SELECT o.*, order_waiter.full_name AS waiter_name, order_branch.name AS branch_name, ${orderWorkSql('o')} AS work, (
         SELECT COALESCE(json_agg(json_build_object(
           'productId', oi.product_id,
           'name', p.name,
@@ -33,6 +33,7 @@ function ordersSelect(where = '', params = []) {
       ) AS items
       FROM orders o
       LEFT JOIN users order_waiter ON order_waiter.id = o.user_id
+      LEFT JOIN branches order_branch ON order_branch.id = o.branch_id
       ${where}
       ORDER BY o.created_at DESC
     `,
@@ -427,7 +428,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
     const { rows } = await query(
-      `SELECT o.*, order_waiter.full_name AS waiter_name, ${orderWorkSql('o')} AS work, (
+      `SELECT o.*, order_waiter.full_name AS waiter_name, order_branch.name AS branch_name, ${orderWorkSql('o')} AS work, (
          SELECT COALESCE(json_agg(json_build_object(
            'productId', oi.product_id,
            'name', p.name,
@@ -440,6 +441,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
        ) AS items
        FROM orders o
        LEFT JOIN users order_waiter ON order_waiter.id = o.user_id
+      LEFT JOIN branches order_branch ON order_branch.id = o.branch_id
        WHERE o.id = $1 AND o.business_id = $2
          AND ($3::uuid IS NULL OR o.branch_id = $3)`,
       [req.params.id, scope.businessId, scope.branchId]
@@ -605,7 +607,7 @@ router.patch('/:id', authMiddleware, async (req, res) => {
       orderId: req.params.id,
       status,
       by: actorOf(req).userName || 'Staff',
-      note: `Status changed to ${status}`,
+      note: status === 'Served' ? `Delivered by ${actorOf(req).userName || 'staff'}` : `Status changed to ${status}`,
     }).catch(() => {})
     try {
       if (status === 'Served') await logServed(null, { orderId: req.params.id, actor: actorOf(req), note: 'Delivered' })
@@ -617,7 +619,9 @@ router.patch('/:id', authMiddleware, async (req, res) => {
     await logAudit({
       userId: req.user?.id,
       actorName: req.user?.full_name || req.user?.email || 'System',
-      action: `Changed ${await orderLabel(req.params.id)} to ${status}`,
+      action: status === 'Served' ? `Delivered ${await orderLabel(req.params.id)}`
+        : status === 'Cancelled' ? `Cancelled ${await orderLabel(req.params.id)}`
+        : `Changed ${await orderLabel(req.params.id)} to ${status}`,
       targetModule: 'Orders',
       ipAddress: getClientIp(req),
       businessId: req.user?.businessId,

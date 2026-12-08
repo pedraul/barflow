@@ -29,6 +29,7 @@ export default function BusinessReceipt({ doc }) {
   const issued = when(doc.issuedAt)
   const paid = doc.payment?.status === 'PAID'
   const confirmed = doc.confirmation ? when(doc.confirmation.at) : null
+  const served = doc.servedBy ? when(doc.servedBy.at) : null
 
   const meta = [
     show('showReceiptNo') && [t('Receipt No:'), doc.receiptNo],
@@ -139,6 +140,12 @@ export default function BusinessReceipt({ doc }) {
             <div className="flex justify-between">
               <span className="font-semibold">{t('Status:')}</span>
               <span className={`font-bold ${paid ? 'text-green-600' : 'text-amber-600'}`}>{paid ? t('PAID') : t('PENDING')}</span>
+            </div>
+          )}
+          {doc.servedBy?.by && (
+            <div className="flex justify-between gap-3">
+              <span className="font-semibold">{t('Served by:')}</span>
+              <span className="text-right">{doc.servedBy.by} · {served.date} {served.time}</span>
             </div>
           )}
           {doc.payment?.receivedBy && (

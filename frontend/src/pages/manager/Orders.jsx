@@ -8,6 +8,7 @@ import { orderTableText, orderWaiterText } from '../../components/OrderTableHead
 import { useLiveRefresh } from '../../live/liveUpdates'
 import Modal from '../../components/Modal'
 import OrderHistory from '../../components/OrderHistory'
+import { formatClock, lastEntry } from '../../utils/orderWork'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const SOURCE_OPTIONS = ['', 'qr', 'waiter']
@@ -189,6 +190,7 @@ export default function ManagerOrders() {
                   <th>{t('Source')}</th>
                   <th>{t('Items')}</th>
                   <th>{t('Status')}</th>
+                  <th>{t('Delivered by')}</th>
                   <th style={{ textAlign: 'right' }}>{t('Total')}</th>
                   <th style={{ textAlign: 'right' }}>{t('Time')}</th>
                   <th style={{ textAlign: 'right' }}>{t('Actions')}</th>
@@ -208,9 +210,22 @@ export default function ManagerOrders() {
                     <td>
                       <OrderStatusBadge status={o.status} />
                     </td>
+                    <td>
+                      {(() => {
+                        // Any waiter can pick an order up: the work log says who delivered it.
+                        const served = lastEntry(o, 'serving')
+                        return served ? (
+                          <>
+                            <strong>{served.userName || '—'}</strong>
+                            <div style={{ fontSize: 11, color: 'var(--text-4)' }}>{formatClock(served.endedAt)}</div>
+                          </>
+                        ) : '—'
+                      })()}
+                    </td>
                     <td style={{ textAlign: 'right', fontWeight: 600 }}>{money(o.total)}</td>
                     <td style={{ textAlign: 'right', color: 'var(--text-4)' }}>
-                      {o.createdAt ? new Date(o.createdAt).toLocaleString() : '—'}
+                      {/* arrivedAt is the exact time; createdAt is already formatted text. */}
+                      {o.arrivedAt ? new Date(o.arrivedAt).toLocaleString() : o.createdAt || '—'}
                     </td>
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <button
