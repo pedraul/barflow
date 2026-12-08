@@ -235,10 +235,10 @@ const entries = [
   ["Served by:", "Byazanywe na:", "Servi par :"],
 
   // My account: table QR codes (components/MenuQRWidget.jsx)
-  ["Every table of the branch, newly added ones included. Choose the waiter for each table; waiters on shift are listed first.", "Ameza yose y’ishami, harimo n’ayongewemo vuba. Hitamo umukozi wa buri meza; abakozi bari ku kazi ubu bashyizwe imbere.", "Toutes les tables de l’agence, y compris les nouvelles. Choisissez le serveur de chaque table ; les serveurs en service sont en tête de liste."],
+  ["Every table of the branch: the ready-made tables 1 to 100 and the ones added in table management. Choose the waiter for each table, or let a waiter take a free table by scanning its QR code. Waiters on shift are listed first.", "Ameza yose y’ishami: ameza yateguwe kuva kuri 1 kugeza kuri 100 n’ayongewe mu micungire y’ameza. Hitamo umukozi wa buri meza, cyangwa ureke umukozi afate ameza adafite umukozi asikana kode yayo ya QR. Abakozi bari ku kazi ubu bashyizwe imbere.", "Toutes les tables de l’agence : les tables prêtes de 1 à 100 et celles ajoutées dans la gestion des tables. Choisissez le serveur de chaque table, ou laissez un serveur prendre une table libre en scannant son code QR. Les serveurs en service sont en tête de liste."],
   ["My tables' QR codes", "Kode za QR z’ameza yanjye", "Codes QR de mes tables"],
   ["New", "Gishya", "Nouvelle"],
-  ["New tables are added in", "Ameza mashya yongerwamo muri", "Les nouvelles tables s’ajoutent dans"],
+  ["Tables above 100 are added in", "Ameza arenze 100 yongerwamo muri", "Les tables au-delà de 100 s’ajoutent dans"],
   ["No waiter yet", "Nta mukozi irabona", "Pas encore de serveur"],
   ["Print QR codes of my tables", "Capa kode za QR z’ameza yanjye", "Imprimer les codes QR de mes tables"],
   ["The QR codes of the tables assigned to you.", "Kode za QR z’ameza wahawe.", "Les codes QR des tables qui vous sont attribuées."],
@@ -247,6 +247,9 @@ const entries = [
   ["on shift", "ari ku kazi", "en service"],
   ["waiter(s) on shift", "abakozi bari ku kazi", "serveur(s) en service"],
   ["without a waiter", "nta mukozi", "sans serveur"],
+  ["With a waiter", "Afite umukozi", "Avec un serveur"],
+  ["Without a waiter", "Nta mukozi", "Sans serveur"],
+  ["Print the QR codes shown", "Capa kode za QR zigaragara", "Imprimer les codes QR affichés"],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))

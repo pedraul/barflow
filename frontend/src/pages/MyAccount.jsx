@@ -268,7 +268,7 @@ export default function MyAccount() {
               <h2>{isWaiter ? t("My tables' QR codes") : t('Tables & waiters')}</h2>
               <p className="text-sm">{isWaiter
                 ? t('The QR codes of the tables assigned to you.')
-                : t('Every table of the branch, newly added ones included. Choose the waiter for each table; waiters on shift are listed first.')}</p>
+                : t('Every table of the branch: the ready-made tables 1 to 100 and the ones added in table management. Choose the waiter for each table, or let a waiter take a free table by scanning its QR code. Waiters on shift are listed first.')}</p>
             </div>
             {isOwner && (
               <label className="account-table-qr-branch">

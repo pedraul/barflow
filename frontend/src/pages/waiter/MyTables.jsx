@@ -32,8 +32,6 @@ export default function MyTables() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tables, setTables] = useState([])
-  // How many tables the branch has in all (a waiter only receives their own).
-  const [branchTableCount, setBranchTableCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [scanning, setScanning] = useState(false)
@@ -46,7 +44,6 @@ export default function MyTables() {
     try {
       const data = await fetchMyTables()
       setTables(data.tables || [])
-      setBranchTableCount(Number(data.branchTableCount) || 0)
       setError('')
     } catch (err) {
       setError(err.message)
@@ -206,9 +203,7 @@ export default function MyTables() {
       {loading && !tables.length ? (
         <p>{t('Loading tables…')}</p>
       ) : !mine.length ? (
-        <p>{branchTableCount
-          ? t('You have no tables yet. Scan a free table\'s QR code, or ask a manager to give you tables.')
-          : t('No tables have been added for this branch yet. Ask a manager to add them.')}</p>
+        <p>{t('You have no tables yet. Scan a free table\'s QR code, or ask a manager to give you tables.')}</p>
       ) : (
         <>
           <h2 className="my-tables-heading">{t('My tables')} ({mine.length})</h2>

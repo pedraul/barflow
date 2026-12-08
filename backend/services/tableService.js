@@ -13,6 +13,20 @@ import { recordOrderEvent } from './orderHistory.js'
  * the table's waiter scanned the table (see paymentService.needsWaiterConfirmation).
  */
 
+/**
+ * Tables 1–100 of every branch are ready-made: their QR codes are printed from My account
+ * without adding the tables first. Such a table is registered (gets a dining_tables row) the
+ * first time a manager gives it to a waiter or a waiter scans its QR code.
+ */
+export const READY_MADE_TABLES = 100
+
+export function isReadyMadeTableNumber(value) {
+  const text = String(value ?? '').trim()
+  if (!/^\d+$/.test(text)) return false
+  const number = Number(text)
+  return number >= 1 && number <= READY_MADE_TABLES
+}
+
 // Orders still in progress at a table: not cancelled, and not paid-and-confirmed.
 const ACTIVE_TABLE_ORDER = `o.status <> 'Cancelled' AND (o.status <> 'Paid' OR o.payment_confirmed_at IS NULL)`
 
@@ -74,8 +88,9 @@ export async function handOverTableOrders({ businessId, branchId, tableNumber, w
 }
 
 async function loadTable({ businessId, branchId, tableId = null, tableNumber = null }) {
+  if (!tableId && tableNumber == null) return null
   const { rows } = await query(
-    `SELECT t.id, t.table_number, t.branch_id, t.business_id, t.waiter_id, t.waiter_assigned_at, t.waiter_assigned_via,
+    `SELECT t.id, t.table_number, t.branch_id, t.business_id, t.created_at, t.waiter_id, t.waiter_assigned_at, t.waiter_assigned_via,
             u.full_name AS waiter_name, u.is_active AS waiter_active, u.role AS waiter_role,
             b.name AS branch_name
      FROM dining_tables t
@@ -89,6 +104,20 @@ async function loadTable({ businessId, branchId, tableId = null, tableNumber = n
     [businessId, branchId || null, tableId, tableNumber == null ? null : Number(tableNumber)]
   )
   return rows[0] || null
+}
+
+/** Registers ready-made table `tableNumber` (1–100) of an active branch; returns it, or null. */
+async function registerReadyMadeTable({ businessId, branchId, tableNumber, createdBy }) {
+  if (!isReadyMadeTableNumber(tableNumber) || !businessId || !branchId) return null
+  // A table registered meanwhile (by someone else) is kept as it is.
+  await query(
+    `INSERT INTO dining_tables (business_id, branch_id, table_number, created_by)
+     SELECT b.business_id, b.id, $3, $4 FROM branches b
+     WHERE b.id = $2 AND b.business_id = $1 AND b.is_active = TRUE
+     ON CONFLICT (business_id, branch_id, table_number) DO NOTHING`,
+    [businessId, branchId, Number(tableNumber), createdBy || null]
+  )
+  return loadTable({ businessId, branchId, tableNumber })
 }
 
 async function setTableWaiter(table, { waiterId, assignedBy, via }) {
@@ -105,11 +134,18 @@ async function setTableWaiter(table, { waiterId, assignedBy, via }) {
 
 /**
  * Manager / owner: give a table to a waiter (or nobody, with waiterId = null).
+ * The table is given by `tableId`, or by `tableNumber`: a ready-made table (1–100) that is not
+ * registered yet is registered when it gets its first waiter.
  * `scope` comes from getBranchContext (one branch).
  */
-export async function assignTableWaiter(req, scope, { tableId, waiterId }) {
-  const table = await loadTable({ businessId: scope.businessId, branchId: scope.branchId, tableId })
-  if (!table) throw httpError(404, 'Table not found in this branch.')
+export async function assignTableWaiter(req, scope, { tableId = null, tableNumber = null, waiterId }) {
+  let table = await loadTable({
+    businessId: scope.businessId,
+    branchId: scope.branchId,
+    tableId,
+    tableNumber: tableId ? null : tableNumber,
+  })
+  if (!table && (tableId || !isReadyMadeTableNumber(tableNumber))) throw httpError(404, 'Table not found in this branch.')
 
   let waiter = null
   if (waiterId) {
@@ -121,13 +157,21 @@ export async function assignTableWaiter(req, scope, { tableId, waiterId }) {
     const user = rows[0]
     if (!user || String(user.role).toLowerCase() !== 'waiter') throw httpError(400, 'Choose a waiter of this business.')
     if (!user.is_active) throw httpError(400, `${user.full_name} is deactivated. Choose an active waiter.`)
-    if (user.branch_id && String(user.branch_id) !== String(table.branch_id)) {
-      throw httpError(400, `${user.full_name} works in another branch. Choose a waiter of ${table.branch_name}.`)
+    if (user.branch_id && String(user.branch_id) !== String(table?.branch_id || scope.branchId)) {
+      throw httpError(400, `${user.full_name} works in another branch. Choose a waiter of ${table?.branch_name || 'this branch'}.`)
     }
     waiter = { userId: user.id, userName: user.full_name, userRole: 'waiter' }
   }
 
   const manager = actorOf(req)
+  if (!table) {
+    // A ready-made table nobody has used yet: without a waiter there is nothing to save.
+    if (!waiter) {
+      return { id: null, tableNumber: Number(tableNumber), branchId: scope.branchId, createdAt: null, waiterId: null, waiterName: '', assignedVia: null, ordersHandedOver: 0 }
+    }
+    table = await registerReadyMadeTable({ businessId: scope.businessId, branchId: scope.branchId, tableNumber, createdBy: manager.userId })
+    if (!table) throw httpError(404, 'Table not found in this branch.')
+  }
   await setTableWaiter(table, { waiterId: waiter?.userId || null, assignedBy: manager.userId, via: 'manager' })
 
   let handedOver = []
@@ -158,6 +202,7 @@ export async function assignTableWaiter(req, scope, { tableId, waiterId }) {
     id: table.id,
     tableNumber: table.table_number,
     branchId: table.branch_id,
+    createdAt: table.created_at,
     waiterId: waiter?.userId || null,
     waiterName: waiter?.userName || '',
     assignedVia: waiter ? 'manager' : null,
@@ -231,7 +276,9 @@ export async function scanTable(req, { businessId, branchId, tableNumber, collec
   const tableBranchId = req.user?.branchId || branchId
   if (!tableBranchId) throw httpError(400, 'This QR code does not say which branch the table is in.')
 
+  // A ready-made table (1–100) scanned for the first time is registered here.
   const table = await loadTable({ businessId, branchId: tableBranchId, tableNumber: number })
+    || await registerReadyMadeTable({ businessId, branchId: tableBranchId, tableNumber: number, createdBy: me.userId })
   if (!table) throw httpError(404, `Table ${number} is not set up in your branch. Ask a manager to add it.`)
 
   const otherWaiterHasIt = table.waiter_id && String(table.waiter_id) !== String(me.userId)
