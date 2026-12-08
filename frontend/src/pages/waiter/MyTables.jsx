@@ -32,6 +32,8 @@ export default function MyTables() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [tables, setTables] = useState([])
+  // How many tables the branch has in all (a waiter only receives their own).
+  const [branchTableCount, setBranchTableCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [scanning, setScanning] = useState(false)
@@ -44,6 +46,7 @@ export default function MyTables() {
     try {
       const data = await fetchMyTables()
       setTables(data.tables || [])
+      setBranchTableCount(Number(data.branchTableCount) || 0)
       setError('')
     } catch (err) {
       setError(err.message)
@@ -106,9 +109,8 @@ export default function MyTables() {
     submitScan(code)
   }, [searchParams, setSearchParams, submitScan, user?.businessId, user?.branchId])
 
+  // A waiter sees only the tables assigned to them (the server sends no others).
   const mine = tables.filter((tb) => tb.mine)
-  const free = tables.filter((tb) => !tb.waiterId)
-  const others = tables.filter((tb) => tb.waiterId && !tb.mine)
   const waitingForMe = mine.reduce((sum, tb) => sum + tb.awaitingConfirmation, 0)
   const cashStillAllowed = result && Date.now() - result.at < CASH_WINDOW_MS
 
@@ -116,11 +118,7 @@ export default function MyTables() {
     <article key={tb.id} className={`my-table-card${tb.mine ? ' is-mine' : ''}${tb.awaitingConfirmation ? ' needs-scan' : ''}`}>
       <div className="my-table-number">{t('Table')} {tb.tableNumber}</div>
       <div className="my-table-meta">
-        {tb.waiterId ? (
-          <span>{tb.mine ? t('Yours') : tb.waiterName}{tb.assignedVia === 'scan' ? ` · ${t('by scan')}` : tb.assignedVia === 'manager' ? ` · ${t('by manager')}` : ''}</span>
-        ) : (
-          <span>{t('Free — scan its QR code to take it')}</span>
-        )}
+        <span>{t('Yours')}{tb.assignedVia === 'scan' ? ` · ${t('by scan')}` : tb.assignedVia === 'manager' ? ` · ${t('by manager')}` : ''}</span>
       </div>
       <div className="my-table-stats">
         <span>{tb.activeOrders} {t('open order(s)')}</span>
@@ -128,9 +126,7 @@ export default function MyTables() {
       </div>
       {tb.awaitingConfirmation > 0 && (
         <div className="my-table-alert">
-          {tb.mine
-            ? `${tb.awaitingConfirmation} ${t('payment(s) waiting — scan this table to confirm')}`
-            : `${tb.awaitingConfirmation} ${t('payment(s) waiting for')} ${tb.waiterName || t('a waiter')}`}
+          {`${tb.awaitingConfirmation} ${t('payment(s) waiting — scan this table to confirm')}`}
         </div>
       )}
     </article>
@@ -209,24 +205,14 @@ export default function MyTables() {
 
       {loading && !tables.length ? (
         <p>{t('Loading tables…')}</p>
-      ) : !tables.length ? (
-        <p>{t('No tables have been added for this branch yet. Ask a manager to add them.')}</p>
+      ) : !mine.length ? (
+        <p>{branchTableCount
+          ? t('You have no tables yet. Scan a free table\'s QR code, or ask a manager to give you tables.')
+          : t('No tables have been added for this branch yet. Ask a manager to add them.')}</p>
       ) : (
         <>
           <h2 className="my-tables-heading">{t('My tables')} ({mine.length})</h2>
-          {mine.length ? <div className="my-tables-grid">{mine.map(renderTable)}</div> : <p>{t('You have no tables yet. Scan a free table\'s QR code, or ask a manager to give you tables.')}</p>}
-          {free.length > 0 && (
-            <>
-              <h2 className="my-tables-heading">{t('Free tables')} ({free.length})</h2>
-              <div className="my-tables-grid">{free.map(renderTable)}</div>
-            </>
-          )}
-          {others.length > 0 && (
-            <>
-              <h2 className="my-tables-heading">{t('Other waiters\' tables')} ({others.length})</h2>
-              <div className="my-tables-grid">{others.map(renderTable)}</div>
-            </>
-          )}
+          <div className="my-tables-grid">{mine.map(renderTable)}</div>
         </>
       )}
 

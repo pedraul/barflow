@@ -228,6 +228,10 @@ const entries = [
   ["Creating…", "Birakorwa…", "Création…"],
   ["No tables have been added for this branch yet.", "Nta meza yongewe muri iri shami.", "Aucune table n’a encore été ajoutée pour cette agence."],
   ["You can view and print the QR codes of existing tables. To add new tables, ask the owner to grant you the “Add tables” access.", "Ushobora kureba no gucapa kode za QR z’ameza ariho. Kugira ngo wongeremo ameza mashya, saba nyir’ubucuruzi akuhe uburenganzira bwo “Kongeramo ameza”.", "Vous pouvez voir et imprimer les codes QR des tables existantes. Pour ajouter des tables, demandez au propriétaire l’accès « Ajouter des tables »."],
+
+  // Waiter cart: only the waiter's own tables
+  ["You have no tables yet. Scan a table's QR code on My tables to take it, or ask a manager. You can still take a Walk-in order.", "Nta meza ufite. Sikana kode ya QR y’imeza kuri Ameza yanjye kugira ngo uyifate, cyangwa usabe umuyobozi. Ushobora gufata amabwiriza y’umukiriya utaziranye.", "Vous n’avez pas encore de table. Scannez le code QR d’une table dans Mes tables pour la prendre, ou demandez à un gérant. Vous pouvez toujours prendre une commande de passage."],
+  ["Go to My tables", "Jya ku Ameza yanjye", "Aller à Mes tables"],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))
