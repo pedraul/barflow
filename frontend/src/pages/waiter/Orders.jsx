@@ -276,7 +276,7 @@ export default function WaiterOrders() {
                         cursor: 'pointer',
                       }}
                       title={t("The customer's payment is confirmed when you scan their table's QR code.")}
-                      onClick={() => navigate('/waiter/tables?scan=1')}
+                      onClick={() => navigate(`/waiter/tables?scan=1&expect=${encodeURIComponent(order.tableNumber)}`)}
                     >{t("Scan table to take payment")}</button>
                   )}
                   {order.status === 'Served' && !(order.source === 'qr' && order.tableNumber != null) && (

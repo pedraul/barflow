@@ -13233,6 +13233,23 @@ svg {
   font-size: 13px;
   font-weight: 700;
 }
+/* "Confirm payment" on a table where a customer paid: opens the camera for that table. */
+.my-table-card .my-table-confirm {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px !important;
+  border: none !important;
+  border-radius: 10px !important;
+  background: #0f766e !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 800;
+  line-height: 1.25;
+  /* phone styles keep buttons inside "...tab..." classes on one line; this one may wrap */
+  white-space: normal !important;
+  cursor: pointer;
+}
+.my-table-card .my-table-confirm:disabled { opacity: 0.6; }
 .scan-result { margin-bottom: 16px; }
 .scan-result-lines { margin: 0 0 12px; padding-left: 0; list-style: none; display: grid; gap: 6px; font-weight: 600; }
 .scan-result-orders { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }

@@ -64,7 +64,7 @@ export default function WaiterUnpaidOrders() {
 
   const handlePay = (order) => {
     if (isTableQrOrder(order)) {
-      navigate('/waiter/tables?scan=1')
+      navigate(`/waiter/tables?scan=1&expect=${encodeURIComponent(order.tableNumber)}`)
       return
     }
     navigate('/waiter/checkout', {

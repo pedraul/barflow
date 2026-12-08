@@ -38,6 +38,8 @@ export default function MyTables() {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState(null) // { code, data, at }
   const [scanError, setScanError] = useState('')
+  // "Confirm payment" for given tables: only the QR code of one of them is accepted.
+  const [expectTables, setExpectTables] = useState(null)
   const handledLink = useRef(false)
 
   const loadTables = useCallback(async () => {
@@ -81,8 +83,21 @@ export default function MyTables() {
       setScanError(t('That is not a table QR code. Scan the QR code printed on the table.'))
       return
     }
+    if (expectTables?.length && !expectTables.includes(String(code.table))) {
+      setResult(null)
+      setScanError(`${t('That is the QR code of Table')} ${code.table}. ${t('To confirm the payment, scan the QR code on Table')} ${expectTables.join(', ')}.`)
+      return
+    }
+    setExpectTables(null)
     submitScan({ ...code, businessId: code.businessId || user?.businessId, branchId: code.branchId || user?.branchId })
-  }, [submitScan, t, user?.businessId, user?.branchId])
+  }, [submitScan, t, user?.businessId, user?.branchId, expectTables])
+
+  // Opens the camera; with `tables`, only those tables' QR codes are accepted.
+  const startScan = (tables = null) => {
+    setScanError('')
+    setExpectTables(tables?.length ? tables.map(String) : null)
+    setScanning(true)
+  }
 
   // Opened from a table's QR link while signed in as a waiter (phone camera app): same as a
   // scan. ?scan=1 (from "Scan table to take payment") opens the camera straight away.
@@ -90,7 +105,10 @@ export default function MyTables() {
     if (handledLink.current) return
     if (searchParams.get('scan') === '1') {
       handledLink.current = true
+      // ?expect=3 ("Confirm payment" for table 3): only that table's QR code is accepted.
+      const expected = String(searchParams.get('expect') || '').split(',').filter((n) => /^\d+$/.test(n))
       setSearchParams({}, { replace: true })
+      setExpectTables(expected.length ? expected : null)
       setScanning(true)
       return
     }
@@ -126,6 +144,11 @@ export default function MyTables() {
           {`${tb.awaitingConfirmation} ${t('payment(s) waiting — scan this table to confirm')}`}
         </div>
       )}
+      {tb.awaitingConfirmation > 0 && (
+        <button type="button" className="my-table-confirm" onClick={() => startScan([tb.tableNumber])} disabled={busy}>
+          📷 {t('Confirm payment')}
+        </button>
+      )}
     </article>
   )
 
@@ -140,7 +163,7 @@ export default function MyTables() {
       </div>
 
       <div className="my-tables-actions">
-        <button type="button" className="my-tables-scan" onClick={() => { setScanError(''); setScanning(true) }} disabled={busy}>
+        <button type="button" className="my-tables-scan" onClick={() => startScan()} disabled={busy}>
           {busy ? t('Checking the table…') : `📷 ${t('Scan table QR code')}`}
         </button>
         {waitingForMe > 0 && (
@@ -211,7 +234,13 @@ export default function MyTables() {
         </>
       )}
 
-      {scanning && <QRScanner onResult={onScanned} onClose={() => setScanning(false)} />}
+      {scanning && (
+        <QRScanner
+          onResult={onScanned}
+          onClose={() => { setScanning(false); setExpectTables(null) }}
+          title={expectTables?.length ? `${t('Scan the QR code on Table')} ${expectTables.join(', ')}` : undefined}
+        />
+      )}
     </div>
   )
 }
