@@ -42,6 +42,8 @@ const tableText = (e, t) => (e.tableNumber ? `${t('Table')} ${e.tableNumber}` : 
  * Owner: the order work log — which worker worked on which order, at which stage (taking it,
  * preparing it at the kitchen / bar, delivering it, confirming its payment), when, and for
  * how long. With a summary per worker.
+ * Shown as the "Work logs" view of the owner's Logs page (pages/owner/OwnerLogs.jsx), which
+ * gives the heading: this renders only the filters and the tables.
  */
 export default function WorkLogs() {
   useLiveRefresh(() => load())
@@ -126,16 +128,7 @@ export default function WorkLogs() {
   const cell = { padding: '8px 10px', borderBottom: '1px solid var(--border, #e2e8f0)', verticalAlign: 'top' }
 
   return (
-    // minmax(0, 1fr): the wide tables scroll inside their box instead of widening the page.
-    <div className="page work-logs-page" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
-      <div className="user-page-heading">
-        <div>
-          <p className="eyebrow">{t('Reports & Logs')}</p>
-          <h1>{t('Work logs')}</h1>
-          <p>{t('Who worked on which order, at which stage, when and for how long: kitchen and bar preparation, waiters taking, delivering and confirming payment.')}</p>
-        </div>
-      </div>
-
+    <>
       <section className="section-card" style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
           <label style={labelStyle}>{t('Period')}
@@ -278,7 +271,7 @@ export default function WorkLogs() {
           </div>
         )}
       </section>
-    </div>
+    </>
   )
 }
 

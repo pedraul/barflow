@@ -50,6 +50,9 @@ const entries = [
   ["No orders in progress right now.", "Nta mabwiriza ari gukorwa ubu.", "Aucune commande en cours pour le moment."],
   ["In this stage for", "Kuri iki cyiciro kuva mu gihe cya", "À cette étape depuis"],
 
+  // Owner's Logs page: work logs / activity log switch (pages/owner/OwnerLogs.jsx)
+  ["Which log to show", "Amateka yo kwerekana", "Journal à afficher"],
+
   // Work logs (pages/owner/WorkLogs.jsx)
   ["Work logs", "Amateka y’akazi", "Journal de travail"],
   ["Who worked on which order, at which stage, when and for how long: kitchen and bar preparation, waiters taking, delivering and confirming payment.", "Uwakoze ku mabwiriza ayo ari yo, ku cyiciro ikihe, ryari n’igihe byatwaye: gutegura mu gikoni no mu kabari, abakozi bakira, bazana kandi bemeza ubwishyu.", "Qui a travaillé sur quelle commande, à quelle étape, quand et pendant combien de temps : préparation en cuisine et au bar, serveurs qui prennent, servent et confirment le paiement."],

@@ -32,8 +32,8 @@ const OWNER_LINKS = [
   { section: 'Users & Access', items: [
     { path: '/owner/users', label: 'Users', icon: <Users size={18} />, perm: 'canManageUsers' },
     { path: '/owner/shifts', label: 'Shifts & performance', icon: <Clock size={18} />, perm: null },
-    { path: '/owner/work-logs', label: 'Work logs', icon: <ClipboardList size={18} />, perm: null },
-    { path: '/owner/audit-logs', label: 'Activity log', icon: <History size={18} />, perm: null },
+    // Work logs and the activity log, with a switch between them.
+    { path: '/owner/logs', label: 'Logs', icon: <History size={18} />, perm: null },
     { path: '/owner/access', label: 'Staff access', icon: <ShieldCheck size={18} />, perm: null },
   ]},
   { section: 'Reports & Logs', items: [

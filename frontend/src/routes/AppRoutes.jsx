@@ -89,7 +89,7 @@ import StaffManagementPage from '../pages/shared/StaffManagementPage'
 import OwnerStaffAccess from '../pages/owner/StaffAccess'
 import RoleLayout from '../layouts/RoleLayout'
 import OrderTrackingPage from '../pages/shared/OrderTrackingPage'
-import OwnerWorkLogs from '../pages/owner/WorkLogs'
+import OwnerLogs from '../pages/owner/OwnerLogs'
 import WaiterMyTables from '../pages/waiter/MyTables'
 import ActivityLogPage from '../pages/shared/ActivityLogPage'
 import MoneyFlowPage from '../pages/shared/MoneyFlowPage'
@@ -265,16 +265,20 @@ export default function AppRoutes() {
         }
       />
 
+      {/* Owner: work logs and activity log, on one page with a switch */}
       <Route
-        path="/owner/audit-logs"
+        path="/owner/logs"
         element={
           <ProtectedRoute checkSubscription allow={['Owner']}>
             <OwnerLayout>
-              <ActivityLogPage eyebrow="Reports & Logs" />
+              <OwnerLogs />
             </OwnerLayout>
           </ProtectedRoute>
         }
       />
+      {/* The two former pages open the matching view of the Logs page. */}
+      <Route path="/owner/audit-logs" element={<Navigate to="/owner/logs?view=activity" replace />} />
+      <Route path="/owner/work-logs" element={<Navigate to="/owner/logs" replace />} />
 
       <Route
         path="/settings/*"
@@ -1040,18 +1044,6 @@ export default function AppRoutes() {
             <ManagerLayout>
               <MoneyFlowPage eyebrow="Manager workspace" />
             </ManagerLayout>
-          </ProtectedRoute>
-        }
-      />
-
-      {/* Owner: work log of every worker on every order */}
-      <Route
-        path="/owner/work-logs"
-        element={
-          <ProtectedRoute checkSubscription allow={['Owner']}>
-            <OwnerLayout>
-              <OwnerWorkLogs />
-            </OwnerLayout>
           </ProtectedRoute>
         }
       />

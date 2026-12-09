@@ -13364,6 +13364,39 @@ svg {
 :root[data-theme='dark'] .order-history-who { color: #f1f5f9; }
 :root[data-theme='dark'] .order-history-what { color: #cbd5e1; }
 
+/* Owner's Logs page: switch between work logs and the activity log (pages/owner/OwnerLogs.jsx) */
+.logs-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 460px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface-2, #e2e8f0);
+}
+.logs-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 42px !important;
+  padding: 6px 10px !important;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-2, #475569);
+  font-size: 14px !important;
+  font-weight: 700;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.logs-switch button.is-active {
+  background: var(--surface, #fff);
+  color: var(--text, #0f172a);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+:root[data-theme='dark'] .logs-switch button.is-active { background: var(--surface-3, #334155); }
+
 /* Customer receipt page (pages/customer/ReceiptPage.jsx) */
 .customer-receipt-page {
   padding: 16px;
@@ -13373,7 +13406,6 @@ svg {
   align-items: center;
 }
 .customer-receipt-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
-.customer-receipt-history { width: 100%; max-width: 380px; }
 /* The order itself (progress, items, waiter, who confirmed the payment) above the receipt */
 .customer-receipt-order { width: 100%; max-width: 520px; text-align: left; }
 /* A confirmed order's receipt inside its card on My orders */
