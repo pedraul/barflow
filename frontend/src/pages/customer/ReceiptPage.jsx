@@ -5,7 +5,6 @@ import { useCustomer } from '../../context/CustomerContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import BusinessReceipt from '../../components/BusinessReceipt'
 import CustomerOrderSummary from '../../components/CustomerOrderSummary'
-import OrderHistory from '../../components/OrderHistory'
 
 const money = (value) => `${Number(value || 0).toLocaleString('en-RW')} RWF`
 const clock = (value) => (value ? new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '')
@@ -124,9 +123,6 @@ export function CustomerReceipt({ orderId, footer = null, showOrder = true, prin
           <Link to={`/receipt/${orderId}`} className="pay-action">{t('Print / save receipt')}</Link>
         )}
         {footer}
-      </div>
-      <div className="customer-receipt-history no-print">
-        <OrderHistory history={doc.history || []} collapsible={false} title={t('Order history — who did what, and when')} />
       </div>
     </>
   )

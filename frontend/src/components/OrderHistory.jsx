@@ -1,15 +1,24 @@
 import React, { useEffect, useState } from 'react'
 import { fetchOrderHistory } from '../api/endpoints'
 import { usePreferences } from '../context/PreferencesContext'
+import { useAuth } from '../context/AuthContext'
 import { formatClock } from '../utils/orderWork'
 
+/** Only the owner and managers see an order's full history; others see who is on it right now. */
+export function useSeesOrderHistory() {
+  const { user } = useAuth()
+  return ['owner', 'manager'].includes(String(user?.role || '').toLowerCase())
+}
+
 /**
- * An order's history: every action on it, who did it and when.
+ * An order's history: every action on it, who did it and when (owner and managers only —
+ * shows nothing for anyone else).
  * Give `history` when it is already loaded (receipts); otherwise it is fetched on opening.
  * `collapsible` shows a "History" button first (order cards).
  */
 export default function OrderHistory({ orderId, history: given = null, collapsible = true, title }) {
   const { t } = usePreferences()
+  const allowed = useSeesOrderHistory()
   const [open, setOpen] = useState(!collapsible)
   const [history, setHistory] = useState(given)
   const [loading, setLoading] = useState(false)
@@ -18,7 +27,7 @@ export default function OrderHistory({ orderId, history: given = null, collapsib
   useEffect(() => { if (given) setHistory(given) }, [given])
 
   useEffect(() => {
-    if (!open || given || !orderId) return undefined
+    if (!allowed || !open || given || !orderId) return undefined
     let active = true
     setLoading(true)
     fetchOrderHistory(orderId)
@@ -26,7 +35,9 @@ export default function OrderHistory({ orderId, history: given = null, collapsib
       .catch((err) => { if (active) setError(err.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [open, given, orderId])
+  }, [allowed, open, given, orderId])
+
+  if (!allowed) return null
 
   return (
     <div className="order-history">

@@ -15,6 +15,9 @@ import { needsWaiterConfirmation, tableRegisteredSql } from '../services/payment
 const router = Router()
 
 const isWaiter = (req) => String(req.user?.role || '').toLowerCase() === 'waiter'
+// Only the owner and managers see an order's full history (who did what, and when).
+// Everyone else still sees who is on it right now (preparing, serving, who placed it).
+const seesOrderHistory = (req) => ['owner', 'manager'].includes(String(req.user?.role || '').toLowerCase())
 
 // Shared SELECT that joins order items so the response always includes `items`
 function ordersSelect(where = '', params = []) {
@@ -472,11 +475,14 @@ async function findOrderInScope(req) {
   return rows[0] || null
 }
 
-// GET /api/orders/:id/history — every action on the order: who did it and when.
-// Only for an order id: anything else (e.g. /waiter/history, declared further down) goes on
-// to its own route.
+// GET /api/orders/:id/history — every action on the order: who did it and when (owner and
+// managers only). Only for an order id: anything else (e.g. /waiter/history, declared further
+// down) goes on to its own route.
 router.get('/:id/history', (req, res, next) => (isOrderId(req.params.id) ? next() : next('route')), authMiddleware, async (req, res) => {
   try {
+    if (!seesOrderHistory(req)) {
+      return res.status(403).json({ error: 'Only the owner and managers can see an order\'s history.' })
+    }
     const order = await findOrderInScope(req)
     if (!order) return res.status(404).json({ error: 'Order not found' })
     res.json({ orderId: order.id, history: await getOrderHistory(order.id) })
@@ -490,7 +496,7 @@ router.get('/:id/receipt', (req, res, next) => (isOrderId(req.params.id) ? next(
   try {
     const order = await findOrderInScope(req)
     if (!order) return res.status(404).json({ error: 'Order not found' })
-    res.json(await buildReceiptDocument(order.id))
+    res.json(await buildReceiptDocument(order.id, { withHistory: seesOrderHistory(req) }))
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
