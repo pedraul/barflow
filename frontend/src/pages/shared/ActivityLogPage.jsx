@@ -31,8 +31,10 @@ const fmt = (iso) => (iso ? new Date(iso).toLocaleString([], { day: '2-digit', m
 /**
  * Owner / manager: every action done in the business — who did it, what, and when.
  * Filters by period, person, area and words; exports to CSV.
+ * `embedded`: only the filters and the list, for the owner's Logs page (pages/owner/OwnerLogs.jsx),
+ * which gives the heading.
  */
-export default function ActivityLogPage({ eyebrow = 'Reports & Logs' }) {
+export default function ActivityLogPage({ eyebrow = 'Reports & Logs', embedded = false }) {
   useLiveRefresh(() => load())
   const { t } = usePreferences()
   const [period, setPeriod] = useState('today')
@@ -92,16 +94,8 @@ export default function ActivityLogPage({ eyebrow = 'Reports & Logs' }) {
 
   const cell = { padding: '8px 10px', borderBottom: '1px solid var(--border, #e2e8f0)', verticalAlign: 'top' }
 
-  return (
-    <div className="page activity-log-page" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
-      <div className="user-page-heading">
-        <div>
-          <p className="eyebrow">{t(eyebrow)}</p>
-          <h1>{t('Activity log')}</h1>
-          <p>{t('Every action done in the business: who did it, what they did and when. Updates automatically.')}</p>
-        </div>
-      </div>
-
+  const content = (
+    <>
       <section className="section-card">
         <form
           style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}
@@ -170,6 +164,21 @@ export default function ActivityLogPage({ eyebrow = 'Reports & Logs' }) {
           </div>
         )}
       </section>
+    </>
+  )
+
+  if (embedded) return content
+
+  return (
+    <div className="page activity-log-page" style={{ gridTemplateColumns: 'minmax(0, 1fr)', minWidth: 0 }}>
+      <div className="user-page-heading">
+        <div>
+          <p className="eyebrow">{t(eyebrow)}</p>
+          <h1>{t('Activity log')}</h1>
+          <p>{t('Every action done in the business: who did it, what they did and when. Updates automatically.')}</p>
+        </div>
+      </div>
+      {content}
     </div>
   )
 }
