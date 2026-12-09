@@ -129,6 +129,8 @@ const entries = [
   ["Point the camera at the QR code on the table.", "Erekeza kamera kuri kode ya QR iri ku meza.", "Pointez l’appareil photo vers le code QR de la table."],
   ["Take a photo of the QR code", "Fotora kode ya QR", "Prendre une photo du code QR"],
   ["Opening the camera…", "Kamera irafunguka…", "Ouverture de l’appareil photo…"],
+  ["Turn the flashlight on", "Fungura itara rya telefoni", "Allumer la lampe torche"],
+  ["Turn the flashlight off", "Funga itara rya telefoni", "Éteindre la lampe torche"],
   ["This screen cannot open the camera directly. Take a photo of the QR code instead.", "Iyi paji ntishobora gufungura kamera ubwayo. Ahubwo fotora kode ya QR.", "Cet écran ne peut pas ouvrir l’appareil photo directement. Prenez plutôt une photo du code QR."],
   ["Camera access was refused. Allow the camera for this app, or take a photo of the QR code instead.", "Kamera ntiyemerewe. Emerera iyi porogaramu gukoresha kamera, cyangwa fotora kode ya QR.", "L’accès à l’appareil photo a été refusé. Autorisez l’appareil photo pour cette application ou prenez une photo du code QR."],
   ["The camera could not be opened. Take a photo of the QR code instead.", "Kamera ntiyashoboye gufunguka. Ahubwo fotora kode ya QR.", "L’appareil photo n’a pas pu s’ouvrir. Prenez plutôt une photo du code QR."],
