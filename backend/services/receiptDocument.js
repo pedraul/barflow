@@ -6,7 +6,7 @@ import { customerProgress, progressSourcesSql } from './orderWork.js'
 /**
  * Everything the business's receipt shows for one order: the business's details and receipt
  * layout settings, the order, its payment, who served and who confirmed it, and the order's
- * history (who did what, when). The same document is drawn for staff and customers
+ * history (who did what, when — owner and managers only). The same document is drawn for staff and customers
  * (frontend components/BusinessReceipt.jsx).
  */
 const iso = (value) => {
@@ -17,7 +17,8 @@ const iso = (value) => {
 
 const METHOD_LABELS = { cash: 'Cash', card: 'Card', mtn_momo: 'MTN MoMo', airtel_money: 'Airtel Money', transfer: 'Transfer' }
 
-export async function buildReceiptDocument(orderId) {
+// `withHistory`: include the order's full history — only for the owner and managers.
+export async function buildReceiptDocument(orderId, { withHistory = false } = {}) {
   const { rows } = await query(
     `SELECT o.id, o.order_number, o.table_number, o.table_name, o.source, o.order_type, o.status,
             o.subtotal, o.tax_amount, o.total_amount, o.created_at, o.completed_at, o.payment_method,
@@ -62,7 +63,7 @@ export async function buildReceiptDocument(orderId) {
       [orderId]
     ),
     readReceiptSettings(order.business_id),
-    getOrderHistory(orderId),
+    withHistory ? getOrderHistory(orderId) : [],
     // Who picked the order up and delivered it (any waiter can).
     query(
       `SELECT user_name, ended_at FROM order_work_log
