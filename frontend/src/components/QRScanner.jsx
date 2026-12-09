@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import jsQR from 'jsqr'
+import { CameraOff, Flashlight, FlashlightOff, ImageUp, X } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext'
 
 /**
@@ -7,6 +9,11 @@ import { usePreferences } from '../context/PreferencesContext'
  * Uses the browser's own barcode reader when it has one, otherwise jsQR. When live camera
  * access is not possible (no camera, permission refused, or a page not served securely),
  * the waiter can take a photo of the code instead.
+ *
+ * Shown full screen like a phone's scanner app: the camera fills the screen with a square
+ * viewfinder in the middle, the title and Close at the top, and the photo option (plus the
+ * flashlight, on phones that have one) at the bottom. It is drawn straight on the page body:
+ * inside a page, the page's opening animation would pin it to the page instead of the screen.
  */
 
 /** The table details in a scanned table QR link, or null when it is not one. */
@@ -73,6 +80,8 @@ export default function QRScanner({ onResult, onClose, title }) {
   const [cameraError, setCameraError] = useState('')
   const [starting, setStarting] = useState(true)
   const [photoError, setPhotoError] = useState('')
+  const [torchAvailable, setTorchAvailable] = useState(false)
+  const [torchOn, setTorchOn] = useState(false)
 
   const stopCamera = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -86,8 +95,34 @@ export default function QRScanner({ onResult, onClose, title }) {
     if (doneRef.current) return
     doneRef.current = true
     stopCamera()
+    try { navigator.vibrate?.(60) } catch { /* no vibration */ }
     onResultRef.current?.(text)
   }, [stopCamera])
+
+  const close = useCallback(() => { stopCamera(); onClose?.() }, [stopCamera, onClose])
+
+  // Full screen: the page behind does not scroll, and Escape closes (computers).
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (event) => { if (event.key === 'Escape') close() }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = previous
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [close])
+
+  const toggleTorch = async () => {
+    const track = streamRef.current?.getVideoTracks?.()[0]
+    if (!track) return
+    try {
+      await track.applyConstraints({ advanced: [{ torch: !torchOn }] })
+      setTorchOn((on) => !on)
+    } catch {
+      setTorchAvailable(false)
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -107,6 +142,11 @@ export default function QRScanner({ onResult, onClose, title }) {
         })
         if (cancelled) { stream.getTracks().forEach((track) => track.stop()); return }
         streamRef.current = stream
+        // Flashlight button only on cameras that have one.
+        try {
+          const capabilities = stream.getVideoTracks()[0]?.getCapabilities?.()
+          if (capabilities?.torch) setTorchAvailable(true)
+        } catch { /* no flashlight */ }
         const video = videoRef.current
         video.srcObject = stream
         await video.play().catch(() => {})
@@ -156,29 +196,67 @@ export default function QRScanner({ onResult, onClose, title }) {
     }
   }
 
-  return (
-    <div className="qr-scanner" role="dialog" aria-modal="true" aria-label={title || t('Scan table QR code')}>
+  const heading = title || t('Scan table QR code')
+
+  return createPortal(
+    <div className="qr-scanner" role="dialog" aria-modal="true" aria-label={heading}>
       <div className="qr-scanner-panel">
+        {!cameraError && <video ref={videoRef} className="qr-scanner-video" playsInline muted />}
+
         <div className="qr-scanner-head">
-          <strong>{title || t('Scan table QR code')}</strong>
-          <button type="button" className="qr-scanner-close" onClick={() => { stopCamera(); onClose?.() }} aria-label={t('Close')}>✕</button>
+          <button type="button" className="qr-scanner-round" onClick={close} aria-label={t('Close')} title={t('Close')}>
+            <X size={22} aria-hidden="true" />
+          </button>
+          <strong className="qr-scanner-title">{heading}</strong>
+          {torchAvailable ? (
+            <button
+              type="button"
+              className={`qr-scanner-round${torchOn ? ' is-on' : ''}`}
+              onClick={toggleTorch}
+              aria-pressed={torchOn}
+              aria-label={torchOn ? t('Turn the flashlight off') : t('Turn the flashlight on')}
+              title={torchOn ? t('Turn the flashlight off') : t('Turn the flashlight on')}
+            >
+              {torchOn ? <FlashlightOff size={20} aria-hidden="true" /> : <Flashlight size={20} aria-hidden="true" />}
+            </button>
+          ) : (
+            <span className="qr-scanner-round-spacer" aria-hidden="true" />
+          )}
         </div>
-        {!cameraError && (
-          <div className="qr-scanner-view">
-            <video ref={videoRef} playsInline muted />
-            <span className="qr-scanner-frame" aria-hidden="true" />
-            {starting && <span className="qr-scanner-status">{t('Opening the camera…')}</span>}
-          </div>
-        )}
-        {cameraError && <p className="qr-scanner-note">{cameraError}</p>}
-        <p className="qr-scanner-hint">{t('Point the camera at the QR code on the table.')}</p>
-        <label className="qr-scanner-photo">
-          <input type="file" accept="image/*" capture="environment" onChange={readPhoto} />
-          {t('Take a photo of the QR code')}
-        </label>
-        {photoError && <p className="qr-scanner-error" role="alert">{photoError}</p>}
+
+        <div className="qr-scanner-center">
+          {cameraError ? (
+            <div className="qr-scanner-nocam">
+              <CameraOff size={40} aria-hidden="true" />
+              <p>{cameraError}</p>
+            </div>
+          ) : (
+            <div className={`qr-scanner-frame${starting ? ' is-starting' : ''}`} aria-hidden="true">
+              <i className="qr-corner qr-corner-tl" />
+              <i className="qr-corner qr-corner-tr" />
+              <i className="qr-corner qr-corner-bl" />
+              <i className="qr-corner qr-corner-br" />
+              {!starting && <span className="qr-scanner-line" />}
+            </div>
+          )}
+          {!cameraError && (
+            <p className="qr-scanner-hint" aria-live="polite">
+              {starting ? t('Opening the camera…') : t('Point the camera at the QR code on the table.')}
+            </p>
+          )}
+          {photoError && <p className="qr-scanner-error" role="alert">{photoError}</p>}
+        </div>
+
+        <div className="qr-scanner-foot">
+          <label className="qr-scanner-photo">
+            <input type="file" accept="image/*" capture="environment" onChange={readPhoto} />
+            <ImageUp size={20} aria-hidden="true" />
+            <span>{t('Take a photo of the QR code')}</span>
+          </label>
+        </div>
         <canvas ref={canvasRef} hidden />
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
