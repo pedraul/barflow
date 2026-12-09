@@ -4,6 +4,7 @@ import OrderRestockModal from '../../components/OrderRestockModal'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import { useOnlyOneOpen } from '../../components/OnlyOneOpen'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const LIFECYCLE = ['Open', 'Preparing', 'Ready', 'Served', 'Paid']
@@ -17,7 +18,8 @@ export default function OwnerQRWorkspace() {
   const { fetchQROrders, fetchOrderHistory, activeBranchId, loading } = useOwner()
   const [orders, setOrders] = useState([])
   const [status, setStatus] = useState('')
-  const [expandedId, setExpandedId] = useState(null)
+  // One order's details at a time; opening them closes other open sections.
+  const [expandedId, setExpandedId, ordersRef] = useOnlyOneOpen(null)
   const [history, setHistory] = useState({})
   const [restockOrder, setRestockOrder] = useState(null)
 
@@ -79,7 +81,7 @@ export default function OwnerQRWorkspace() {
         </div>
       </div>
 
-      <section className="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+      <section ref={ordersRef} className="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-lg font-bold text-slate-900">{t('QR Orders')}</h2>
           <select value={status} onChange={(e) => setStatus(e.target.value)} className="px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-indigo-500">

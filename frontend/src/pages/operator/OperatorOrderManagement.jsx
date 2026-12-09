@@ -42,11 +42,12 @@ export default function OperatorOrderManagement() {
   const [paymentOrderId, setPaymentOrderId] = useState(null)
   const [actionLoading, setActionLoading] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { pathname } = useLocation()
+  const location = useLocation()
 
+  // Following any link or tab collapses the menu so only the chosen page is shown.
   useEffect(() => {
     setMobileMenuOpen(false)
-  }, [pathname])
+  }, [location.key])
 
   const load = async () => {
     try {

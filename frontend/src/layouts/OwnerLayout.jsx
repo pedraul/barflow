@@ -62,11 +62,13 @@ export default function OwnerLayout({ children }) {
   const { user, logout, permissions, updateUser } = useAuth()
   const { fetchSubscription, fetchBranches, setActiveBranchId } = useOwner()
   const { t } = usePreferences()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   const navigate = useNavigate()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  // Navigating anywhere collapses the menu so only the chosen page is shown.
-  useEffect(() => { setMobileMenuOpen(false) }, [pathname])
+  // Following any link or tab (even to the page you are on) collapses the menu so only the
+  // chosen page is shown.
+  useEffect(() => { setMobileMenuOpen(false) }, [location.key])
   const [branchError, setBranchError] = useState('')
 
   useEffect(() => {
@@ -92,10 +94,6 @@ export default function OwnerLayout({ children }) {
       })
     return () => { active = false }
   }, [user?.role, fetchBranches, setActiveBranchId])
-
-  useEffect(() => {
-    setMobileMenuOpen(false)
-  }, [pathname])
 
   const [hasActiveSubscription, setHasActiveSubscription] = useState(true)
   const [blocked, setBlocked] = useState(false)

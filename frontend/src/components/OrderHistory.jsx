@@ -3,6 +3,7 @@ import { fetchOrderHistory } from '../api/endpoints'
 import { usePreferences } from '../context/PreferencesContext'
 import { useAuth } from '../context/AuthContext'
 import { formatClock } from '../utils/orderWork'
+import { useOnlyOneOpen } from './OnlyOneOpen'
 
 /** Only the owner and managers see an order's full history; others see who is on it right now. */
 export function useSeesOrderHistory() {
@@ -19,7 +20,8 @@ export function useSeesOrderHistory() {
 export default function OrderHistory({ orderId, history: given = null, collapsible = true, title }) {
   const { t } = usePreferences()
   const allowed = useSeesOrderHistory()
-  const [open, setOpen] = useState(!collapsible)
+  // Opening one order's history closes the others (an always-shown history stays).
+  const [open, setOpen, sectionRef] = useOnlyOneOpen(!collapsible, { enabled: collapsible })
   const [history, setHistory] = useState(given)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -40,7 +42,7 @@ export default function OrderHistory({ orderId, history: given = null, collapsib
   if (!allowed) return null
 
   return (
-    <div className="order-history">
+    <div className="order-history" ref={sectionRef}>
       {collapsible && (
         <button type="button" className="order-history-toggle" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
           {open ? '▾' : '▸'} {t('History — who did what, and when')}

@@ -13,6 +13,7 @@ import { AuditLogProvider } from './context/AuditLogContext'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
 import { NavigationTrail } from './components/BackButton'
+import { CollapseOnNavigation } from './components/OnlyOneOpen'
 import './styles.css'
 import './styles/mobile.css'
 import './styles/app-shell.css'
@@ -97,6 +98,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
     >
       <RouterLinkBridge />
       <NavigationTrail />
+      <CollapseOnNavigation />
       <AuthProvider>
         <ToastProvider>
           <SubscriptionProvider>

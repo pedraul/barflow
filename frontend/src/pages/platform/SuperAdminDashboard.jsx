@@ -67,6 +67,9 @@ export default function SuperAdminDashboard() {
   const [adminMsg, setAdminMsg] = useState('')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
+  // Following any link or tab collapses the menu so only the chosen page is shown.
+  useEffect(() => { setMobileMenuOpen(false) }, [location.key])
+
   useEffect(() => {
     if (!user?.isPlatformAdmin) {
       navigate('/login')

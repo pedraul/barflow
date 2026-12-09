@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
 import { usePreferences } from '../../context/PreferencesContext'
@@ -6,6 +6,7 @@ import CustomerOrderSummary from '../../components/CustomerOrderSummary'
 import useMyCustomerOrders from '../../hooks/useMyCustomerOrders'
 import { untrackCustomerOrders } from '../../utils/customerOrderTracker'
 import { CustomerReceipt, PaymentConfirmedNote } from './ReceiptPage'
+import { useOnlyOneOpen } from '../../components/OnlyOneOpen'
 
 /**
  * Status of the orders this customer placed (tracked on their device).
@@ -19,8 +20,9 @@ export default function MyOrdersPage() {
   const { businessId: ctxBusinessId, tableNumber: ctxTable } = useCustomer()
   const businessId = searchParams.get('businessId') || ctxBusinessId
   const { orders, confirmed, loaded, refresh } = useMyCustomerOrders(businessId)
-  // Receipts of confirmed orders are open; the customer can fold them away.
-  const [hiddenReceipts, setHiddenReceipts] = useState([])
+  // One receipt open at a time: the first confirmed order's, until the customer picks another
+  // (undefined = not picked yet, null = all folded away).
+  const [pickedReceipt, setPickedReceipt, receiptsRef] = useOnlyOneOpen(undefined)
   // Table just scanned; otherwise the table of this device's orders.
   const headerTable = searchParams.get('table') || [...orders, ...confirmed].find((o) => o.tableNumber)?.tableNumber || ctxTable
 
@@ -56,7 +58,7 @@ export default function MyOrdersPage() {
         {!loaded ? (
           <div className="py-16 text-center text-slate-500">{t('Loading your orders…')}</div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4" ref={receiptsRef}>
             {orders.map((order) => (
               <CustomerOrderSummary key={order.orderId} order={order}>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -86,7 +88,7 @@ export default function MyOrdersPage() {
 
             {/* Confirmed by the waiter: the order stays on screen (progress, items, waiter) with its receipt. */}
             {confirmed.map((order) => {
-              const receiptOpen = !hiddenReceipts.includes(order.orderId)
+              const receiptOpen = (pickedReceipt === undefined ? confirmed[0]?.orderId : pickedReceipt) === order.orderId
               return (
                 <CustomerOrderSummary key={order.orderId} order={order}>
                   <PaymentConfirmedNote
@@ -99,7 +101,7 @@ export default function MyOrdersPage() {
                       type="button"
                       aria-expanded={receiptOpen}
                       className="rounded-lg bg-white px-4 py-2 font-semibold text-emerald-800 ring-1 ring-emerald-300 hover:bg-emerald-100"
-                      onClick={() => setHiddenReceipts((list) => (receiptOpen ? [...list, order.orderId] : list.filter((id) => id !== order.orderId)))}
+                      onClick={() => setPickedReceipt(receiptOpen ? null : order.orderId)}
                     >{receiptOpen ? t('Hide receipt') : t('Show receipt')}</button>
                     <button
                       type="button"

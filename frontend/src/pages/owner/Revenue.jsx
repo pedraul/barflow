@@ -6,6 +6,7 @@ import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import { KEEP_OPEN, useCloseWhenAnotherOpens, useOnlyOneOpen } from '../../components/OnlyOneOpen'
 
 const fmt = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
@@ -29,7 +30,8 @@ const paymentMethodLabel = (method) => {
 
 export default function OwnerRevenue() {
   // Reload when someone else in the business changes data (web or app).
-  useLiveRefresh(() => { loadData(); loadLogs() })
+  // (Only reloads the logs when they are open; it used to open/close them on every update.)
+  useLiveRefresh(() => { loadData(); if (viewLogs) fetchLogs() })
   const { t } = usePreferences()
   const [revenue, setRevenue] = useState(null)
   const [logs, setLogs] = useState([])
@@ -37,14 +39,17 @@ export default function OwnerRevenue() {
   const [loading, setLoading] = useState(false)
   const [revenueLoading, setRevenueLoading] = useState(true)
   const [revenueError, setRevenueError] = useState('')
-  const [viewLogs, setViewLogs] = useState(false)
+  const [viewLogs, setViewLogs, logsRef] = useOnlyOneOpen(false)
   const { fetchRevenue, fetchRevenueLogs, fetchRevenueDetails, activeBranchId } = useOwner()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const activeView = searchParams.get('view') || ''
   const [details, setDetails] = useState(null)
   const [detailsLoading, setDetailsLoading] = useState(false)
   const [detailsError, setDetailsError] = useState('')
   const detailsRef = useRef(null)
+
+  // A card's details are open while ?view= is set: opening another section closes them.
+  useCloseWhenAnotherOpens(detailsRef, Boolean(activeView), () => setSearchParams({}, { replace: true, state: KEEP_OPEN }))
 
   useEffect(() => {
     if (!activeView) { setDetails(null); return undefined }
@@ -80,22 +85,25 @@ export default function OwnerRevenue() {
 
   useEffect(() => { loadData() }, [loadData, activeBranchId])
 
-  const loadLogs = async () => {
-    setViewLogs(!viewLogs)
-    if (!viewLogs) {
-      setLoading(true)
-      try {
-        const res = await fetchRevenueLogs()
-        setLogs(res.logs || [])
-        setLogSummary({
-          byMethod: res.byMethod || [],
-          totalPaid: res.totalPaid || 0,
-          refunds: res.refunds || 0,
-          netReceived: res.netReceived || 0,
-        })
-      } catch (e) { /* ignore */ }
-      finally { setLoading(false) }
-    }
+  const fetchLogs = async () => {
+    setLoading(true)
+    try {
+      const res = await fetchRevenueLogs()
+      setLogs(res.logs || [])
+      setLogSummary({
+        byMethod: res.byMethod || [],
+        totalPaid: res.totalPaid || 0,
+        refunds: res.refunds || 0,
+        netReceived: res.netReceived || 0,
+      })
+    } catch (e) { /* ignore */ }
+    finally { setLoading(false) }
+  }
+
+  const loadLogs = () => {
+    const opening = !viewLogs
+    setViewLogs(opening)
+    if (opening) fetchLogs()
   }
 
   const cards = revenue ? [
@@ -190,7 +198,7 @@ export default function OwnerRevenue() {
         </section>
       )}
 
-      <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <section ref={logsRef} className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         <button
           type="button"
           className="flex w-full justify-between items-center gap-4 p-6 text-left hover:bg-slate-50 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500"

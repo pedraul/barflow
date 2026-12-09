@@ -15,7 +15,8 @@ import AppPreferences from './AppPreferences'
 export default function Layout({ children, navLinks, sidebar, logoutButton, links = [], tabs = [] }) {
   const { status } = useSubscription()
   const { t } = usePreferences()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   // My account stays open without a subscription (as before it used this layout).
@@ -25,8 +26,9 @@ export default function Layout({ children, navLinks, sidebar, logoutButton, link
 
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), [])
 
-  // Navigating anywhere collapses the menu so only the chosen page is shown.
-  useEffect(() => { setMobileMenuOpen(false) }, [pathname])
+  // Following any link or tab (even to the page you are on) collapses the menu so only the
+  // chosen page is shown.
+  useEffect(() => { setMobileMenuOpen(false) }, [location.key])
 
   return (
     <div className="layout-root">

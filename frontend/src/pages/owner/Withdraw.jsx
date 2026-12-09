@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
+import { useOnlyOneOpen } from '../../components/OnlyOneOpen'
 
 const fmt = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
@@ -13,7 +14,7 @@ export default function OwnerWithdraw() {
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState('')
-  const [viewLogs, setViewLogs] = useState(false)
+  const [viewLogs, setViewLogs, logsRef] = useOnlyOneOpen(false)
   const { createWithdrawal, fetchWithdrawalLogs } = useOwner()
 
   const handleSubmit = async (e) => {
@@ -84,7 +85,7 @@ export default function OwnerWithdraw() {
         </form>
       </section>
 
-      <section className="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
+      <section ref={logsRef} className="bg-white border border-slate-200 rounded-xl shadow-sm p-6">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-lg font-bold text-slate-900">{t('Withdrawal Logs')}</h2>
           <button className="inline-flex items-center gap-2 text-slate-700 bg-white border border-slate-300 px-4 py-2 rounded-lg font-semibold text-sm hover:bg-slate-100 transition" onClick={loadLogs}>
