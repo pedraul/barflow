@@ -10,6 +10,7 @@ import { SalaryProvider } from './context/SalaryContext'
 import { AuditLogProvider } from './context/AuditLogContext'
 import { AuthProvider } from './context/AuthContext'
 import { ToastProvider } from './context/ToastContext'
+import { CollapseOnNavigation } from './components/OnlyOneOpen'
 import './styles.css'
 import './styles/mobile.css'
 
@@ -62,6 +63,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         v7_relativeSplatPath: true,
       }}
     >
+      <CollapseOnNavigation />
       <AuthProvider>
         <ToastProvider>
           <SubscriptionProvider>

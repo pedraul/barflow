@@ -39,11 +39,12 @@ export default function OperatorReceipts() {
   const [receipts, setReceipts] = useState([])
   const [loading, setLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const { pathname } = useLocation()
+  const location = useLocation()
 
+  // Following any link or tab collapses the menu so only the chosen page is shown.
   useEffect(() => {
     setMobileMenuOpen(false)
-  }, [pathname])
+  }, [location.key])
 
   useEffect(() => {
     const load = async () => {

@@ -9,7 +9,8 @@ import BackButton from './BackButton'
 export default function Layout({ children, navLinks, sidebar, logoutButton }) {
   const { status } = useSubscription()
   const { t } = usePreferences()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const isSubscriptionRoute = pathname.startsWith('/dashboard/owner') || pathname.startsWith('/owner/subscription')
@@ -18,8 +19,9 @@ export default function Layout({ children, navLinks, sidebar, logoutButton }) {
 
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), [])
 
-  // Navigating anywhere collapses the menu so only the chosen page is shown.
-  useEffect(() => { setMobileMenuOpen(false) }, [pathname])
+  // Following any link or tab (even to the page you are on) collapses the menu so only the
+  // chosen page is shown.
+  useEffect(() => { setMobileMenuOpen(false) }, [location.key])
 
   return (
     <div className="layout-root">

@@ -24,11 +24,12 @@ export default function OperatorReports() {
   const [destination, setDestination] = useState('all')
   const [lastUpdated, setLastUpdated] = useState(null)
   const activityRef = useRef(null)
-  const { pathname } = useLocation()
+  const location = useLocation()
 
+  // Following any link or tab collapses the menu so only the chosen page is shown.
   useEffect(() => {
     setMobileMenuOpen(false)
-  }, [pathname])
+  }, [location.key])
 
   const load = async ({ silent = false } = {}) => {
     if (!silent) setLoading(true)

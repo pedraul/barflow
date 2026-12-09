@@ -5,6 +5,7 @@ import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
 import OrderHistory from '../../components/OrderHistory'
+import { useOnlyOneOpen } from '../../components/OnlyOneOpen'
 import './MoneyFlowPage.css'
 
 const GROUPS = {
@@ -60,7 +61,8 @@ export default function MoneyFlowPage({ eyebrow = 'Reports & Logs' }) {
   const [error, setError] = useState('')
   const [group, setGroup] = useState('cash')
   const [receiver, setReceiver] = useState(null)
-  const [openId, setOpenId] = useState(null)
+  // One payment open at a time; opening one closes other open sections on screen.
+  const [openId, setOpenId, listRef] = useOnlyOneOpen(null)
 
   useEffect(() => {
     if (isOwner && !branches.length) fetchBranches().catch(() => {})
@@ -180,7 +182,7 @@ export default function MoneyFlowPage({ eyebrow = 'Reports & Logs' }) {
                   ))}
                 </div>
 
-                <div className="mf-list" role="list">
+                <div className="mf-list" role="list" ref={listRef}>
                   <div className="mf-row mf-head" aria-hidden="true">
                     <span>{t('Received by')}</span>
                     <span>{t('Date')}</span>

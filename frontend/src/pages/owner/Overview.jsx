@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import { useOnlyOneOpen } from '../../components/OnlyOneOpen'
 
 // Plain number formatter (no currency symbol)
 const fmt = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
@@ -16,7 +17,7 @@ export default function Overview() {
   const [summary, setSummary] = useState(null)
   const [branchData, setBranchData] = useState([])
   const [activity, setActivity] = useState([])
-  const [showActivity, setShowActivity] = useState(false)
+  const [showActivity, setShowActivity, activityRef] = useOnlyOneOpen(false)
   const [subscription, setSubscription] = useState(null)
 
   useEffect(() => {
@@ -114,7 +115,7 @@ export default function Overview() {
           </div>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm self-start">
+        <div ref={activityRef} className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm self-start">
           <button
             type="button"
             onClick={() => setShowActivity((v) => !v)}
