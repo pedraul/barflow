@@ -1,14 +1,14 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
-import OrderTableHeading, { orderTableText } from '../../components/OrderTableHeading'
-import { orderCardStyle } from '../../utils/orderStatus'
+import { orderTableText } from '../../components/OrderTableHeading'
+import OrderTicket, { OrderTicketModal, TicketButton } from '../../components/OrderTicket'
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import * as api from '../../api/endpoints'
 import { StatCard } from '../../components/ui/SharedComponents'
-import { getOrderLocation } from '../../utils/orderDisplay'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import { useNow } from '../../utils/orderWork'
 
 export default function WaiterDashboard() {
   // Reload when someone else in the business changes data (web or app).
@@ -20,6 +20,8 @@ export default function WaiterDashboard() {
   const [readyLoading, setReadyLoading] = useState(true)
   const [readyError, setReadyError] = useState('')
   const [deliveringId, setDeliveringId] = useState(null)
+  const [openOrder, setOpenOrder] = useState(null)
+  const now = useNow(1000)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -107,32 +109,18 @@ export default function WaiterDashboard() {
         ) : readyOrders.length === 0 ? (
           <p className="p-5 text-center text-sm text-slate-400">{t("No orders are ready for delivery right now.")}</p>
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 p-4">
+          <div className="order-ticket-grid p-4">
             {readyOrders.map((order) => (
-              <article key={order.id} className="rounded-lg border border-slate-200 p-4" style={orderCardStyle(order.status)}>
-                <OrderTableHeading order={order} style={{ marginBottom: 10 }} />
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-slate-900">{t("Order")}{' '}{order.orderNumber || order.id}</h3>
-                    <p className="mt-1 text-sm text-slate-500">{order.source === 'qr' ? t("QR order") : t("Waiter order")}</p>
-                  </div>
-                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{t("Ready")}</span>
-                </div>
-                <p className="mt-3 text-sm text-slate-600">
-                  {(order.items || []).map((item) => `${item.name} ×${item.quantity}`).join(', ') || t("Order items")}
-                </p>
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <strong className="text-sm text-slate-900">{money(order.total)}</strong>
-                  <button
-                    type="button"
-                    onClick={() => handleDeliver(order)}
-                    disabled={deliveringId === order.id}
-                    className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
-                  >
+              <OrderTicket
+                key={order.id}
+                order={order}
+                now={now}
+                actions={(
+                  <TicketButton tone="success" onClick={() => handleDeliver(order)} disabled={deliveringId === order.id}>
                     {deliveringId === order.id ? t("Confirming…") : t("Pick up & deliver")}
-                  </button>
-                </div>
-              </article>
+                  </TicketButton>
+                )}
+              />
             ))}
           </div>
         )}
@@ -156,7 +144,12 @@ export default function WaiterDashboard() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {waiterOrders.slice().reverse().map((order) => (
-                  <tr key={order.id} className="hover:bg-slate-50 transition">
+                  <tr
+                    key={order.id}
+                    className="hover:bg-slate-50 transition cursor-pointer"
+                    onClick={() => setOpenOrder(order)}
+                    title={t('Open this order')}
+                  >
                     <td className="p-2 font-extrabold text-slate-900 uppercase tracking-wide">{orderTableText(order, t)}</td>
                     <td className="p-2 font-medium text-slate-900">{order.orderNumber || order.order_number || '—'}</td>
                     <td className="p-2 text-slate-600">{(order.items || []).map((i) => `${i.name} ×${i.quantity}`).join(', ') || '—'}</td>
@@ -173,6 +166,8 @@ export default function WaiterDashboard() {
           <p className="p-4 text-slate-400 text-center">{t("You have not handled any orders yet. Use \"New order\" to get started.")}</p>
         )}
       </div>
+
+      <OrderTicketModal order={openOrder} now={now} onClose={() => setOpenOrder(null)} />
 
     </div>
   )

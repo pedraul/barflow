@@ -7,6 +7,7 @@ import { StatCard } from '../../components/ui/SharedComponents'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { usePreferences } from '../../context/PreferencesContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import { OrderTicketModal } from '../../components/OrderTicket'
 
 const money = (value) => `${Number(value || 0).toLocaleString()} RWF`
 
@@ -17,6 +18,7 @@ export default function ManagerDashboard() {
   const { orders, refreshOrders, refreshing } = useOrders()
   const navigate = useNavigate()
   const [revenueData, setRevenueData] = useState(null)
+  const [openOrder, setOpenOrder] = useState(null)
 
   const fetchRevenue = async () => {
     try {
@@ -101,7 +103,7 @@ export default function ManagerDashboard() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {orders.slice(0, 8).map((o) => (
-                <tr key={o.id} className="hover:bg-slate-50 transition">
+                <tr key={o.id} className="hover:bg-slate-50 transition cursor-pointer" onClick={() => setOpenOrder(o)} title={t('Open this order')}>
                   <td className="px-3 py-2 font-medium text-slate-900">{o.orderNumber ?? o.id}</td>
                   <td className="px-3 py-2 text-slate-600">{getOrderLocation(o)}</td>
                   <td className="px-3 py-2 text-slate-600 capitalize">{String(o.source || '—').toLowerCase()}</td>
@@ -121,6 +123,7 @@ export default function ManagerDashboard() {
         </div>
       </div>
 
+      <OrderTicketModal order={openOrder} onClose={() => setOpenOrder(null)} showBranch />
     </div>
   )
 }

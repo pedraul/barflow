@@ -8,6 +8,7 @@ import { orderTableText, orderWaiterText } from '../../components/OrderTableHead
 import { useLiveRefresh } from '../../live/liveUpdates'
 import Modal from '../../components/Modal'
 import OrderHistory from '../../components/OrderHistory'
+import { OrderTicketModal, TicketButton } from '../../components/OrderTicket'
 import { formatClock, lastEntry } from '../../utils/orderWork'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
@@ -27,6 +28,7 @@ export default function ManagerOrders() {
   const [error, setError] = useState(null)
   const [restockOrder, setRestockOrder] = useState(null)
   const [historyOrder, setHistoryOrder] = useState(null)
+  const [viewOrder, setViewOrder] = useState(null)
 
   const [status, setStatus] = useState('')
   const [source, setSource] = useState('')
@@ -230,6 +232,13 @@ export default function ManagerOrders() {
                     <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                       <button
                         type="button"
+                        style={{ padding: '4px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #1f2a44', background: '#1f2a44', color: '#ffffff', cursor: 'pointer', fontWeight: 600, marginRight: 6 }}
+                        onClick={() => setViewOrder(o)}
+                      >
+                        {t('View')}
+                      </button>
+                      <button
+                        type="button"
                         style={{ padding: '4px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #cbd5e0', background: 'white', cursor: 'pointer', fontWeight: 600, marginRight: 6 }}
                         onClick={() => setHistoryOrder(o)}
                       >
@@ -260,6 +269,15 @@ export default function ManagerOrders() {
           </div>
         )}
       </section>
+
+      <OrderTicketModal
+        order={viewOrder}
+        onClose={() => setViewOrder(null)}
+        showBranch
+        actions={viewOrder && ['Open', 'Preparing'].includes(viewOrder.status) ? (
+          <TicketButton tone="outline" onClick={() => { setRestockOrder(viewOrder); setViewOrder(null) }}>{t('Return Items')}</TicketButton>
+        ) : null}
+      />
 
       {historyOrder && (
         <Modal title={`${t('Order')} ${historyOrder.orderNumber ?? ''} — ${t('who did what, and when')}`} onClose={() => setHistoryOrder(null)}>

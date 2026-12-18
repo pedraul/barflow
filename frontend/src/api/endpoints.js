@@ -607,6 +607,12 @@ export async function markAsReady(id, branchId, station = 'kitchen') {
   return data
 }
 
+// Takes back the station's last step (start preparing / mark as ready) on an order.
+export async function undoStationStep(id, branchId, station = 'kitchen') {
+  const { data } = await api.patch(`/${station === 'bar' ? 'bar' : 'kitchen'}/orders/${id}/undo`, { station }, branchId ? { params: { branchId } } : undefined)
+  return data
+}
+
 export async function fetchCompletedOrders() {
   const { data } = await api.get('/kitchen/completed')
   return data

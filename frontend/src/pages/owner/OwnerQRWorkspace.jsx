@@ -3,6 +3,7 @@ import { useOwner } from '../../context/OwnerContext'
 import OrderRestockModal from '../../components/OrderRestockModal'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
+import OrderTicket from '../../components/OrderTicket'
 import { useLiveRefresh } from '../../live/liveUpdates'
 import { useOnlyOneOpen } from '../../components/OnlyOneOpen'
 
@@ -152,69 +153,29 @@ export default function OwnerQRWorkspace() {
         {expandedId && (
           <div className="mt-6">
             {orders.filter((o) => o.id === expandedId).map((o) => (
-              <div key={o.id} className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                <div className="flex justify-between flex-wrap gap-3 mb-3">
-                  <h3 className="m-0 text-base font-bold text-slate-900">{t('Order')} {o.orderNumber} {t('— Table')} {o.tableNumber}</h3>
-                  <OrderStatusBadge status={o.status} />
-                </div>
-
-                {o.items.length === 0 ? (
-                  <p className="text-slate-400">{t('No items recorded.')}</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs border-collapse mb-4">
-                    <thead>
-                      <tr>
-                        <th className="bg-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider p-2 border-b border-slate-200 text-left">{t('Item')}</th>
-                        <th className="bg-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider p-2 border-b border-slate-200 text-right">{t('Qty')}</th>
-                        <th className="bg-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider p-2 border-b border-slate-200 text-right">{t('Price')}</th>
-                        <th className="bg-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider p-2 border-b border-slate-200 text-right">{t('Line Total')}</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {o.items.map((item, idx) => (
-                        <tr key={idx}>
-                          <td className="p-2 text-slate-700">{item.name}</td>
-                          <td className="p-2 text-right text-slate-700">{item.quantity}</td>
-                          <td className="p-2 text-right text-slate-700">{money(item.price)}</td>
-                          <td className="p-2 text-right font-semibold text-slate-900">{money(item.lineTotal)}</td>
-                        </tr>
-                      ))}
-                     </tbody>
-                   </table>
-                   </div>
-                 )}
-
-                <div className="flex justify-between text-sm text-slate-400 mb-1">
-                  <span>{t('Total (VAT included)')}</span><span>{money(o.subtotal ?? 0)}</span>
-                </div>
-                <div className="flex justify-between text-sm text-slate-400 mb-2">
-                  <span>{t('VAT portion')}</span><span>{money(o.tax ?? 0)}</span>
-                </div>
-                <div className="text-right font-bold text-base mb-4">
-                  {t('Total:')} {money(o.total)}
-                </div>
-
-                <h4 className="m-0 mb-2 text-sm font-bold text-slate-900">{t('Lifecycle')}</h4>
-                <ol className="m-0 pl-5 text-slate-400">
-                  {(history[o.id] && history[o.id].length > 0)
-                    ? history[o.id].map((h, idx) => (
-                        <li key={idx} className="mb-1">
-                          <strong className="text-slate-900">{h.status}</strong>
-                          {' — '}
-                          {h.changedBy || t('system')}
-                          {h.note ? ` (${h.note})` : ''}
-                          {' · '}
-                          {new Date(h.changedAt).toLocaleString()}
-                        </li>
-                      ))
-                    : LIFECYCLE.map((step) => (
-                        <li key={step} className={step === o.status ? 'text-indigo-500' : 'text-slate-400'}>
-                          {step}{step === o.status ? t(' (current)') : ''}
-                        </li>
-                      ))}
+              <div key={o.id} style={{ maxWidth: 480 }}>
+                <OrderTicket order={o}>
+                  <h4 className="ot-title" style={{ marginTop: 16 }}>{t('Lifecycle')}</h4>
+                  <ol className="m-0 pl-5 text-sm text-slate-500">
+                    {(history[o.id] && history[o.id].length > 0)
+                      ? history[o.id].map((h, idx) => (
+                          <li key={idx} className="mb-1">
+                            <strong className="text-slate-900">{h.status}</strong>
+                            {' — '}
+                            {h.changedBy || t('system')}
+                            {h.note ? ` (${h.note})` : ''}
+                            {' · '}
+                            {new Date(h.changedAt).toLocaleString()}
+                          </li>
+                        ))
+                      : LIFECYCLE.map((step) => (
+                          <li key={step} className={step === o.status ? 'text-indigo-500' : 'text-slate-400'}>
+                            {step}{step === o.status ? t(' (current)') : ''}
+                          </li>
+                        ))}
                   </ol>
-                </div>
+                </OrderTicket>
+              </div>
               ))}
           </div>
         )}

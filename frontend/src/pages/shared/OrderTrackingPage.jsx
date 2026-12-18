@@ -3,14 +3,11 @@ import { fetchOrderTracking } from '../../api/endpoints'
 import { useAuth } from '../../context/AuthContext'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
-import OrderTableHeading from '../../components/OrderTableHeading'
-import OrderWorkInfo from '../../components/OrderWorkInfo'
-import OrderHistory from '../../components/OrderHistory'
-import { orderCardStyle, orderStatusColors } from '../../utils/orderStatus'
-import { formatDuration, toTime, useNow } from '../../utils/orderWork'
+import OrderTicket from '../../components/OrderTicket'
+import { orderStatusColors } from '../../utils/orderStatus'
+import { useNow } from '../../utils/orderWork'
 import { useLiveRefresh } from '../../live/liveUpdates'
 
-const money = (v) => `RWF ${Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })}`
 const orderNo = (n) => String(n ?? 0).padStart(3, '0')
 
 // Sections in the order an order moves through them.
@@ -159,35 +156,10 @@ export default function OrderTrackingPage({ eyebrow = 'Orders' }) {
               <h2 className="mb-3 text-lg font-bold" style={{ color: colors.text }}>
                 {t(section.label)} <span className="text-slate-500">({list.length})</span>
               </h2>
-              <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))' }}>
-                {list.map((o) => {
-                  const since = toTime(o.statusSince)
-                  const active = section.key !== 'Finished'
-                  return (
-                    <article key={o.id} className="rounded-xl p-4 shadow-sm ring-1 ring-slate-200" style={orderCardStyle(o.status)}>
-                      <OrderTableHeading order={o} style={{ marginBottom: 10 }} />
-                      <div className="mb-1 flex items-start justify-between gap-2">
-                        <div className="text-lg font-bold text-slate-900">{t('Order')} {orderNo(o.orderNumber)}</div>
-                        <strong className="text-sm">{money(o.total)}</strong>
-                      </div>
-                      <div className="mb-2 flex flex-wrap gap-1.5 text-[11px] font-semibold uppercase tracking-wide">
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{o.source === 'qr' ? t('QR') : t('Waiter')}</span>
-                        {o.station && <span className="rounded bg-orange-50 px-1.5 py-0.5 text-orange-700">{t(o.station)}</span>}
-                        {isOwner && o.branchName && <span className="rounded bg-slate-100 px-1.5 py-0.5 normal-case text-slate-600">{o.branchName}</span>}
-                      </div>
-                      {active && since != null && (
-                        <p className="mb-1 text-sm font-semibold text-slate-700">
-                          {t('In this stage for')} {formatDuration(now - since)}
-                        </p>
-                      )}
-                      <p className="mb-1 text-sm text-slate-600">
-                        {(o.items || []).map((i) => `${i.name} ×${i.quantity}`).join(', ')}
-                      </p>
-                      <OrderWorkInfo order={o} now={now} detailed />
-                      <OrderHistory orderId={o.id} />
-                    </article>
-                  )
-                })}
+              <div className="order-ticket-grid">
+                {list.map((o) => (
+                  <OrderTicket key={o.id} order={o} now={now} detailed showBranch={isOwner} />
+                ))}
               </div>
             </section>
           )

@@ -1,17 +1,16 @@
 import { usePreferences } from '../../context/PreferencesContext'
-import OrderStatusBadge from '../../components/OrderStatusBadge'
-import OrderTableHeading, { orderTableText } from '../../components/OrderTableHeading'
-import { orderCardStyle } from '../../utils/orderStatus'
+import OrderTicket from '../../components/OrderTicket'
 import React, { useEffect, useState } from 'react'
 import * as api from '../../api/endpoints'
 import { useAuth } from '../../context/AuthContext'
-import { getOrderLocation } from '../../utils/orderDisplay'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import { useNow } from '../../utils/orderWork'
 
 export default function WaiterOrderHistory() {
   // Reload when someone else in the business changes data (web or app).
   useLiveRefresh(() => loadHistory())
   const { t } = usePreferences()
+  const now = useNow(1000)
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -137,41 +136,9 @@ export default function WaiterOrderHistory() {
           <p>{t("Orders you create will appear here permanently.")}</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
+        <div className="order-ticket-grid">
           {orders.map((order) => (
-            <div
-              key={order.id}
-              style={{
-                borderRadius: '12px',
-                padding: '20px',
-                boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-                ...orderCardStyle(order.status),
-              }}
-            >
-              <OrderTableHeading order={order} size="lg" style={{ marginBottom: 10 }} />
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                <span style={{ fontSize: '18px', fontWeight: '700', color: '#1a1a2e' }}>{t('Order')} {formatOrderNumber(order.orderNumber)}</span>
-              </div>
-
-              <div style={{ borderTop: '1px solid #f0f0f0', borderBottom: '1px solid #f0f0f0', padding: '8px 0', marginBottom: '12px' }}>
-                {order.items.map((item, idx) => (
-                  <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 0', fontSize: '14px' }}>
-                    <span style={{ flex: 1, fontWeight: 500 }}>{item.name}</span>
-                    <span style={{ fontWeight: 700, color: '#e63946', minWidth: '30px' }}>{item.quantity}×</span>
-                    <span style={{ fontWeight: 700, color: '#1a1a2e', minWidth: '80px', textAlign: 'right' }}>{formatCurrency(item.price)}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', fontSize: '14px', fontWeight: 600 }}>
-                <span>{t("Total:")}{' '}{formatCurrency(order.total)}</span>
-                <OrderStatusBadge status={order.status} />
-              </div>
-
-              <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-                {formatDate(order.createdAt)}
-              </div>
-            </div>
+            <OrderTicket key={order.id} order={order} now={now} footer={formatDate(order.createdAt)} />
           ))}
         </div>
       )}

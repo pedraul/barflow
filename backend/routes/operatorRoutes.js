@@ -7,7 +7,9 @@ import { getBranchContext } from '../middleware/branchContext.js'
 import { resolveOrderStation } from '../utils/orderStation.js'
 import { sealTransactionBy } from '../services/transactionLedger.js'
 import { pictureAddress, productPictureSql } from '../utils/productImage.js'
-import { actorOf, closeOpenWork, logServed, logWorkEvent, mapWork, orderWorkSql, startWork } from '../services/orderWork.js'
+import {
+  actorOf, closeOpenWork, logServed, logWorkEvent, mapWork, orderWorkSql, paymentMethodSql, startWork, statusSinceSql,
+} from '../services/orderWork.js'
 import { needsWaiterConfirmation, tableRegisteredSql } from '../services/paymentService.js'
 import { orderLabel } from '../services/orderHistory.js'
 
@@ -25,6 +27,8 @@ router.get('/orders', authMiddleware, async (req, res) => {
               o.total_amount, o.subtotal, o.tax_amount, o.created_at, o.station, o.user_id,
               u.full_name AS waiter_name,
               ${orderWorkSql('o')} AS work,
+              ${statusSinceSql('o')} AS status_since,
+              ${paymentMethodSql('o')} AS payment_method,
               b.name AS business_name,
               b.contact_phone AS business_phone,
               b.contact_email AS business_email,
@@ -562,6 +566,8 @@ function mapOperatorOrder(o, req) {
     waiterName: o.waiter_name || '',
     work: mapWork(o.work),
     arrivedAt: createdAt && Number.isFinite(createdAt.getTime()) ? createdAt.toISOString() : null,
+    statusSince: o.status_since ? new Date(o.status_since).toISOString() : null,
+    paymentMethod: o.payment_method || null,
     businessName: o.business_name || '',
     businessPhone: o.business_phone || '',
     businessEmail: o.business_email || '',

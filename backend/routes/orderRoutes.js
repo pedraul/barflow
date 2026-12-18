@@ -6,7 +6,9 @@ import { createOrderCore, restockOrderItems, addItemsToOrder } from '../services
 import authMiddleware from '../middleware/authMiddleware.js'
 import roleMiddleware from '../middleware/roleMiddleware.js'
 import { getBranchContext } from '../middleware/branchContext.js'
-import { actorOf, closeOpenWork, logServed, mapWork, orderWorkSql, toIso, WORK_STAGES } from '../services/orderWork.js'
+import {
+  actorOf, closeOpenWork, logServed, mapWork, orderWorkSql, paymentMethodSql, statusSinceSql, toIso, WORK_STAGES,
+} from '../services/orderWork.js'
 import { scanTable } from '../services/tableService.js'
 import { getOrderHistory, orderLabel, recordOrderEvent } from '../services/orderHistory.js'
 import { buildReceiptDocument } from '../services/receiptDocument.js'
@@ -23,7 +25,8 @@ const seesOrderHistory = (req) => ['owner', 'manager'].includes(String(req.user?
 function ordersSelect(where = '', params = []) {
   return {
     text: `
-      SELECT o.*, order_waiter.full_name AS waiter_name, order_branch.name AS branch_name, ${orderWorkSql('o')} AS work, (
+      SELECT o.*, order_waiter.full_name AS waiter_name, order_branch.name AS branch_name, ${orderWorkSql('o')} AS work,
+        ${statusSinceSql('o')} AS status_since, ${paymentMethodSql('o')} AS payment_method, (
         SELECT COALESCE(json_agg(json_build_object(
           'productId', oi.product_id,
           'name', p.name,
@@ -172,10 +175,12 @@ router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), asyn
               (SELECT MAX(h.created_at) FROM order_status_history h
                 WHERE h.order_id = o.id AND h.status = o.status::text) AS status_since,
               ${PAYMENT_STATE_SQL} AS payment_state,
+              ${paymentMethodSql('o')} AS payment_method,
               ${tableRegisteredSql('o')} AS table_registered,
               ${orderWorkSql('o')} AS work,
               (
-                SELECT COALESCE(json_agg(json_build_object('name', p.name, 'quantity', oi.quantity, 'category', p.category)), '[]')
+                SELECT COALESCE(json_agg(json_build_object('name', p.name, 'quantity', oi.quantity, 'category', p.category,
+                  'price', oi.unit_price, 'lineTotal', oi.line_total)), '[]')
                 FROM order_items oi JOIN products p ON p.id = oi.product_id
                 WHERE oi.order_id = o.id
               ) AS items
@@ -214,11 +219,18 @@ router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), asyn
         statusSince: toIso(o.status_since) || toIso(o.created_at),
         completedAt: toIso(o.completed_at),
         paymentState: o.payment_state,
+        paymentMethod: o.payment_method || null,
         // The table's waiter confirms this order's payment by scanning the table.
         waiterConfirms: needsWaiterConfirmation(o),
         paymentConfirmedAt: toIso(o.payment_confirmed_at),
         paymentConfirmedBy: o.payment_confirmed_by_name || '',
-        items: (o.items || []).map((item) => ({ name: item.name, quantity: Number(item.quantity), category: item.category || '' })),
+        items: (o.items || []).map((item) => ({
+          name: item.name,
+          quantity: Number(item.quantity),
+          category: item.category || '',
+          price: Number(item.price || 0),
+          lineTotal: Number(item.lineTotal || item.price * item.quantity || 0),
+        })),
         work: mapWork(o.work),
       })),
     })
@@ -796,7 +808,11 @@ router.get('/waiter/history', authMiddleware, async (req, res) => {
 
     const { rows } = await query(
       `SELECT o.id, o.order_number, o.table_number, o.table_name, o.status, o.total_amount, o.created_at, o.source,
+              o.station, o.order_type,
               u.full_name AS waiter_name,
+              ${orderWorkSql('o')} AS work,
+              ${statusSinceSql('o')} AS status_since,
+              ${paymentMethodSql('o')} AS payment_method,
               (
                 SELECT COALESCE(json_agg(json_build_object(
                   'productId', p.id,
@@ -834,6 +850,13 @@ router.get('/waiter/history', authMiddleware, async (req, res) => {
         lineTotal: Number(item.lineTotal || item.price * item.quantity),
       })),
       createdAt: new Date(o.created_at).toISOString(),
+      arrivedAt: toIso(o.created_at),
+      customer: o.table_name || null,
+      station: o.station || null,
+      orderType: o.order_type || null,
+      statusSince: toIso(o.status_since) || null,
+      paymentMethod: o.payment_method || null,
+      work: mapWork(o.work),
     }))
 
     const totalRevenue = orders.reduce((s, o) => s + o.total, 0)
