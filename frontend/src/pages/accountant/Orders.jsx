@@ -5,6 +5,7 @@ import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
 import { orderTableText, orderWaiterText } from '../../components/OrderTableHeading'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import { OrderTicketModal } from '../../components/OrderTicket'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const SOURCE_OPTIONS = ['', 'qr', 'waiter']
@@ -21,6 +22,7 @@ export default function AccountantOrders() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [viewOrder, setViewOrder] = useState(null)
 
   const [status, setStatus] = useState('')
   const [source, setSource] = useState('')
@@ -167,6 +169,7 @@ export default function AccountantOrders() {
                   <th style={{ textAlign: 'right' }}>{t('Total')}</th>
                   <th>{t('Payment')}</th>
                   <th style={{ textAlign: 'right' }}>{t('Time')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('Actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -185,9 +188,17 @@ export default function AccountantOrders() {
                       {o.paymentMethod || '—'}
                     </td>
                     <td style={{ textAlign: 'right', color: 'var(--text-4)' }}>
-                      {o.createdAt
-                        ? new Date(o.createdAt).toLocaleString()
-                        : '—'}
+                      {/* arrivedAt is the exact time; createdAt is already formatted text. */}
+                      {o.arrivedAt ? new Date(o.arrivedAt).toLocaleString() : o.createdAt || '—'}
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        style={{ padding: '4px 10px', fontSize: 12, borderRadius: 6, border: '1px solid #1f2a44', background: '#1f2a44', color: '#ffffff', cursor: 'pointer', fontWeight: 600 }}
+                        onClick={() => setViewOrder(o)}
+                      >
+                        {t('View')}
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -196,6 +207,8 @@ export default function AccountantOrders() {
           </div>
         )}
       </section>
+
+      <OrderTicketModal order={viewOrder} onClose={() => setViewOrder(null)} showBranch />
     </div>
   )
 }

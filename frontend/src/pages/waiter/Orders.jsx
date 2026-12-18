@@ -1,7 +1,5 @@
 import { usePreferences } from '../../context/PreferencesContext'
-import OrderStatusBadge from '../../components/OrderStatusBadge'
-import OrderTableHeading from '../../components/OrderTableHeading'
-import { orderCardStyle } from '../../utils/orderStatus'
+import OrderTicket, { TicketButton } from '../../components/OrderTicket'
 import React, { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import * as api from '../../api/endpoints'
@@ -9,10 +7,7 @@ import { useOrders } from '../../context/OrdersContext'
 import { useAuth } from '../../context/AuthContext'
 import OrderRestockModal from '../../components/OrderRestockModal'
 import AddItemsToOrderModal from '../../components/AddItemsToOrderModal'
-import { getOrderLocation } from '../../utils/orderDisplay'
 import { useLiveRefresh } from '../../live/liveUpdates'
-import OrderWorkInfo from '../../components/OrderWorkInfo'
-import OrderHistory from '../../components/OrderHistory'
 import { useNow } from '../../utils/orderWork'
 
 export default function WaiterOrders() {
@@ -159,177 +154,66 @@ export default function WaiterOrders() {
             <button onClick={() => setActiveTab('served')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'served' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("Served")}</button>
             <button onClick={() => setActiveTab('paid')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'paid' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("Paid by Operator (")}{myPaidOrders.length})</button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
+          <div className="order-ticket-grid">
           {displayOrders.map((order) => {
             const normalizedStatus = String(order.status || '').trim().toLowerCase()
             const canReturnItems = normalizedStatus === 'open'
             const canAddItems = ['open', 'preparing', 'pending', 'waiting for preparation'].includes(normalizedStatus)
             const canDeliver = order.status === 'Ready'
-            const statusColor = order.status === 'Ready' ? '#28a745' : order.status === 'Preparing' ? '#ffc107' : '#17a2b8'
             const isPaidByOperator = order.status === 'Paid' && order.waiterId === currentWaiterId
+            const isTableQr = order.source === 'qr' && order.tableNumber != null
             return (
-              <div
+              <OrderTicket
                 key={order.id}
-                style={{
-                  borderRadius: '12px',
-                  padding: '20px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.08)',
-                  ...orderCardStyle(order.status),
-                }}
-              >
-                <OrderTableHeading order={order} size="lg" style={{ marginBottom: 10 }} />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                  <span style={{ fontSize: '18px', fontWeight: '700', color: '#1a1a2e' }}>{t('Order')} {formatOrderNumber(order.orderNumber)}</span>
-                  {isPaidByOperator && (
-                    <span style={{ backgroundColor: '#dbeafe', padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '600', color: '#1e40af' }}>{t("Paid by Operator")}</span>
-                  )}
-                </div>
-
-                <div style={{ borderTop: '1px solid #f0f0f0', borderBottom: '1px solid #f0f0f0', padding: '8px 0', marginBottom: '12px' }}>
-                  {order.items.map((item, idx) => (
-                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 0', fontSize: '16px' }}>
-                      <span style={{ flex: 1, fontWeight: 500 }}>
-                        {item.name}
-                        {item.category && <span style={{ marginLeft: '6px', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#d97706', backgroundColor: '#fffbeb', padding: '1px 6px', borderRadius: '4px' }}>{item.category}</span>}
-                      </span>
-                      <span style={{ fontWeight: 700, color: '#e63946', minWidth: '30px' }}>{item.quantity}×</span>
-                      <span style={{ fontWeight: 700, color: '#1a1a2e', minWidth: '90px', textAlign: 'right' }}>{formatCurrency(item.price)}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <OrderWorkInfo order={order} now={now} />
-                <OrderHistory orderId={order.id} />
-
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', fontSize: '14px', fontWeight: 600 }}>
-                  <span>{t("Total:")}{' '}{formatCurrency(order.total)}</span>
-                  <OrderStatusBadge status={order.status} />
-                </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  {canReturnItems && (
-                    <button
-                      type="button"
-                      style={{
-                        flex: 1,
-                        padding: '10px',
-                        backgroundColor: '#ffc107',
-                        color: '#212529',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                      onClick={() => setRestockOrder(order)}
-                    >{t("Return Items")}</button>
-                  )}
-                  {canAddItems && (
-                    <button
-                      type="button"
-                      style={{
-                        flex: 1,
-                        padding: '10px',
-                        backgroundColor: '#0d6efd',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '14px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                      onClick={() => setAddItemsOrder(order)}
-                    >{t("Add Items")}</button>
-                  )}
-                  {canDeliver && (
-                    <button
-                      type="button"
-                      style={{
-                        flex: 1,
-                        padding: '12px',
-                        backgroundColor: '#28a745',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '16px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                      onClick={() => handleDeliver(order.id)}
-                      disabled={delivering === order.id}
-                    >
-                      {delivering === order.id ? t("Delivering...") : t("✓ Pick up & deliver")}
-                    </button>
-                  )}
-                  {order.status === 'Served' && order.source === 'qr' && order.tableNumber != null && (
-                    <button
-                      type="button"
-                      style={{
-                        flex: 1,
-                        padding: '12px',
-                        backgroundColor: '#0f766e',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '16px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                      title={t("The customer's payment is confirmed when you scan their table's QR code.")}
-                      onClick={() => navigate(`/waiter/tables?scan=1&expect=${encodeURIComponent(order.tableNumber)}`)}
-                    >{t("Scan table to take payment")}</button>
-                  )}
-                  {order.status === 'Served' && !(order.source === 'qr' && order.tableNumber != null) && (
-                    <button
-                      type="button"
-                      style={{
-                        flex: 1,
-                        padding: '12px',
-                        backgroundColor: '#0d6efd',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '16px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                      onClick={() => navigate('/payment', {
-                        state: {
-                          order: {
-                            orderId: order.id,
-                            orderNumber: order.orderNumber,
-                            tableNumber: order.tableNumber,
-                            total: order.total,
-                            items: order.items,
-                            status: order.status,
+                order={order}
+                now={now}
+                tags={isPaidByOperator ? <span className="ot-tag">{t("Paid by Operator")}</span> : null}
+                actions={(canReturnItems || canAddItems || canDeliver || order.status === 'Served' || order.status === 'Paid') ? (
+                  <>
+                    {canReturnItems && (
+                      <TicketButton tone="warning" className="ot-btn-sm" onClick={() => setRestockOrder(order)}>{t("Return Items")}</TicketButton>
+                    )}
+                    {canAddItems && (
+                      <TicketButton tone="primary" className="ot-btn-sm" onClick={() => setAddItemsOrder(order)}>{t("Add Items")}</TicketButton>
+                    )}
+                    {canDeliver && (
+                      <TicketButton tone="success" onClick={() => handleDeliver(order.id)} disabled={delivering === order.id}>
+                        {delivering === order.id ? t("Delivering...") : t("✓ Pick up & deliver")}
+                      </TicketButton>
+                    )}
+                    {order.status === 'Served' && isTableQr && (
+                      <TicketButton
+                        tone="teal"
+                        title={t("The customer's payment is confirmed when you scan their table's QR code.")}
+                        onClick={() => navigate(`/waiter/tables?scan=1&expect=${encodeURIComponent(order.tableNumber)}`)}
+                      >{t("Scan table to take payment")}</TicketButton>
+                    )}
+                    {order.status === 'Served' && !isTableQr && (
+                      <TicketButton
+                        tone="primary"
+                        onClick={() => navigate('/payment', {
+                          state: {
+                            order: {
+                              orderId: order.id,
+                              orderNumber: order.orderNumber,
+                              tableNumber: order.tableNumber,
+                              total: order.total,
+                              items: order.items,
+                              status: order.status,
+                            },
+                            returnTo: '/waiter/orders',
                           },
-                          returnTo: '/waiter/orders',
-                        },
-                      })}
-                    >{t("Pay")}</button>
-                  )}
-                  {order.status === 'Paid' && (
-                    <button
-                      type="button"
-                      style={{
-                        flex: 1,
-                        padding: '12px',
-                        backgroundColor: '#dc3545',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '8px',
-                        fontSize: '16px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                      onClick={() => handleRefund(order)}
-                      disabled={refunding === order.id}
-                    >
-                      {refunding === order.id ? t("Refunding...") : t("↩ Refund")}
-                    </button>
-                  )}
-                </div>
-              </div>
+                        })}
+                      >{t("Pay")}</TicketButton>
+                    )}
+                    {order.status === 'Paid' && (
+                      <TicketButton tone="danger" onClick={() => handleRefund(order)} disabled={refunding === order.id}>
+                        {refunding === order.id ? t("Refunding...") : t("↩ Refund")}
+                      </TicketButton>
+                    )}
+                  </>
+                ) : null}
+              />
             )
           })}
           </div>

@@ -109,6 +109,52 @@ export function readyAt(order) {
   return ends.length ? new Date(Math.max(...ends)).toISOString() : null
 }
 
+/** "03:03", "1:05:09", or "2 d 3 h" past a day — the order card's stopwatch format. */
+export function formatTimer(ms) {
+  if (ms == null || !Number.isFinite(ms)) return '—'
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const hours = Math.floor(total / 3600)
+  if (hours >= 24) return `${Math.floor(hours / 24)} d ${hours % 24} h`
+  const mm = String(Math.floor((total % 3600) / 60)).padStart(2, '0')
+  const ss = String(total % 60).padStart(2, '0')
+  return hours ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`
+}
+
+const firstTime = (values) => {
+  const times = values.map(toTime).filter((t) => t != null)
+  return times.length ? new Date(Math.min(...times)).toISOString() : null
+}
+
+/**
+ * When the order reached each step (ISO strings or null), from its work log, with the server's
+ * `statusSince` for the step it is on now. Steps: Open (arrived), Preparing, Ready, Served, Paid.
+ */
+export function stepTimes(order) {
+  const work = workOf(order)
+  const status = order?.status
+  const prep = work.filter((w) => w.stage === 'preparing')
+  const stations = orderStations(order)
+  const allDone = stations.every((s) => prep.some((w) => w.station === s && w.endedAt))
+  const serving = work.filter((w) => w.stage === 'serving' && w.endedAt)
+  const payment = work.filter((w) => w.stage === 'payment')
+  const times = {
+    Open: order?.arrivedAt || null,
+    Preparing: firstTime(prep.map((w) => w.startedAt)),
+    Ready: allDone ? readyAt(order) : null,
+    Served: serving.length ? serving[serving.length - 1].endedAt : null,
+    Paid: firstTime(payment.map((w) => w.startedAt)),
+  }
+  if (status && status in times && !times[status] && order?.statusSince) times[status] = order.statusSince
+  if (status === 'Cancelled') times.Cancelled = order?.statusSince || null
+  return times
+}
+
+/** When the order entered the status it is in now (falls back to when it arrived). */
+export function statusSince(order) {
+  const times = stepTimes(order)
+  return times[order?.status] || order?.statusSince || order?.arrivedAt || null
+}
+
 export const lastEntry = (order, stage) => {
   const entries = workOf(order).filter((w) => w.stage === stage)
   return entries[entries.length - 1] || null

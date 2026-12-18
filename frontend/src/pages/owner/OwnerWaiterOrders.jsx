@@ -5,6 +5,7 @@ import * as api from '../../api/endpoints'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
+import { OrderTicketModal, TicketButton } from '../../components/OrderTicket'
 import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
@@ -20,6 +21,7 @@ export default function OwnerWaiterOrders() {
   const [loading, setLoading] = useState(false)
   const [waitersLoading, setWaitersLoading] = useState(true)
   const [restockOrder, setRestockOrder] = useState(null)
+  const [viewOrder, setViewOrder] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -142,8 +144,15 @@ export default function OwnerWaiterOrders() {
                       <td className="p-2 text-slate-700 capitalize">{o.source || t('waiter')}</td>
                       <td className="p-2 text-right font-semibold text-slate-900">{money(o.total)}</td>
                       <td className="p-2 text-right text-slate-500">{new Date(o.createdAt).toLocaleDateString()}</td>
-                      <td className="p-2 text-right">
-                        {canRestock ? (
+                      <td className="p-2 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          className="mr-1.5 rounded-md bg-[#1f2a44] px-2.5 py-1 text-xs font-semibold text-white hover:bg-[#2b3a5c]"
+                          onClick={() => setViewOrder(o)}
+                        >
+                          {t('View')}
+                        </button>
+                        {canRestock && (
                           <button
                             type="button"
                             className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
@@ -151,8 +160,6 @@ export default function OwnerWaiterOrders() {
                           >
                             {t('Return Items')}
                           </button>
-                        ) : (
-                          <span className="text-slate-300">—</span>
                         )}
                       </td>
                     </tr>
@@ -164,6 +171,17 @@ export default function OwnerWaiterOrders() {
           </>
         )}
       </section>
+      <OrderTicketModal
+        order={viewOrder && {
+          ...viewOrder,
+          source: viewOrder.source || 'waiter',
+          waiterName: viewOrder.waiterName || waiters.find((waiter) => waiter.id === selectedWaiter)?.name || '',
+        }}
+        onClose={() => setViewOrder(null)}
+        actions={viewOrder && ['Open', 'Preparing'].includes(viewOrder.status) ? (
+          <TicketButton tone="outline" onClick={() => { setRestockOrder(viewOrder); setViewOrder(null) }}>{t('Return Items')}</TicketButton>
+        ) : null}
+      />
       {restockOrder && (
         <OrderRestockModal
           order={restockOrder}

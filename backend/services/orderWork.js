@@ -178,6 +178,24 @@ export function orderWorkSql(alias = 'o') {
   )`
 }
 
+/** SQL: when the order last entered its current status (order card timers). */
+export function statusSinceSql(alias = 'o') {
+  return `(SELECT MAX(h.created_at) FROM order_status_history h
+            WHERE h.order_id = ${alias}.id AND h.status = ${alias}.status::text)`
+}
+
+/**
+ * SQL: how the order is (being) paid — the latest received payment, else a pending one, else
+ * the method saved on the order.
+ */
+export function paymentMethodSql(alias = 'o') {
+  return `COALESCE((SELECT p.method::text FROM payments p
+            WHERE p.order_id = ${alias}.id
+              AND COALESCE(p.provider_status, 'PENDING') NOT IN ('FAILED', 'TF', 'CANCELLED')
+            ORDER BY (p.paid_at IS NULL), p.paid_at DESC
+            LIMIT 1), ${alias}.payment_method::text)`
+}
+
 const iso = (value) => {
   if (!value) return null
   const date = new Date(value)

@@ -30,6 +30,7 @@ import {
   requestMobileMoneyPayment,
   validateMobileMoneyPayoutConfig,
 } from '../services/mobileMoneyProviders.js'
+import { mapWork, orderWorkSql, paymentMethodSql, statusSinceSql, toIso } from '../services/orderWork.js'
 
 // ──────────────────────────────────────────────
 // Helper: generate receipt number
@@ -2898,6 +2899,23 @@ export async function importRolePermissions(req, res) {
 // ──────────────────────────────────────────────
 
 // GET /api/v1/owner/orders/qr
+// What the order ticket (frontend components/OrderTicket.jsx) shows besides the basics: who
+// worked on the order and when, when it entered its status, and how it is paid.
+function orderTicketFields(o) {
+  return {
+    source: o.source || null,
+    station: o.station || null,
+    customer: o.table_name || null,
+    customerName: o.customer_name || '',
+    waiterId: o.user_id || null,
+    waiterName: o.waiter_name || '',
+    arrivedAt: toIso(o.created_at),
+    statusSince: toIso(o.status_since) || null,
+    paymentMethod: o.payment_method || null,
+    work: mapWork(o.work),
+  }
+}
+
 export async function getQROrders(req, res) {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
@@ -2905,6 +2923,11 @@ export async function getQROrders(req, res) {
     const { status } = req.query
     let sql = `SELECT o.id, o.order_number, o.table_number, o.order_type, o.status,
                     o.total_amount, o.subtotal, o.tax_amount, o.created_at,
+                    o.source, o.station, o.table_name, o.customer_name, o.user_id,
+                    (SELECT u.full_name FROM users u WHERE u.id = o.user_id) AS waiter_name,
+                    ${orderWorkSql('o')} AS work,
+                    ${statusSinceSql('o')} AS status_since,
+                    ${paymentMethodSql('o')} AS payment_method,
                     (
                       SELECT COALESCE(json_agg(json_build_object(
                         'productId', p.id,
@@ -2945,6 +2968,7 @@ export async function getQROrders(req, res) {
           lineTotal: Number(item.lineTotal || item.price * item.quantity),
         })),
         createdAt: new Date(o.created_at).toISOString(),
+        ...orderTicketFields(o),
       }))
     )
   } catch (error) {
@@ -2987,7 +3011,11 @@ export async function getWaiterOrders(req, res) {
     const { userId } = req.params
     const { status } = req.query
     let sql = `SELECT o.id, o.order_number, o.table_number, o.status, o.total_amount, o.created_at,
-                    o.source,
+                    o.source, o.station, o.order_type, o.subtotal, o.tax_amount, o.table_name, o.customer_name, o.user_id,
+                    (SELECT u.full_name FROM users u WHERE u.id = o.user_id) AS waiter_name,
+                    ${orderWorkSql('o')} AS work,
+                    ${statusSinceSql('o')} AS status_since,
+                    ${paymentMethodSql('o')} AS payment_method,
                     (
                       SELECT COALESCE(json_agg(json_build_object(
                         'productId', p.id,
@@ -3027,6 +3055,9 @@ export async function getWaiterOrders(req, res) {
         status: o.status,
         source: o.source,
         total: Number(o.total_amount) || 0,
+        orderType: o.order_type || null,
+        subtotal: Number(o.subtotal || 0),
+        tax: Number(o.tax_amount || 0),
         items: (o.items || []).map((item) => ({
           productId: item.productId,
           name: item.name,
@@ -3035,6 +3066,7 @@ export async function getWaiterOrders(req, res) {
           lineTotal: Number(item.lineTotal || item.price * item.quantity),
         })),
         createdAt: new Date(o.created_at).toISOString(),
+        ...orderTicketFields(o),
       })),
     })
   } catch (error) {

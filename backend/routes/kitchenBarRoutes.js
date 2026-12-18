@@ -1,11 +1,12 @@
 import { Router } from 'express'
-import { query } from '../config/database.js'
+import { pool, query } from '../config/database.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
 import authMiddleware from '../middleware/authMiddleware.js'
 import { getBranchContext } from '../middleware/branchContext.js'
 import { pictureAddress, productPictureSql } from '../utils/productImage.js'
 import {
-  actorOf, finishWork, logWorkEvent, mapWork, orderWorkSql, prepStationFor, prepStationsOf, startWork, toIso,
+  actorOf, finishWork, logWorkEvent, mapWork, orderWorkSql, paymentMethodSql, prepStationFor, prepStationsOf, startWork,
+  statusSinceSql, toIso,
 } from '../services/orderWork.js'
 
 const router = Router()
@@ -22,6 +23,9 @@ router.get('/orders', authMiddleware, async (req, res) => {
       `SELECT o.id, o.order_number, o.table_number, o.table_name, o.status, o.source, o.station, o.total_amount, o.created_at, o.user_id,
               (SELECT u.full_name FROM users u WHERE u.id = o.user_id) AS waiter_name,
               ${orderWorkSql('o')} AS work,
+              ${statusSinceSql('o')} AS status_since,
+              ${paymentMethodSql('o')} AS payment_method,
+              o.customer_name,
               (
                 SELECT COALESCE(json_agg(json_build_object(
                   'productId', p.id,
@@ -69,6 +73,9 @@ router.get('/bar-orders', authMiddleware, async (req, res) => {
       `SELECT o.id, o.order_number, o.table_number, o.table_name, o.status, o.source, o.station, o.total_amount, o.created_at, o.user_id,
               (SELECT u.full_name FROM users u WHERE u.id = o.user_id) AS waiter_name,
               ${orderWorkSql('o')} AS work,
+              ${statusSinceSql('o')} AS status_since,
+              ${paymentMethodSql('o')} AS payment_method,
+              o.customer_name,
               (
                 SELECT COALESCE(json_agg(json_build_object(
                   'productId', p.id,
@@ -280,6 +287,108 @@ router.patch('/orders/:id/ready', authMiddleware, async (req, res) => {
 })
 
 /**
+ * PATCH /api/kitchen/orders/:id/undo   (also /api/bar/orders/:id/undo)
+ * Takes back the station's last step on the order while nothing happened after it (no pickup,
+ * payment or cancellation):
+ *   started → the start is removed; the order is New again when no station has started it.
+ *   ready   → the station's part is open again; a Ready order goes back to Preparing.
+ * Body (optional): { station: 'kitchen' | 'bar' } for orders that go to both.
+ */
+router.patch('/orders/:id/undo', authMiddleware, async (req, res) => {
+  const { id } = req.params
+  let client = null
+  try {
+    const order = await loadStationOrder(req)
+    if (!order) return res.status(404).json({ error: 'Order not found in your branch.' })
+    const station = prepStationFor(order, req)
+    const stationName = STATION_NAMES[station]
+    if (!['Preparing', 'Ready'].includes(order.status)) {
+      return res.status(409).json({ error: `Order ${order.order_number} is already ${order.status}: this step can no longer be undone.` })
+    }
+
+    client = await pool.connect()
+    await client.query('BEGIN')
+    const { rows: locked } = await client.query('SELECT status FROM orders WHERE id = $1 FOR UPDATE', [order.id])
+    const status = locked[0]?.status
+    const { rows: picked } = await client.query(
+      `SELECT 1 FROM order_work_log WHERE order_id = $1 AND stage = 'serving' LIMIT 1`,
+      [order.id]
+    )
+    if (!['Preparing', 'Ready'].includes(status) || picked.length) {
+      await client.query('ROLLBACK')
+      return res.status(409).json({ error: `Order ${order.order_number} has already moved on: this step can no longer be undone.` })
+    }
+    const { rows: entries } = await client.query(
+      `SELECT id, station, ended_at FROM order_work_log
+       WHERE order_id = $1 AND stage = 'preparing'
+       ORDER BY started_at, created_at`,
+      [order.id]
+    )
+    const mine = entries.filter((w) => w.station === station)
+    const last = mine[mine.length - 1]
+    if (!last) {
+      await client.query('ROLLBACK')
+      return res.status(409).json({ error: `Nothing to undo: the ${stationName.toLowerCase()} has not started order ${order.order_number}.` })
+    }
+
+    const actor = actorOf(req)
+    const who = actor.userName || 'staff'
+    let newStatus = status
+    let undone
+    if (!last.ended_at) {
+      // Undo "start preparing".
+      await client.query('DELETE FROM order_work_log WHERE id = $1', [last.id])
+      const othersStarted = entries.some((w) => w.id !== last.id)
+      if (status === 'Preparing' && !othersStarted) {
+        await client.query(`UPDATE orders SET status = 'Open' WHERE id = $1`, [order.id])
+        newStatus = 'Open'
+      }
+      undone = 'start'
+    } else {
+      // Undo "mark as ready".
+      await client.query('UPDATE order_work_log SET ended_at = NULL WHERE id = $1', [last.id])
+      if (status === 'Ready') {
+        await client.query(`UPDATE orders SET status = 'Preparing' WHERE id = $1`, [order.id])
+        newStatus = 'Preparing'
+      }
+      undone = 'ready'
+    }
+    await client.query(
+      `INSERT INTO order_status_history (order_id, status, changed_by, note)
+       VALUES ($1, $2, $3, $4)`,
+      [
+        order.id,
+        newStatus,
+        actor.userName || 'kitchen_bar',
+        undone === 'start'
+          ? `${stationName}: "start preparing" undone by ${who}${newStatus === 'Open' ? ' — waiting to be prepared again' : ''}`
+          : `${stationName}: "ready" undone by ${who} — preparing again`,
+      ]
+    )
+    await client.query('COMMIT')
+
+    await logAudit({
+      userId: req.user?.id,
+      actorName: actor.userName || 'Kitchen/Bar',
+      action: undone === 'start'
+        ? `Undid start preparing of order ${order.order_number} (${stationName})`
+        : `Undid ready of order ${order.order_number} (${stationName})`,
+      targetModule: 'Orders',
+      ipAddress: getClientIp(req),
+      businessId: req.user?.businessId,
+      metadata: { orderId: order.id, station, orderStatus: newStatus },
+    })
+
+    res.json({ id, status: newStatus, station, undone })
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {})
+    res.status(error.statusCode || 500).json({ error: error.message })
+  } finally {
+    client?.release()
+  }
+})
+
+/**
  * GET /api/kitchen/completed
  * Get completed orders (history)
  */
@@ -323,6 +432,7 @@ function mapKitchenBarOrder(o, req) {
     // The waiter who took the order, or (QR orders) the waiter of the table.
     waiterName: o.waiter_name || '',
     customer: o.table_name || null,
+    customerName: o.customer_name || '',
     total: Number(o.total_amount || 0),
     items: (o.items || []).map((item) => ({
       productId: item.productId,
@@ -334,6 +444,8 @@ function mapKitchenBarOrder(o, req) {
     })),
     createdAt: new Date(o.created_at).toLocaleString(),
     arrivedAt: toIso(o.created_at),
+    statusSince: toIso(o.status_since) || null,
+    paymentMethod: o.payment_method || null,
     completedAt: o.completed_at ? new Date(o.completed_at).toLocaleString() : null,
     work: mapWork(o.work),
   }

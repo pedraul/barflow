@@ -1,12 +1,12 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
-import OrderTableHeading, { orderTableText, orderWaiterText } from '../../components/OrderTableHeading'
+import { orderTableText, orderWaiterText } from '../../components/OrderTableHeading'
+import { OrderTicketModal, TicketButton } from '../../components/OrderTicket'
 import BackButton from '../../components/BackButton'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { fetchOperatorOrders, fetchReadyOrders, routeOrder, updateOperatorOrderStatus, markOrderAsPaid } from '../../api/endpoints'
-import { getOrderLocation } from '../../utils/orderDisplay'
-import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut, X } from 'lucide-react'
+import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut } from 'lucide-react'
 import { useLiveRefresh } from '../../live/liveUpdates'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
@@ -138,6 +138,9 @@ export default function OperatorOrderManagement() {
     const tab = searchParams.get('tab')
     if (['new', 'preparing', 'ready', 'completed', 'all'].includes(tab)) setActiveTab(tab)
   }, [searchParams])
+
+  // The open order, kept up to date as the list reloads.
+  const shownOrder = selectedOrder ? (orders.find((o) => o.id === selectedOrder.id) || selectedOrder) : null
 
   const newOrders = orders.filter((o) => String(o.status || '').trim().toLowerCase() === 'open')
   const preparingOrders = orders.filter((o) => String(o.status || '').trim().toLowerCase() === 'preparing')
@@ -352,75 +355,37 @@ export default function OperatorOrderManagement() {
         </main>
       </div>
 
-      {/* Order Details Modal */}
-      {selectedOrder && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-6" onClick={() => setSelectedOrder(null)}>
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex justify-between items-center p-4 border-b border-slate-200">
-              <h2 className="text-lg font-bold text-slate-900">{t("Order Details —")}{' '}{selectedOrder.orderNumber || selectedOrder.id}</h2>
-              <button aria-label={t('Close')} onClick={() => setSelectedOrder(null)} title={t('Close')} className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X size={20} /></button>
-            </div>
-            <div className="p-6 space-y-5">
-              <OrderTableHeading order={selectedOrder} size="lg" />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
-                <div className="border border-slate-100 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 font-medium">{t("Order Number")}</p>
-                  <p className="font-bold text-slate-900 mt-0.5">{selectedOrder.orderNumber || '—'}</p>
-                </div>
-                <div className="border border-slate-100 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 font-medium">{t("Table")}</p>
-                  <p className="font-bold text-slate-900 mt-0.5">{getOrderLocation(selectedOrder)}</p>
-                </div>
-                <div className="border border-slate-100 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 font-medium">{t("Source")}</p>
-                  <p className="font-bold text-slate-900 mt-0.5">{String(selectedOrder.source || 'other').toUpperCase()}</p>
-                </div>
-                <div className="border border-slate-100 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 font-medium">{t("Status")}</p>
-                  <p className="font-bold text-slate-900 mt-0.5">{selectedOrder.status || '—'}</p>
-                </div>
-                <div className="border border-slate-100 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 font-medium">{t("Sent to")}</p>
-                  <p className="font-bold text-slate-900 mt-0.5">{selectedOrder.station ? (selectedOrder.station === 'both' ? t("Kitchen + Bar") : selectedOrder.station.charAt(0).toUpperCase() + selectedOrder.station.slice(1)) : t("Not sent")}</p>
-                </div>
-                <div className="border border-slate-100 rounded-lg p-3">
-                  <p className="text-xs text-slate-500 font-medium">{t("Created")}</p>
-                  <p className="font-bold text-slate-900 mt-0.5">{selectedOrder.createdAt || '—'}</p>
-                </div>
-              </div>
-
-              <div className="border border-slate-100 rounded-lg overflow-hidden">
-                <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200">
-                  <h3 className="text-sm font-bold text-slate-900">{t("Items")}</h3>
-                </div>
-                <div className="divide-y divide-slate-100">
-                  {(selectedOrder.items || []).map((item, idx) => (
-                    <div key={idx} className="flex justify-between items-center px-4 py-2.5 text-sm">
-                      <span className="font-medium text-slate-800">{item.name}</span>
-                      <span className="text-slate-400">×{item.quantity}</span>
-                      <span className="font-semibold text-slate-900">{MONEY(item.lineTotal || item.price * item.quantity)}</span>
-                    </div>
-                  ))}
-                  {(!selectedOrder.items || selectedOrder.items.length === 0) && (
-                    <div className="px-4 py-6 text-center text-slate-400 text-sm">{t("No items on this order.")}</div>
-                  )}
-                </div>
-              </div>
-
-              <div className="flex justify-between items-center border-t-2 border-slate-900 pt-3">
-                <span className="font-bold text-slate-900">{t("TOTAL")}</span>
-                <span className="font-black text-slate-900 text-lg">{MONEY(selectedOrder.total)}</span>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-1">
-                {['ready', 'served', 'paid'].includes(String(selectedOrder.status || '').trim().toLowerCase()) && (
-                  <button onClick={() => navigate(`/operator/receipt/${selectedOrder.id}`)} className="text-xs font-semibold bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">{t("View Receipt")}</button>
+      {/* Order details: the order ticket, with the buttons that move it on */}
+      {shownOrder && (() => {
+        const statusKey = String(shownOrder.status || '').trim().toLowerCase()
+        const sent = shownOrder.station
+        return (
+          <OrderTicketModal
+            order={shownOrder}
+            onClose={() => setSelectedOrder(null)}
+            actions={(statusKey === 'open' || statusKey === 'ready' || ['ready', 'served', 'paid'].includes(statusKey)) ? (
+              <>
+                {statusKey === 'open' && (
+                  <>
+                    <TicketButton tone="success" className="ot-btn-sm" onClick={() => handleRoute(shownOrder.id, 'kitchen')} disabled={actionLoading || sent === 'kitchen' || sent === 'both'} title={sent === 'kitchen' || sent === 'both' ? t("Already sent to Kitchen") : undefined}>{t("Kitchen")}</TicketButton>
+                    <TicketButton tone="purple" className="ot-btn-sm" onClick={() => handleRoute(shownOrder.id, 'bar')} disabled={actionLoading || sent === 'bar' || sent === 'both'} title={sent === 'bar' || sent === 'both' ? t("Already sent to Bar") : undefined}>{t("Bar")}</TicketButton>
+                    <TicketButton tone="warning" className="ot-btn-sm" onClick={() => handleRoute(shownOrder.id, 'both')} disabled={actionLoading || Boolean(sent)}>{t("Both")}</TicketButton>
+                  </>
                 )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+                {statusKey === 'ready' && (
+                  <>
+                    <TicketButton tone="success" onClick={() => handleStatus(shownOrder.id, 'Served')} disabled={actionLoading}>{t("Serve")}</TicketButton>
+                    <TicketButton tone="primary" onClick={() => { setSelectedOrder(null); handleStatus(shownOrder.id, 'Paid') }} disabled={actionLoading}>{t("Serve & Pay")}</TicketButton>
+                  </>
+                )}
+                {['ready', 'served', 'paid'].includes(statusKey) && (
+                  <TicketButton tone="outline" onClick={() => navigate(`/operator/receipt/${shownOrder.id}`)}>{t("View Receipt")}</TicketButton>
+                )}
+              </>
+            ) : null}
+          />
+        )
+      })()}
 
       {paymentOrderId && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => !actionLoading && setPaymentOrderId(null)}>

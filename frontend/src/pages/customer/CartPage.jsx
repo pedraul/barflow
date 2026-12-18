@@ -1,5 +1,5 @@
 import { usePreferences } from '../../context/PreferencesContext'
-import OrderTableHeading from '../../components/OrderTableHeading'
+import OrderTicket from '../../components/OrderTicket'
 import React, { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
@@ -66,29 +66,18 @@ export default function CartPage() {
     return (
       <div className="customer-cart-page" style={styles.container}>
         <div className="customer-order-confirmation" style={styles.successContainer}>
-          <OrderTableHeading order={order} size="lg" block={false} style={{ marginBottom: 12 }} />
-          <span className="customer-order-number">{t("ORDER")}{' '}{order.orderNumber}</span>
           <h1 className="customer-order-confirmation-title" style={styles.successTitle}>
             {currentOrder ? t("Order Placed!") : 'Order Sent to ' + destinationLabel + '!'}
           </h1>
           <p className="customer-order-confirmation-subtitle" style={styles.successSubtitle}>{t("Your order has been sent to the")}{destinationLabel.toLowerCase()}.
           </p>
-          <div className="customer-order-receipt" style={styles.orderSummary}>
-            <div className="customer-order-receipt-meta">
-              <p><span>{t("Table")}</span><strong>{order.tableNumber}</strong></p>
-              <p><span>{t("Order type")}</span><strong>{order.orderType}</strong></p>
-              <p><span>{t("Total")}</span><strong>{formatCurrency(order.total)}</strong></p>
-            </div>
-            {order.items && order.items.length > 0 && (
-              <div className="customer-order-receipt-items" style={{ marginTop: 12, borderTop: '1px solid #dee2e6', paddingTop: 8 }}>
-                {order.items.map((item, idx) => (
-                  <div key={idx} className="customer-order-receipt-item" style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: 14 }}>
-                    <span>{item.name} × {item.quantity}</span>
-                    <span>{formatCurrency((item.lineTotal ?? item.price * item.quantity))}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+          <div className="customer-order-ticket" style={{ width: '100%', margin: '16px auto', maxWidth: 460, textAlign: 'left' }}>
+            <OrderTicket
+              order={{ ...order, status: order.status || 'Open' }}
+              variant="customer"
+              footer={false}
+              details={order.orderType ? [{ label: t("Order type"), value: t(order.orderType) }] : []}
+            />
           </div>
           {currentOrder ? (
             <>

@@ -4,19 +4,10 @@ import * as api from '../api/endpoints'
 import { useAuth } from '../context/AuthContext'
 import { useOwner } from '../context/OwnerContext'
 import { usePreferences } from '../context/PreferencesContext'
-import OrderTableHeading from './OrderTableHeading'
-import { orderCardStyle, orderStatusColors } from '../utils/orderStatus'
+import { orderStatusColors } from '../utils/orderStatus'
 import { useLiveRefresh } from '../live/liveUpdates'
-import OrderWorkInfo from './OrderWorkInfo'
-import OrderHistory from './OrderHistory'
+import OrderTicket, { TicketButton, TicketNote } from './OrderTicket'
 import { stationState, useNow } from '../utils/orderWork'
-
-function formatCurrency(amount) {
-  return 'RWF ' + Number(amount).toLocaleString('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  })
-}
 
 const STATUS_FILTERS = [
   { key: 'new', label: 'New', status: 'Open' },
@@ -24,10 +15,6 @@ const STATUS_FILTERS = [
   { key: 'ready', label: 'Ready', status: 'Ready' },
   { key: 'paid', label: 'Paid', status: 'Paid' },
 ]
-
-function formatOrderNumber(number) {
-  return String(number ?? 0).padStart(3, '0')
-}
 
 /**
  * Shared order-fulfilment board for a preparation station (Kitchen or Bar).
@@ -97,23 +84,22 @@ export default function StationDisplay({
     return () => clearInterval(interval)
   }, [fetchOrders, branchId])
 
-  const handleStart = async (id) => {
+  // One step at a time per order (start, ready, undo), so a double tap does not send two.
+  const [busyId, setBusyId] = useState(null)
+  const runStep = async (id, step) => {
+    setBusyId(id)
     try {
-      await api.startPreparing(id, branchId, station)
-      loadOrders()
+      await step(id, branchId, station)
+      await loadOrders()
     } catch (err) {
-      alert(`${t('Error:')} ${err.message}`)
+      alert(`${t('Error:')} ${t(err.message)}`)
+    } finally {
+      setBusyId(null)
     }
   }
-
-  const handleReady = async (id) => {
-    try {
-      await api.markAsReady(id, branchId, station)
-      loadOrders()
-    } catch (err) {
-      alert(`${t('Error:')} ${err.message}`)
-    }
-  }
+  const handleStart = (id) => runStep(id, api.startPreparing)
+  const handleReady = (id) => runStep(id, api.markAsReady)
+  const handleUndo = (id) => runStep(id, api.undoStationStep)
 
   if (loading && orders.length === 0) {
     return (
@@ -137,49 +123,22 @@ export default function StationDisplay({
   const counts = { new: newOrders.length, preparing: preparingOrders.length, ready: readyOrders.length, paid: paidOrders.length }
   const activeFilter = STATUS_FILTERS.find((f) => f.key === filter)
 
-  const renderItem = (item, idx) => {
-    if (showImage) {
-      return (
-        <div key={idx} style={styles.itemRow}>
-          <div style={styles.itemImage}>
-            {item.imageUrl ? (
-              <img src={item.imageUrl} alt={item.name} style={styles.thumbImg} />
-            ) : null}
-          </div>
-          <div style={styles.itemInfo}>
-            <span style={styles.itemName}>{item.name}</span>
-            <span style={styles.itemQty}>{item.quantity}×</span>
-            <span style={styles.itemPrice}>{formatCurrency(item.price)}</span>
-          </div>
-        </div>
-      )
-    }
-    return (
-      <div key={idx} style={styles.itemRow}>
-        <span style={styles.itemName}>{item.name}</span>
-        <span style={styles.itemQty}>{item.quantity}×</span>
-        <span style={styles.itemPrice}>{formatCurrency(item.price)}</span>
-      </div>
-    )
-  }
+  const undoButton = (order) => (
+    <TicketButton tone="undo" onClick={() => handleUndo(order.id)} disabled={busyId === order.id} title={t('Take back the last step on this order')}>
+      ↶ {t('Undo')}
+    </TicketButton>
+  )
 
-  const renderOrderCard = (queuePosition, order, trailing) => (
-    <div key={order.id} style={{ ...styles.orderCard, ...orderCardStyle(order.status) }}>
-      <OrderTableHeading order={order} size="lg" style={{ marginBottom: 10 }} />
-      <div style={styles.orderHeader}>
-        <span style={styles.orderNumber}>{t('Order')} {formatOrderNumber(order.orderNumber)}</span>
-      </div>
-      <div style={styles.itemsList}>
-        {order.items.map((item, idx) => renderItem(item, idx))}
-      </div>
-      <OrderWorkInfo order={order} now={now} station={station} />
-      <OrderHistory orderId={order.id} />
-      <div style={styles.orderTotalRow}>
-        <span style={styles.orderTotalLabel}>{t('Total')}</span>
-        <span style={styles.orderTotalValue}>{formatCurrency(order.total || 0)}</span>
-      </div>
-      {trailing}
-    </div>
+  const renderOrderCard = (order, actions, note = null) => (
+    <OrderTicket
+      key={order.id}
+      order={order}
+      now={now}
+      station={station}
+      showImage={showImage}
+      actions={actions}
+      note={note}
+    />
   )
 
   return (
@@ -226,14 +185,13 @@ export default function StationDisplay({
       {show('new') && newOrders.length > 0 && (
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>{t(newHeading)}</h2>
-          <div style={styles.ordersGrid}>
-            {newOrders.map((order, idx) =>
+          <div className="order-ticket-grid" style={{ '--ot-accent': accent }}>
+            {newOrders.map((order) =>
               renderOrderCard(
-                idx + 1,
                 order,
-                <button style={{ ...styles.startBtn, backgroundColor: accent }} onClick={() => handleStart(order.id)}>
+                <TicketButton tone="accent" onClick={() => handleStart(order.id)} disabled={busyId === order.id}>
                   {t(startLabel)}
-                </button>
+                </TicketButton>
               )
             )}
           </div>
@@ -243,21 +201,23 @@ export default function StationDisplay({
       {show('preparing') && preparingOrders.length > 0 && (
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>{t(preparingHeading)}</h2>
-          <div style={styles.ordersGrid}>
-            {preparingOrders.map((order, idx) =>
-              renderOrderCard(
-                idx + 1,
-                order,
-                stationState(order, station) === 'done' ? (
-                  <div style={{ ...styles.readyLabel, fontSize: '15px', color: '#b45309' }}>
-                    {t('Your part is ready — waiting for the other station')}
-                  </div>
-                ) : (
-                  <button style={{ ...styles.readyBtn, backgroundColor: '#28a745' }} onClick={() => handleReady(order.id)}>
-                    {t(readyLabel)}
-                  </button>
+          <div className="order-ticket-grid">
+            {preparingOrders.map((order) =>
+              stationState(order, station) === 'done'
+                ? renderOrderCard(
+                  order,
+                  undoButton(order),
+                  <TicketNote tone="warning">{t('Your part is ready — waiting for the other station')}</TicketNote>
                 )
-              )
+                : renderOrderCard(
+                  order,
+                  <>
+                    {undoButton(order)}
+                    <TicketButton tone="primary" onClick={() => handleReady(order.id)} disabled={busyId === order.id}>
+                      {t(readyLabel)}
+                    </TicketButton>
+                  </>
+                )
             )}
           </div>
         </div>
@@ -266,25 +226,10 @@ export default function StationDisplay({
       {show('ready') && readyOrders.length > 0 && (
         <div style={styles.section}>
           <h2 style={{ ...styles.sectionTitle, color: '#28a745' }}>{t(readyHeading)}</h2>
-          <div style={styles.ordersGrid}>
-            {readyOrders.map((order, idx) => (
-              <div key={order.id} style={{ ...styles.orderCard, ...orderCardStyle(order.status) }}>
-                <OrderTableHeading order={order} size="lg" style={{ marginBottom: 10 }} />
-                <div style={styles.orderHeader}>
-                  <span style={styles.orderNumber}>{t('Order')} {formatOrderNumber(order.orderNumber)}</span>
-                </div>
-                <div style={styles.itemsList}>
-                  {order.items.map((item, idx) => renderItem(item, idx))}
-                </div>
-                <OrderWorkInfo order={order} now={now} station={station} />
-      <OrderHistory orderId={order.id} />
-                <div style={styles.orderTotalRow}>
-                  <span style={styles.orderTotalLabel}>{t('Total')}</span>
-                  <span style={styles.orderTotalValue}>{formatCurrency(order.total || 0)}</span>
-                </div>
-                <div style={{ ...styles.readyLabel, color: '#28a745' }}>{t('Ready! 🎉')}</div>
-              </div>
-            ))}
+          <div className="order-ticket-grid">
+            {readyOrders.map((order) =>
+              renderOrderCard(order, undoButton(order), <TicketNote tone="success">{t('Ready! 🎉')}</TicketNote>)
+            )}
           </div>
         </div>
       )}
@@ -299,25 +244,10 @@ export default function StationDisplay({
       {show('paid') && paidOrders.length > 0 && (
         <div style={styles.section}>
           <h2 style={{ ...styles.sectionTitle, color: '#0d6efd' }}>{t(paidHeading)}</h2>
-          <div style={styles.ordersGrid}>
-            {paidOrders.map((order, idx) => (
-              <div key={order.id} style={{ ...styles.orderCard, ...orderCardStyle(order.status) }}>
-                <OrderTableHeading order={order} size="lg" style={{ marginBottom: 10 }} />
-                <div style={styles.orderHeader}>
-                  <span style={styles.orderNumber}>{t('Order')} {formatOrderNumber(order.orderNumber)}</span>
-                </div>
-                <div style={styles.itemsList}>
-                  {order.items.map((item, idx) => renderItem(item, idx))}
-                </div>
-                <OrderWorkInfo order={order} now={now} station={station} />
-      <OrderHistory orderId={order.id} />
-                <div style={styles.orderTotalRow}>
-                  <span style={styles.orderTotalLabel}>{t('Total')}</span>
-                  <span style={styles.orderTotalValue}>{formatCurrency(order.total || 0)}</span>
-                </div>
-                <div style={{ ...styles.readyLabel, color: '#0d6efd' }}>{t('Paid • awaiting pickup')}</div>
-              </div>
-            ))}
+          <div className="order-ticket-grid">
+            {paidOrders.map((order) =>
+              renderOrderCard(order, null, <TicketNote tone="info">{t('Paid • awaiting pickup')}</TicketNote>)
+            )}
           </div>
         </div>
       )}

@@ -1,12 +1,10 @@
 import { usePreferences } from '../../context/PreferencesContext'
-import OrderStatusBadge from '../../components/OrderStatusBadge'
-import OrderTableHeading, { orderTableText } from '../../components/OrderTableHeading'
-import { orderCardStyle } from '../../utils/orderStatus'
+import OrderTicket, { TicketButton } from '../../components/OrderTicket'
 import React, { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useOrders } from '../../context/OrdersContext'
-import { getOrderLocation } from '../../utils/orderDisplay'
+import { useNow } from '../../utils/orderWork'
 
 const money = (value) =>
   'RWF ' +
@@ -46,6 +44,7 @@ const isUnpaidStatus = (status) => {
 
 export default function WaiterUnpaidOrders() {
   const { t } = usePreferences()
+  const now = useNow(1000)
   const navigate = useNavigate()
   const { user } = useAuth()
   const { orders, loaded, error } = useOrders()
@@ -94,45 +93,19 @@ export default function WaiterUnpaidOrders() {
           <p>{t("All of your active waiter orders are paid or there are no pending payments yet.")}</p>
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: '16px' }}>
+        <div className="order-ticket-grid">
           {unpaidOrders.map((order) => (
-            <div
+            <OrderTicket
               key={order.id}
-              className="section-card"
-              style={orderCardStyle(order.status)}
-            >
-              <OrderTableHeading order={order} size="lg" style={{ marginBottom: 10 }} />
-              <div className="section-title-row" style={{ marginBottom: 14 }}>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">{t("Order")}{' '}{formatOrderNumber(order.orderNumber)}</h2>
-                </div>
-                <OrderStatusBadge status={order.status} />
-              </div>
-
-              <div className="mb-4">
-                {(order.items || []).map((item, index) => (
-                  <div key={index} className="flex items-center justify-between gap-3 py-2 border-b border-slate-100 text-sm">
-                    <span className="text-slate-700">{item.name}</span>
-                    <span className="text-slate-500">{t("x")}{item.quantity}</span>
-                    <strong className="text-slate-900">{money(item.price)}</strong>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-sm text-slate-500">{t("Total due")}</p>
-                  <p className="text-2xl font-black text-slate-900">{money(order.total)}</p>
-                  <p className="text-xs text-slate-400 mt-1">{t("Created")}{' '}{formatDate(order.createdAt)}</p>
-                </div>
-                <button
-                  type="button"
-                  className="pay-action"
-                  onClick={() => handlePay(order)}
-                  style={{ minWidth: 160 }}
-                >{isTableQrOrder(order) ? t("Scan table to take payment") : t("Pay now")}</button>
-              </div>
-            </div>
+              order={order}
+              now={now}
+              details={[{ label: t("Total due"), value: money(order.total) }]}
+              actions={(
+                <TicketButton tone={isTableQrOrder(order) ? 'teal' : 'primary'} onClick={() => handlePay(order)}>
+                  {isTableQrOrder(order) ? t("Scan table to take payment") : t("Pay now")}
+                </TicketButton>
+              )}
+            />
           ))}
         </div>
       )}
