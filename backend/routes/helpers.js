@@ -1,5 +1,20 @@
 import { query } from '../config/database.js'
 import { mapWork, toIso } from '../services/orderWork.js'
+import { getBranchContext } from '../middleware/branchContext.js'
+
+/**
+ * The branch scope for working on one order. An owner has no branch of their own, so the
+ * order's own branch is used (unless the request names one); everyone else keeps theirs.
+ */
+export async function branchScopeForOrder(req, orderId) {
+  let requestedBranchId = req.query?.branchId || req.body?.branchId || null
+  const role = String(req.user?.role || '').toLowerCase()
+  if (role === 'owner' && (!requestedBranchId || requestedBranchId === 'all')) {
+    const { rows } = await query('SELECT branch_id FROM orders WHERE id = $1 AND business_id = $2', [orderId, req.user?.businessId])
+    requestedBranchId = rows[0]?.branch_id || null
+  }
+  return getBranchContext(req, { requestedBranchId })
+}
 
 let cachedBusinessId = null
 export async function getBusinessId() {
