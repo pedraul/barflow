@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { query } from '../config/database.js'
+import { pool, query } from '../config/database.js'
 import authMiddleware from '../middleware/authMiddleware.js'
 import roleMiddleware from '../middleware/roleMiddleware.js'
 import { logAudit, getClientIp, buildAuditVisibilityClause } from '../utils/audit.js'
@@ -7,8 +7,10 @@ import { getFinancialSummary } from '../services/financialSummaryService.js'
 import { checkSalaryPayoutStatus, initiateSalaryPayout } from '../services/salaryPayoutService.js'
 import {
   checkOutboundPayoutStatus,
+  createOutboundPayoutRequest,
   initiateOutboundPayout,
 } from '../services/outboundPayoutService.js'
+import { sealTransaction } from '../services/transactionLedger.js'
 import { getBranchContext } from '../middleware/branchContext.js'
 import { requireGrant } from '../utils/staffPermissions.js'
 import { assignTableWaiter } from '../services/tableService.js'
@@ -367,7 +369,7 @@ router.get('/refunds', ...managerOrOwner, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
     const { rows } = await query(
-      `SELECT r.id, r.amount, r.reason, r.status, r.created_at,
+      `SELECT r.id, r.amount, r.reason, r.status, r.recipient_phone, r.payout_method, r.created_at,
               o.order_number
        FROM refunds r
        JOIN orders o ON o.id = r.order_id
@@ -382,6 +384,8 @@ router.get('/refunds', ...managerOrOwner, async (req, res) => {
       amount: Number(r.amount),
       reason: r.reason || '',
       status: r.status,
+      phone: r.recipient_phone || '',
+      payoutMethod: r.payout_method || '',
       date: r.created_at ? new Date(r.created_at).toLocaleString() : '—',
     })))
   } catch (error) {
@@ -396,7 +400,7 @@ router.get('/refunds/pending', ...managerOnly, async (req, res) => {
       `SELECT r.*, o.id AS order_id, o.order_number
         FROM refunds r
         JOIN orders o ON o.id = r.order_id AND o.business_id = r.business_id
-        WHERE r.status = 'pending' AND r.business_id = $1 AND o.branch_id = $2
+        WHERE r.status IN ('pending', 'processing', 'failed') AND r.business_id = $1 AND o.branch_id = $2
         ORDER BY r.created_at DESC`,
       [scope.businessId, scope.branchId]
     )
@@ -413,8 +417,11 @@ await logAudit({
     res.json(rows.map((r) => ({
       id: r.id,
       order: r.order_number || r.order_id,
-      amount: r.amount,
+      amount: Number(r.amount),
       reason: r.reason || '',
+      phone: r.recipient_phone || '',
+      payoutMethod: r.payout_method || '',
+      status: r.status,
     })))
   } catch (error) {
     res.status(500).json({ error: error.message })
@@ -422,53 +429,75 @@ await logAudit({
 })
 
 // POST /api/manager/refunds
-// Creates a refund directly (recorded as approved immediately).
-// The refund is sent to the phone number the client used when paying
-// (the order's customer_phone), so the money goes straight back to the client.
-// Available to managers, owners, and waiters (waiters refund from their order screen).
+// Waiters and managers create refund requests; a manager approval initiates the MoMo payout.
 router.post('/refunds', ...managerOwnerWaiter, async (req, res) => {
+  let client
   try {
     const { orderId, amount, reason } = req.body
-    if (!orderId || !amount || !reason) {
-      return res.status(400).json({ error: 'Order, amount, and reason are required.' })
+    const refundAmount = Number(amount)
+    const payoutMethod = req.body.payoutMethod
+    if (!orderId || !Number.isFinite(refundAmount) || refundAmount <= 0 || !String(reason || '').trim() || !['mtn_momo', 'airtel_money'].includes(payoutMethod)) {
+      return res.status(400).json({ error: 'Order, valid amount, recipient phone, payout provider, and reason are required.' })
     }
     const scope = await getBranchContext(req, {
       requestedBranchId: req.body.branchId || req.query.branchId,
       allowOwnerAll: false,
     })
-    const { rows: orderRows } = await query(
-      `SELECT id, order_number, customer_phone, status FROM orders
-       WHERE id = $1 AND business_id = $2 AND branch_id = $3`,
+    client = await pool.connect()
+    await client.query('BEGIN')
+    const { rows: orderRows } = await client.query(
+      `SELECT id, order_number, customer_phone, total_amount, status FROM orders
+       WHERE id = $1 AND business_id = $2 AND branch_id = $3
+       FOR UPDATE`,
       [orderId, scope.businessId, scope.branchId]
     )
     if (!orderRows.length) {
+      await client.query('ROLLBACK')
       return res.status(404).json({ error: 'Order not found.' })
     }
     const order = orderRows[0]
     if (order.status !== 'Paid') {
+      await client.query('ROLLBACK')
       return res.status(400).json({ error: `Refunds are only allowed for paid orders. Current status: ${order.status}` })
     }
-    const refundPhone = order.customer_phone || ''
-    const { rows } = await query(
-      `INSERT INTO refunds (business_id, branch_id, order_id, amount, reason, status, approved_by, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, 'approved', $6, NOW(), NOW()) RETURNING *`,
-      [scope.businessId, scope.branchId, orderId, Number(amount), reason, req.user.id]
+    let payoutRequest
+    try {
+      payoutRequest = createOutboundPayoutRequest({
+        phone: req.body.phone || order.customer_phone,
+        amount: refundAmount,
+        method: payoutMethod,
+      })
+    } catch (validationError) {
+      await client.query('ROLLBACK')
+      return res.status(400).json({ error: validationError.message })
+    }
+    const refundPhone = payoutRequest.phone
+    const { rows: refundRows } = await client.query(
+      `SELECT COALESCE(SUM(amount), 0) AS total FROM refunds
+       WHERE order_id = $1 AND status IN ('pending', 'processing', 'approved')`,
+      [orderId]
+    )
+    const remaining = Number(order.total_amount) - Number(refundRows[0]?.total || 0)
+    if (refundAmount > remaining) {
+      await client.query('ROLLBACK')
+      return res.status(400).json({ error: `Refund amount cannot exceed the remaining refundable amount of ${Math.max(remaining, 0)}.` })
+    }
+    const { rows } = await client.query(
+      `INSERT INTO refunds (business_id, branch_id, order_id, amount, reason, recipient_phone, payout_method, status, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', NOW(), NOW()) RETURNING *`,
+      [scope.businessId, scope.branchId, orderId, payoutRequest.amount, String(reason).trim(), refundPhone, payoutRequest.method]
     )
     const refund = rows[0]
-    const paymentRef = `REFUND-${refund.id}-${Date.now().toString(36).toUpperCase()}`
-    await query(
-      `INSERT INTO payments (order_id, business_id, branch_id, received_by, method, amount, reference, paid_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, NOW()) RETURNING id`,
-      [orderId, scope.businessId, scope.branchId, null, 'pos', Number(amount) || 0, paymentRef]
-    )
+    await client.query('COMMIT')
+    await sealTransaction('refunds', refund.id, 'created')
     await logAudit({
       userId: req.user.id,
       actorName: req.user.full_name || req.user.email,
-      action: `Processed refund of ${Number(amount) || 0} for order ${order.order_number || orderId} to client phone ${refundPhone || 'N/A'} (${reason}) (ref: ${paymentRef})`,
+      action: `Requested refund of ${payoutRequest.amount} for order ${order.order_number || orderId} to ${payoutRequest.method} phone ${refundPhone} (${reason})`,
       targetModule: 'Refunds',
       ipAddress: getClientIp(req),
       businessId: req.user?.businessId,
-      metadata: { refundId: refund.id, orderId, amount: Number(amount), phone: refundPhone, reference: paymentRef },
+      metadata: { refundId: refund.id, orderId, amount: payoutRequest.amount, phone: refundPhone, payoutMethod: payoutRequest.method },
     })
     res.status(201).json({
       id: refund.id,
@@ -477,9 +506,13 @@ router.post('/refunds', ...managerOwnerWaiter, async (req, res) => {
       reason: refund.reason,
       status: refund.status,
       phone: refundPhone,
+      payoutMethod: refund.payout_method,
     })
   } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {})
     res.status(500).json({ error: error.message })
+  } finally {
+    client?.release()
   }
 })
 
@@ -491,23 +524,50 @@ router.post('/refunds/:id/approve', ...managerOnly, async (req, res) => {
     if (!['approved', 'rejected'].includes(action)) {
       return res.status(400).json({ error: 'Action must be "approved" or "rejected".' })
     }
-    const { rows } = await query(
-      `UPDATE refunds SET status = $1, approved_by = $2, updated_at = NOW()
-        WHERE id = $3 AND business_id = $4 AND branch_id = $5 RETURNING *`,
-      [action, req.user.id, id, scope.businessId, scope.branchId],
-    )
-    if (!rows.length) {
-      return res.status(404).json({ error: 'Refund not found.' })
+    let result
+    if (action === 'approved') {
+      result = await initiateOutboundPayout({
+        type: 'refund',
+        payoutId: id,
+        businessId: scope.businessId,
+        branchId: scope.branchId,
+        approverId: req.user.id,
+      })
+    } else {
+      const { rows } = await query(
+        `UPDATE refunds SET status = 'rejected', approved_by = $1, approved_at = NOW(), updated_at = NOW()
+          WHERE id = $2 AND business_id = $3 AND branch_id = $4 AND status = 'pending' RETURNING *`,
+        [req.user.id, id, scope.businessId, scope.branchId],
+      )
+      if (!rows.length) return res.status(404).json({ error: 'Pending refund not found.' })
+      result = rows[0]
     }
 await logAudit({
        userId: req.user.id,
        actorName: req.user.full_name || req.user.email,
-       action: `${action === 'approved' ? 'Approved' : 'Rejected'} refund ${id}`,
+       action: action === 'approved'
+         ? `Initiated mobile-money refund payout ${id}; status is ${result.status}`
+         : `Rejected refund ${id}`,
        targetModule: 'Refunds',
        ipAddress: getClientIp(req),
        businessId: req.user?.businessId,
      })
-    res.json(rows[0])
+    res.json(result)
+  } catch (error) {
+    res.status(500).json({ error: error.message })
+  }
+})
+
+router.post('/refunds/:id/status', ...managerOnly, async (req, res) => {
+  try {
+    const scope = await getBranchContext(req)
+    const result = await checkOutboundPayoutStatus({
+      type: 'refund',
+      payoutId: req.params.id,
+      businessId: scope.businessId,
+      branchId: scope.branchId,
+    })
+    res.json(result)
   } catch (error) {
     res.status(500).json({ error: error.message })
   }

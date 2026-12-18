@@ -543,6 +543,17 @@ export default function OrderTicket({
       )}
 
       <section className="ot-section ot-status-section">
+        <div className="ot-order-span" style={{ '--ot-end-color': orderStatusColors(status).solid }}>
+          <div className="ot-order-point is-start">
+            <span>{t('Start')}</span>
+            <time>{clock(arrived)}</time>
+          </div>
+          <span className={`ot-order-track${status === 'Paid' || status === 'Cancelled' ? ' is-complete' : ''}`} aria-hidden="true" />
+          <div className="ot-order-point is-end">
+            <span>{status === 'Paid' || status === 'Cancelled' ? t('End') : `${t('Current')}: ${statusLabel}`}</span>
+            <time>{clock(since || (customer ? order.statusSince || arrived : null))}</time>
+          </div>
+        </div>
         <fieldset className={`ot-steps${moves.size ? ' is-interactive' : ''}`} disabled={busy}>
           <legend className="ot-title">
             {t('Status')}

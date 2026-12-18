@@ -20,6 +20,12 @@ const PAYOUT_TYPES = {
     providerColumn: 'payout_method',
     completedStatus: 'completed',
   },
+  refund: {
+    table: 'refunds',
+    phoneColumn: 'recipient_phone',
+    providerColumn: 'payout_method',
+    completedStatus: 'approved',
+  },
 }
 
 function payoutResult(row) {
@@ -38,6 +44,10 @@ function payoutTable(type) {
   const config = PAYOUT_TYPES[type]
   if (!config) throw new Error('Unsupported payout type.')
   return config
+}
+
+function payoutName(type) {
+  return type === 'transfer' ? 'Transfer' : type === 'refund' ? 'Refund' : 'Withdrawal'
 }
 
 export function createOutboundPayoutRequest({ phone, amount, method }) {
@@ -61,7 +71,7 @@ export async function initiateOutboundPayout({ type, payoutId, businessId, branc
     [payoutId, businessId, branchId]
   )
   const payout = payoutRows[0]
-  if (!payout) throw new Error(`${type === 'transfer' ? 'Transfer' : 'Withdrawal'} not found.`)
+  if (!payout) throw new Error(`${payoutName(type)} not found.`)
   if (payout.status !== 'pending') throw new Error('This payout is no longer pending approval.')
   const validated = createOutboundPayoutRequest({
     phone: payout.phone,
@@ -140,7 +150,7 @@ export async function initiateOutboundPayout({ type, payoutId, businessId, branc
 export async function checkOutboundPayoutStatus({ type, payoutId, businessId, branchId }) {
   const config = payoutTable(type)
   const { rows } = await query(
-    `SELECT id, business_id, branch_id, ${config.phoneColumn} AS phone, amount,
+    `SELECT id, ${type === 'refund' ? 'order_id, ' : ''}business_id, branch_id, ${config.phoneColumn} AS phone, amount,
             ${config.providerColumn} AS payout_method, status, payout_reference,
             provider_txn_id, provider_status
      FROM ${config.table}
@@ -148,8 +158,13 @@ export async function checkOutboundPayoutStatus({ type, payoutId, businessId, br
     [payoutId, businessId, branchId]
   )
   const payout = rows[0]
-  if (!payout) throw new Error(`${type === 'transfer' ? 'Transfer' : 'Withdrawal'} not found.`)
-  if (payout.status !== 'processing') return payoutResult(payout)
+  if (!payout) throw new Error(`${payoutName(type)} not found.`)
+  if (payout.status !== 'processing') {
+    if (type === 'refund' && payout.status === 'approved' && payout.payout_reference) {
+      await recordCompletedRefundPayout(payout)
+    }
+    return payoutResult(payout)
+  }
 
   const result = await getMobileMoneyPayoutStatus({
     method: payout.payout_method,
@@ -159,18 +174,22 @@ export async function checkOutboundPayoutStatus({ type, payoutId, businessId, br
   })
   const successfulStatus = config.completedStatus
   if (result.status === 'completed') {
-    await query(
+    const completedFields = type === 'refund' ? 'id, order_id, business_id, branch_id, amount' : 'id'
+    const { rows: completed } = await query(
       `UPDATE ${config.table}
        SET status = $2, provider_status = $3, provider_payload = $4
-       WHERE id = $1 AND status = 'processing'`,
+       WHERE id = $1 AND status = 'processing'
+       RETURNING ${completedFields}`,
       [payoutId, successfulStatus, result.providerStatus, JSON.stringify(result.payload || {})]
     )
+    if (type === 'refund' && completed.length) await recordCompletedRefundPayout(completed[0])
   } else {
     const status = result.status === 'failed' ? 'failed' : 'processing'
     await query(
       `UPDATE ${config.table}
        SET status = $2, provider_status = $3, provider_payload = $4
-       WHERE id = $1 AND status = 'processing'`,
+       WHERE id = $1 AND status = 'processing'
+       RETURNING id`,
       [payoutId, status, result.providerStatus, JSON.stringify(result.payload || {})]
     )
   }
@@ -183,4 +202,15 @@ export async function checkOutboundPayoutStatus({ type, payoutId, businessId, br
     [payoutId, businessId, branchId]
   )
   return payoutResult(updated[0])
+}
+
+async function recordCompletedRefundPayout(refund) {
+  const paymentReference = `REFUND-${refund.id}`
+  await query(
+    `INSERT INTO payments (order_id, business_id, branch_id, received_by, method, amount, reference, paid_at)
+     SELECT $1, $2, $3, NULL, 'pos', $4, $5, NOW()
+     WHERE NOT EXISTS (SELECT 1 FROM payments WHERE reference = $5)
+     RETURNING id`,
+    [refund.order_id, refund.business_id, refund.branch_id, refund.amount, paymentReference]
+  )
 }

@@ -13367,6 +13367,39 @@ svg {
   border-left: 6px solid #94a3b8;
   background: var(--surface, #ffffff);
 }
+.waiter-pickup-table {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.waiter-pickup-table:hover { box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.2); }
+.waiter-pickup-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.waiter-pickup-heading h2 { margin: 0; font-size: 18px; }
+.waiter-refund-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.55);
+}
+.waiter-refund-dialog {
+  display: grid;
+  gap: 14px;
+  width: min(100%, 440px);
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--surface, #ffffff);
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25);
+}
+.waiter-refund-dialog h2, .waiter-refund-dialog p { margin: 0; }
+.waiter-refund-dialog label { display: grid; gap: 6px; font-weight: 600; }
+.waiter-refund-dialog input { width: 100%; }
+.waiter-refund-actions { display: flex; justify-content: flex-end; gap: 10px; }
 .my-table-card.is-mine { border-left-color: #0f766e; }
 .my-table-card.needs-scan { border-left-color: #c2410c; box-shadow: 0 0 0 2px rgba(194, 65, 12, 0.25); }
 .my-table-number { font-size: 20px; font-weight: 800; }

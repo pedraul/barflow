@@ -24,12 +24,14 @@ export default function ApproveRefunds() {
   useEffect(() => { load() }, [])
 
   const approve = async (id, order) => {
+    const request = items.find((item) => item.id === id)
+    if (!window.confirm(`${t('Send')} ${money(request?.amount)} ${t('to')} ${request?.phone || ''} (${request?.payoutMethod || ''})?`)) return
     try {
-      await api.approveRefund(id)
-      setMsg(`${t('Refund for order')} ${order || 'N/A'} ${t('approved.')}`)
+      const result = await api.approveRefund(id)
+      setMsg(`${t('Refund payout for order')} ${order || 'N/A'}: ${t(result.status)}${result.providerStatus ? ` (${result.providerStatus})` : ''}.`)
       load()
     } catch (e) {
-      setMsg(e.message || t('Approval failed.'))
+      setMsg(e.response?.data?.error || e.message || t('Approval failed.'))
     }
   }
 
@@ -39,7 +41,17 @@ export default function ApproveRefunds() {
       setMsg(`${t('Refund for order')} ${order || 'N/A'} ${t('rejected.')}`)
       load()
     } catch (e) {
-      setMsg(e.message || t('Rejection failed.'))
+      setMsg(e.response?.data?.error || e.message || t('Rejection failed.'))
+    }
+  }
+
+  const checkStatus = async (id, order) => {
+    try {
+      const result = await api.checkRefundPayoutStatus(id)
+      setMsg(`${t('Refund payout for order')} ${order || 'N/A'}: ${t(result.status)}${result.providerStatus ? ` (${result.providerStatus})` : ''}.`)
+      load()
+    } catch (e) {
+      setMsg(e.response?.data?.error || e.message || t('Unable to check payout status.'))
     }
   }
 
@@ -51,12 +63,15 @@ export default function ApproveRefunds() {
       <section className="user-section">
         {loading ? <p>{t('Loading…')}</p> : items.length ? (
           <div className="user-table-wrap"><table className="user-table">
-            <thead><tr><th>{t('Order')}</th><th>{t('Amount')}</th><th>{t('Reason')}</th><th>{t('Action')}</th></tr></thead>
+            <thead><tr><th>{t('Order')}</th><th>{t('Amount')}</th><th>{t('Recipient phone')}</th><th>{t('Provider')}</th><th>{t('Status')}</th><th>{t('Reason')}</th><th>{t('Action')}</th></tr></thead>
             <tbody>{items.map((r, i) => (
-              <tr key={r.id || i}><td>{r.order}</td><td>{money(r.amount)}</td><td>{r.reason}</td>
+              <tr key={r.id || i}><td>{r.order}</td><td>{money(r.amount)}</td><td>{r.phone || '—'}</td><td>{r.payoutMethod || '—'}</td><td>{r.status}</td><td>{r.reason}</td>
                 <td className="user-actions">
-                   <button type="button" className="pay-action" onClick={() => approve(r.id, r.order)}>{t('Approve')}</button>
-                   <button type="button" className="secondary-action" onClick={() => reject(r.id, r.order)} style={{ marginLeft: '8px' }}>{t('Reject')}</button>
+                   {r.status === 'pending' && <>
+                     <button type="button" className="pay-action" onClick={() => approve(r.id, r.order)}>{t('Approve & send')}</button>
+                     <button type="button" className="secondary-action" onClick={() => reject(r.id, r.order)} style={{ marginLeft: '8px' }}>{t('Reject')}</button>
+                   </>}
+                   {r.status === 'processing' && <button type="button" className="pay-action" onClick={() => checkStatus(r.id, r.order)}>{t('Check payout status')}</button>}
                 </td></tr>
             ))}</tbody>
           </table></div>

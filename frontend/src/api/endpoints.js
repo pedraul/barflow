@@ -672,6 +672,10 @@ export async function rejectRefund(id) {
   const { data } = await api.post(`/manager/refunds/${id}/approve`, { action: 'rejected' })
   return data
 }
+export async function checkRefundPayoutStatus(id) {
+  const { data } = await api.post(`/manager/refunds/${id}/status`)
+  return data
+}
 export async function createManagerRefund(payload) {
   const { data } = await api.post('/manager/refunds', payload)
   return data

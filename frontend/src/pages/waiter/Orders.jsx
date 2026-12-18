@@ -15,12 +15,19 @@ export default function WaiterOrders() {
   const now = useNow(1000)
   const [orders, setOrders] = useState([])
   const [readyOrders, setReadyOrders] = useState([])
+  const [myTables, setMyTables] = useState([])
+  const [selectedPickupTable, setSelectedPickupTable] = useState(null)
   const navigate = useNavigate()
   const location = useLocation()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [delivering, setDelivering] = useState(null)
   const [refunding, setRefunding] = useState(null)
+  const [refundOrder, setRefundOrder] = useState(null)
+  const [refundAmount, setRefundAmount] = useState('')
+  const [refundPhone, setRefundPhone] = useState('')
+  const [refundPayoutMethod, setRefundPayoutMethod] = useState('mtn_momo')
+  const [refundError, setRefundError] = useState('')
   const [refundMsg, setRefundMsg] = useState(null)
   const [activeTab, setActiveTab] = useState(location.state?.orderFilter || 'my')
   const { trackOrder } = useOrders()
@@ -29,11 +36,15 @@ export default function WaiterOrders() {
 
   const loadOrders = async () => {
     try {
-      const [kitchen, bar, operatorData] = await Promise.all([
+      const [kitchen, bar, operatorData, tableData] = await Promise.all([
         api.fetchKitchenOrders(user?.branchId),
         api.fetchBarOrders(user?.branchId),
         api.fetchOperatorOrders().catch(() => []),
+        api.fetchMyTables(),
       ])
+      const assignedTables = (tableData.tables || []).filter((table) => table.mine)
+      setMyTables(assignedTables)
+      const assignedTableNumbers = new Set(assignedTables.map((table) => String(table.tableNumber)))
       const combined = [...kitchen, ...bar, ...operatorData]
       const seen = new Map()
       for (const o of combined) {
@@ -49,7 +60,11 @@ export default function WaiterOrders() {
           readyFromStations.set(order.id, order)
         }
       }
-      setReadyOrders(Array.from(readyFromStations.values()).sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)))
+      setReadyOrders(
+        Array.from(readyFromStations.values())
+          .filter((order) => assignedTableNumbers.has(String(order.tableNumber ?? '')))
+          .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
+      )
       setError(null)
     } catch (err) {
       setError(err.message)
@@ -58,15 +73,12 @@ export default function WaiterOrders() {
     }
   }
 
-  const isUnpaidStatus = (status) => {
-    const normalized = String(status || '').trim().toLowerCase()
-    return normalized !== 'paid' && normalized !== 'cancelled'
-  }
-
   const myOrders = orders.filter((o) => o.waiterId === currentWaiterId)
   const myPaidOrders = myOrders.filter((o) => o.status === 'Paid')
-  const myActiveOrders = myOrders.filter((o) => isUnpaidStatus(o.status))
-  const displayOrders = activeTab === 'ready' ? readyOrders
+  const displayOrders = activeTab === 'ready'
+    ? selectedPickupTable == null
+      ? []
+      : readyOrders.filter((order) => String(order.tableNumber ?? '') === selectedPickupTable)
     : activeTab === 'paid' ? myPaidOrders
     : activeTab === 'my' ? myOrders
     : activeTab === 'open' ? myOrders.filter((order) => String(order.status || '').trim().toLowerCase() === 'open')
@@ -124,20 +136,38 @@ export default function WaiterOrders() {
     })
   }
 
-  const handleRefund = async (order) => {
-    if (!window.confirm(t("Refund") + " " + formatCurrency(order.total) + " " + t("for order") + " " + formatOrderNumber(order.orderNumber) + " " + t("back to the client's phone?"))) return
+  const openRefund = (order) => {
+    setRefundOrder(order)
+    setRefundAmount(String(order.total || ''))
+    setRefundPhone(order.customerPhone || '')
+    setRefundPayoutMethod('mtn_momo')
+    setRefundError('')
+  }
+
+  const handleRefund = async (event) => {
+    event.preventDefault()
+    const order = refundOrder
+    const amount = Number(refundAmount)
+    if (!order || !Number.isFinite(amount) || amount <= 0 || amount > Number(order.total) || !refundPhone.trim()) {
+      setRefundError(t('Enter a valid refund amount and recipient phone number.'))
+      return
+    }
     setRefunding(order.id)
+    setRefundError('')
     setRefundMsg(null)
     try {
-      await api.createManagerRefund({
+      const result = await api.createManagerRefund({
         orderId: order.id,
-        amount: order.total,
+        amount,
+        phone: refundPhone.trim(),
+        payoutMethod: refundPayoutMethod,
         reason: 'Refunded by waiter',
       })
-      setRefundMsg(t("Refund of") + " " + formatCurrency(order.total) + " " + t("for order") + " " + formatOrderNumber(order.orderNumber) + " " + t("sent back to the client's phone."))
+      setRefundMsg(`${t('Refund request for')} ${formatCurrency(amount)} ${t('for order')} ${formatOrderNumber(order.orderNumber)} ${t('sent for manager approval to')} ${result.phone || refundPhone.trim()}.`)
+      setRefundOrder(null)
       loadOrders()
     } catch (err) {
-      alert(t("Error refunding order:") + ' ' + t(err.message))
+      setRefundError(err.response?.data?.error || err.message)
     } finally {
       setRefunding(null)
     }
@@ -158,60 +188,137 @@ export default function WaiterOrders() {
 
       {loading && orders.length === 0 ? (
         <div className="emptyState" style={{ padding: '60px', textAlign: 'center', color: '#6c757d' }}>{t("Loading orders...")}</div>
-      ) : orders.length === 0 ? (
-        <div className="emptyState" style={{ padding: '60px', textAlign: 'center', color: '#6c757d' }}>
-          <h2 style={{ margin: '0 0 8px' }}>{t("No orders yet")}</h2>
-          <p>{t("Create a new order from the New Order page.")}</p>
-        </div>
       ) : (
         <>
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
             <button onClick={() => setActiveTab('my')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'my' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("My Orders (")}{myOrders.length})</button>
-            <button onClick={() => setActiveTab('ready')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'ready' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'}`}>{t("Ready order pickup (")}{readyOrders.length})</button>
+            <button onClick={() => { setActiveTab('ready'); setSelectedPickupTable(null) }} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'ready' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'}`}>{t("Ready order pickup (")}{readyOrders.length})</button>
             <button onClick={() => setActiveTab('open')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'open' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("Open / pending")}</button>
             <button onClick={() => setActiveTab('served')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'served' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("Served")}</button>
             <button onClick={() => setActiveTab('paid')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'paid' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("Paid by Operator (")}{myPaidOrders.length})</button>
           </div>
-          <div className="order-ticket-grid">
-          {displayOrders.map((order) => {
-            const canDeliver = order.status === 'Ready'
-            const isPaidByOperator = order.status === 'Paid' && order.waiterId === currentWaiterId
-            const isTableQr = order.source === 'qr' && order.tableNumber != null
-            return (
-              <OrderTicket
-                key={order.id}
-                order={order}
-                now={now}
-                onChanged={loadOrders}
-                onPay={payOrder}
-                tags={isPaidByOperator ? <span className="ot-tag">{t("Paid by Operator")}</span> : null}
-                actions={(canDeliver || order.status === 'Served' || order.status === 'Paid') ? (
-                  <>
-                    {canDeliver && (
-                      <TicketButton tone="success" onClick={() => handleDeliver(order.id)} disabled={delivering === order.id}>
-                        {delivering === order.id ? t("Delivering...") : t("✓ Pick up & deliver")}
-                      </TicketButton>
-                    )}
-                    {order.status === 'Served' && (
-                      <TicketButton
-                        tone={isTableQr ? 'teal' : 'primary'}
-                        title={isTableQr ? t("The customer's payment is confirmed when you scan their table's QR code.") : undefined}
-                        onClick={() => payOrder(order)}
-                      >{isTableQr ? t("Scan table to take payment") : t("Pay")}</TicketButton>
-                    )}
-                    {order.status === 'Paid' && (
-                      <TicketButton tone="danger" onClick={() => handleRefund(order)} disabled={refunding === order.id}>
-                        {refunding === order.id ? t("Refunding...") : t("↩ Refund")}
-                      </TicketButton>
-                    )}
-                  </>
-                ) : null}
-              />
-            )
-          })}
-          </div>
+          {activeTab === 'ready' && selectedPickupTable == null ? (
+            myTables.length ? (
+              <div className="my-tables-grid waiter-pickup-tables">
+                {myTables.map((table) => {
+                  const readyCount = readyOrders.filter((order) => String(order.tableNumber ?? '') === String(table.tableNumber)).length
+                  return (
+                    <button
+                      type="button"
+                      key={table.id}
+                      className="my-table-card is-mine waiter-pickup-table"
+                      onClick={() => setSelectedPickupTable(String(table.tableNumber))}
+                    >
+                      <span className="my-table-number">{t('Table')} {table.tableNumber}</span>
+                      <span className="my-table-stats">{readyCount} {t('ready order(s)')}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            ) : <p>{t('You have no tables assigned to you.')}</p>
+          ) : (
+            <>
+              {activeTab === 'ready' && (
+                <div className="waiter-pickup-heading">
+                  <button type="button" className="secondary-action" onClick={() => setSelectedPickupTable(null)}>{t('← All assigned tables')}</button>
+                  <h2>{t('Table')} {selectedPickupTable}</h2>
+                </div>
+              )}
+              {displayOrders.length ? (
+                <div className="order-ticket-grid">
+                  {displayOrders.map((order) => {
+                    const canDeliver = order.status === 'Ready'
+                    const isPaidByOperator = order.status === 'Paid' && order.waiterId === currentWaiterId
+                    const isTableQr = order.source === 'qr' && order.tableNumber != null
+                    return (
+                      <OrderTicket
+                        key={order.id}
+                        order={order}
+                        now={now}
+                        onChanged={loadOrders}
+                        onPay={payOrder}
+                        tags={isPaidByOperator ? <span className="ot-tag">{t("Paid by Operator")}</span> : null}
+                        actions={(canDeliver || order.status === 'Served' || order.status === 'Paid') ? (
+                          <>
+                            {canDeliver && (
+                              <TicketButton tone="success" onClick={() => handleDeliver(order.id)} disabled={delivering === order.id}>
+                                {delivering === order.id ? t("Delivering...") : t("✓ Mark as served")}
+                              </TicketButton>
+                            )}
+                            {order.status === 'Served' && (
+                              <TicketButton
+                                tone={isTableQr ? 'teal' : 'primary'}
+                                title={isTableQr ? t("The customer's payment is confirmed when you scan their table's QR code.") : undefined}
+                                onClick={() => payOrder(order)}
+                              >{isTableQr ? t("Scan table to take payment") : t("Pay")}</TicketButton>
+                            )}
+                            {order.status === 'Paid' && (
+                              <TicketButton tone="danger" onClick={() => openRefund(order)} disabled={refunding === order.id}>
+                                {refunding === order.id ? t("Refunding...") : t("↩ Refund")}
+                              </TicketButton>
+                            )}
+                          </>
+                        ) : null}
+                      />
+                    )
+                  })}
+                </div>
+              ) : (
+                <div className="emptyState" style={{ padding: '36px', textAlign: 'center', color: '#6c757d' }}>
+                  {activeTab === 'ready'
+                    ? <p>{t('No ready orders for this table.')}</p>
+                    : orders.length === 0
+                      ? <><h2 style={{ margin: '0 0 8px' }}>{t("No orders yet")}</h2><p>{t("Create a new order from the New Order page.")}</p></>
+                      : <p>{t('No orders to show.')}</p>}
+                </div>
+              )}
+            </>
+          )}
           </>
         )}
+
+      {refundOrder && (
+        <div className="waiter-refund-overlay">
+          <form className="waiter-refund-dialog" onSubmit={handleRefund} role="dialog" aria-modal="true" aria-labelledby="waiter-refund-title">
+            <h2 id="waiter-refund-title">{t('Refund order')} {formatOrderNumber(refundOrder.orderNumber)}</h2>
+            <p>{t('Choose the amount and the phone number for the refund.')}</p>
+            <label>
+              {t('Amount to refund')}
+              <input
+                type="number"
+                min="1"
+                max={Number(refundOrder.total)}
+                step="any"
+                required
+                value={refundAmount}
+                onChange={(event) => setRefundAmount(event.target.value)}
+              />
+            </label>
+            <label>
+              {t('Recipient phone number')}
+              <input
+                type="tel"
+                required
+                value={refundPhone}
+                onChange={(event) => setRefundPhone(event.target.value)}
+                placeholder={t('Enter phone number')}
+              />
+            </label>
+            <label>
+              {t('Mobile money provider')}
+              <select value={refundPayoutMethod} onChange={(event) => setRefundPayoutMethod(event.target.value)}>
+                <option value="mtn_momo">{t('MTN MoMo')}</option>
+                <option value="airtel_money">{t('Airtel Money')}</option>
+              </select>
+            </label>
+            {refundError && <p className="error-box" role="alert">{t(refundError)}</p>}
+            <div className="waiter-refund-actions">
+              <button type="button" className="secondary-action" onClick={() => setRefundOrder(null)} disabled={Boolean(refunding)}>{t('Cancel')}</button>
+              <button type="submit" className="pay-action" disabled={Boolean(refunding)}>{refunding ? t('Submitting...') : t('Submit refund request')}</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   )
 }
