@@ -34,6 +34,11 @@ android {
                 keyAlias signingProps['keyAlias']
                 keyPassword signingProps['keyPassword']
             }
+            // Every signature type, so every phone's installer (and file manager) accepts the
+            // file: v1 for older installers, v2/v3 for current Android. Same key either way.
+            enableV1Signing true
+            enableV2Signing true
+            enableV3Signing true
         }
     }
     buildTypes {
