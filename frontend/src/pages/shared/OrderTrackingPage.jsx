@@ -93,7 +93,7 @@ export default function OrderTrackingPage({ eyebrow = 'Orders' }) {
         <div>
           <p className="eyebrow">{t(eyebrow)}</p>
           <h1>{t('Order tracking')}</h1>
-          <p>{t('Every order in progress: who is working on it, when it arrived and how long it has been in its stage. View only — updates automatically.')}</p>
+          <p>{t('Every order in progress: who is working on it, when it arrived and how long it has been in its stage. Tap a step on an order to change its status. Updates automatically.')}</p>
         </div>
       </div>
 
@@ -158,7 +158,7 @@ export default function OrderTrackingPage({ eyebrow = 'Orders' }) {
               </h2>
               <div className="order-ticket-grid">
                 {list.map((o) => (
-                  <OrderTicket key={o.id} order={o} now={now} detailed showBranch={isOwner} />
+                  <OrderTicket key={o.id} order={o} now={now} detailed showBranch={isOwner} onChanged={load} branchId={isOwner ? branchId : undefined} />
                 ))}
               </div>
             </section>

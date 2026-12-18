@@ -47,7 +47,7 @@ export default function WaiterUnpaidOrders() {
   const now = useNow(1000)
   const navigate = useNavigate()
   const { user } = useAuth()
-  const { orders, loaded, error } = useOrders()
+  const { orders, loaded, error, refreshOrders } = useOrders()
   const waiterId = user?.id
 
   const unpaidOrders = useMemo(
@@ -99,6 +99,8 @@ export default function WaiterUnpaidOrders() {
               key={order.id}
               order={order}
               now={now}
+              onChanged={refreshOrders}
+              onPay={handlePay}
               details={[{ label: t("Total due"), value: money(order.total) }]}
               actions={(
                 <TicketButton tone={isTableQrOrder(order) ? 'teal' : 'primary'} onClick={() => handlePay(order)}>

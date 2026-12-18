@@ -24,6 +24,10 @@ export default function WaiterDashboard() {
   const now = useNow(1000)
   const navigate = useNavigate()
 
+  const loadWaiterOrders = () => api.fetchWaiterOrderHistory()
+    .then((data) => setWaiterOrders(data.orders || []))
+    .catch((error) => console.error('Unable to load waiter orders:', error))
+
   useEffect(() => {
     let active = true
     api.fetchWaiterOrderHistory()
@@ -115,6 +119,7 @@ export default function WaiterDashboard() {
                 key={order.id}
                 order={order}
                 now={now}
+                onChanged={loadReadyOrders}
                 actions={(
                   <TicketButton tone="success" onClick={() => handleDeliver(order)} disabled={deliveringId === order.id}>
                     {deliveringId === order.id ? t("Confirming…") : t("Pick up & deliver")}
@@ -167,7 +172,12 @@ export default function WaiterDashboard() {
         )}
       </div>
 
-      <OrderTicketModal order={openOrder} now={now} onClose={() => setOpenOrder(null)} />
+      <OrderTicketModal
+        order={openOrder ? (waiterOrders.find((o) => o.id === openOrder.id) || openOrder) : null}
+        now={now}
+        onClose={() => setOpenOrder(null)}
+        onChanged={() => Promise.all([loadWaiterOrders(), loadReadyOrders()])}
+      />
 
     </div>
   )

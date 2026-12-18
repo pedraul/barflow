@@ -123,7 +123,12 @@ export default function ManagerDashboard() {
         </div>
       </div>
 
-      <OrderTicketModal order={openOrder} onClose={() => setOpenOrder(null)} showBranch />
+      <OrderTicketModal
+        order={openOrder ? (orders.find((o) => o.id === openOrder.id) || openOrder) : null}
+        onClose={() => setOpenOrder(null)}
+        showBranch
+        onChanged={refreshOrders}
+      />
     </div>
   )
 }

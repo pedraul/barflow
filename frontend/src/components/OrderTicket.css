@@ -3,36 +3,37 @@
    inside <main> with !important; these selectors are more specific, so they win. */
 
 .order-ticket {
-  --ot-navy: #1f2a44;
+  --ot-navy: #1b2436;
   --ot-ink: #111827;
   --ot-text: #1f2937;
   --ot-muted: #6b7280;
   --ot-faint: #9ca3af;
-  --ot-line: #e7e3da;
+  --ot-line: #eceef2;
   --ot-paper: #ffffff;
-  --ot-tile: #f4f2ee;
-  --ot-green: #2f9e5b;
-  --ot-blue: #2f6fd6;
-  --ot-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --ot-soft: #f6f7f9;
+  --ot-green: #16a34a;
+  --ot-blue: #2563eb;
   container-type: inline-size;
   display: flex;
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border-radius: 22px;
+  border: 1px solid #e3e6eb;
+  border-radius: 16px;
   background: var(--ot-paper);
   color: var(--ot-text);
-  box-shadow: 0 5px 0 #dcd7cc, 0 10px 28px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 10px 24px -14px rgba(16, 24, 40, 0.25);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
   text-align: left;
 }
 .order-ticket * { box-sizing: border-box; }
+.order-ticket p { margin: 0; }
 
-/* Header */
+/* Header: table and status, then number · channel · waiter · customer */
 .order-ticket .ot-head {
-  display: grid;
-  gap: 10px;
-  padding: 18px 22px 16px;
+  padding: 13px 16px 12px;
+  border-top: 4px solid var(--ot-status);
   background: var(--ot-navy);
   color: #ffffff;
 }
@@ -41,32 +42,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  min-width: 0;
 }
-.order-ticket .ot-brand {
-  font-size: 26px !important;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  color: #ffffff;
-}
-.order-ticket .ot-source {
-  flex-shrink: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: #f4a340;
-  color: var(--ot-navy);
-  font-size: 12px !important;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.order-ticket .ot-number {
+.order-ticket .ot-table {
   margin: 0;
   min-width: 0;
   color: #ffffff;
-  font-size: 22px !important;
+  font-size: 21px !important;
   font-weight: 800;
+  letter-spacing: 0.02em;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -74,311 +57,187 @@
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 7px;
-  padding: 6px 14px;
+  gap: 6px;
+  padding: 5px 11px;
   border-radius: 999px;
   background: var(--ot-status);
   color: #ffffff;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
 }
-.order-ticket .ot-status-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #ffffff;
-}
+.order-ticket .ot-status-dot { width: 7px; height: 7px; border-radius: 999px; background: #ffffff; }
 .order-ticket:not(.is-finished) .ot-status-dot { animation: ot-pulse 1.6s ease-in-out infinite; }
-@keyframes ot-pulse { 50% { opacity: 0.35; } }
-.order-ticket .ot-table {
+@keyframes ot-pulse { 50% { opacity: 0.3; } }
+.order-ticket .ot-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 4px 12px;
-  padding: 8px 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  gap: 2px 0;
+  margin-top: 4px;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px !important;
 }
-.order-ticket .ot-table-name {
-  color: #ffffff;
-  font-size: 19px !important;
+.order-ticket .ot-meta span { font-size: 13px !important; }
+.order-ticket .ot-meta span + span::before { content: '·'; margin: 0 7px; opacity: 0.6; }
+.order-ticket .ot-meta span:first-child { color: #ffffff; font-weight: 700; }
+
+/* Time in the current status (big), arrival and total wait (side) */
+.order-ticket .ot-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--ot-status-tint);
+  border-bottom: 1px solid var(--ot-line);
+}
+.order-ticket .ot-time-main { display: flex; flex-direction: column; min-width: 0; }
+.order-ticket .ot-time-label {
+  color: var(--ot-status-text);
+  font-size: 11.5px !important;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
 }
-.order-ticket .ot-table-waiter {
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 12px !important;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-
-/* Sections */
-.order-ticket .ot-section {
-  padding: 16px 22px;
-  border-bottom: 1.5px dashed var(--ot-line);
-}
-.order-ticket .ot-section:last-of-type { border-bottom: 0; }
-.order-ticket .ot-title {
-  margin: 0 0 12px;
-  color: var(--ot-muted);
-  font-size: 12px !important;
+.order-ticket .ot-time-big {
+  color: var(--ot-status-text);
+  font-size: 30px !important;
   font-weight: 800;
-  letter-spacing: 0.12em;
-  line-height: 1.2;
-  text-transform: uppercase;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
-.order-ticket .ot-muted {
-  margin: 0;
-  color: var(--ot-faint);
-  font-size: 14px !important;
-}
-.order-ticket .ot-mono { font-family: var(--ot-mono); }
-
-/* Time */
-.order-ticket .ot-time-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.order-ticket .ot-time-tile {
+.order-ticket .ot-time-big.is-word { font-size: 22px !important; }
+.order-ticket .ot-time-sub { color: var(--ot-muted); font-size: 12.5px !important; }
+.order-ticket .ot-time-side {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--ot-tile);
+  align-items: flex-end;
+  gap: 2px;
+  text-align: right;
 }
-.order-ticket .ot-time-tile.is-state { background: var(--ot-status-tint); }
-.order-ticket .ot-time-label,
-.order-ticket .ot-time-sub {
-  color: var(--ot-muted);
-  font-size: 12.5px !important;
-  line-height: 1.3;
-}
-.order-ticket .ot-time-label b,
-.order-ticket .ot-time-sub b { color: var(--ot-text); font-weight: 700; }
-.order-ticket .ot-time-big {
-  color: var(--ot-navy);
-  font-family: var(--ot-mono);
-  font-size: 30px !important;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.order-ticket .ot-time-tile.is-state .ot-time-big { color: var(--ot-status-text); }
-.order-ticket .ot-time-big.is-word {
-  font-family: inherit;
-  font-size: 22px !important;
-  font-weight: 800;
-}
+.order-ticket .ot-time-side span { color: var(--ot-muted); font-size: 12.5px !important; white-space: nowrap; }
+.order-ticket .ot-time-side b { color: var(--ot-ink); font-weight: 700; }
 
-/* Order details */
-.order-ticket .ot-details {
-  display: grid;
-  grid-template-columns: minmax(84px, 38%) minmax(0, 1fr);
-  gap: 6px 12px;
-  margin: 0;
-}
-.order-ticket .ot-details dt {
-  color: var(--ot-muted);
-  font-size: 15px !important;
-}
-.order-ticket .ot-details dd {
-  margin: 0;
-  min-width: 0;
-  color: var(--ot-ink);
-  font-size: 15px !important;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-.order-ticket .ot-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-.order-ticket .ot-tag {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #dbeafe;
-  color: #1e40af;
-  font-size: 12px !important;
-  font-weight: 700;
-}
-
-/* Working on it */
-.order-ticket .ot-crew {
-  display: grid;
-  gap: 10px;
-  margin: 0;
+/* Sections */
+.order-ticket .ot-section { padding: 12px 16px; border-bottom: 1px solid var(--ot-line); }
+.order-ticket .ot-section:last-of-type { border-bottom: 0; }
+.order-ticket .ot-title {
+  margin: 0 0 8px;
   padding: 0;
-  list-style: none;
+  color: var(--ot-muted);
+  font-size: 11.5px !important;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.order-ticket .ot-crew li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
+.order-ticket .ot-hint { font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--ot-faint); font-size: 11.5px !important; }
+.order-ticket .ot-muted { color: var(--ot-faint); font-size: 14px !important; }
+
+/* Items */
+.order-ticket .ot-items { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.order-ticket .ot-item { display: flex; align-items: flex-start; gap: 10px; }
+.order-ticket .ot-item-img {
+  flex-shrink: 0; width: 40px; height: 40px; overflow: hidden; border-radius: 10px; background: var(--ot-soft);
 }
-.order-ticket .ot-avatar {
+.order-ticket .ot-item-img img { width: 100%; height: 100%; object-fit: cover; }
+.order-ticket .ot-qty {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 999px;
-  background: var(--ot-navy);
-  color: #ffffff;
-  font-size: 16px !important;
-  font-weight: 800;
-}
-.order-ticket .ot-crew-name {
-  color: var(--ot-ink);
-  font-size: 17px !important;
-  font-weight: 700;
-}
-.order-ticket .ot-crew-role {
-  color: var(--ot-muted);
-  font-size: 13px !important;
-}
-.order-ticket .order-work-info {
-  margin: 12px 0 0;
-  border: 0;
-  background: var(--ot-tile);
-}
-
-/* Items */
-.order-ticket .ot-items {
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.order-ticket .ot-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.order-ticket .ot-item-img {
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: var(--ot-tile);
-}
-.order-ticket .ot-item-img img { width: 100%; height: 100%; object-fit: cover; }
-.order-ticket .ot-item-qty {
-  flex: 0 0 34px;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: #eef1f6;
   color: var(--ot-navy);
-  font-family: var(--ot-mono);
-  font-size: 16px !important;
+  font-size: 14px !important;
   font-weight: 800;
 }
-.order-ticket .ot-item-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
+.order-ticket .ot-item-main { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; padding-top: 2px; }
 .order-ticket .ot-item-name {
   color: var(--ot-ink);
-  font-size: 17px !important;
+  font-size: 15.5px !important;
+  font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
-.order-ticket .ot-item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--ot-muted);
-  font-size: 12.5px !important;
-}
-.order-ticket .ot-item-meta span { font-size: 12.5px !important; }
-.order-ticket .ot-item-cat {
-  padding: 1px 7px;
-  border-radius: 6px;
-  background: #fffbeb;
+.order-ticket .ot-item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.order-ticket .ot-item-meta span { color: var(--ot-muted); font-size: 12px !important; }
+.order-ticket .ot-item-meta .ot-item-cat {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #fff7e6;
   color: #b45309;
   font-size: 10.5px !important;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 .order-ticket .ot-item-note {
   align-self: flex-start;
-  padding: 2px 10px;
-  border-radius: 8px;
-  background: #fdf0d5;
+  padding: 2px 9px;
+  border-radius: 7px;
+  background: #fef3c7;
   color: #92400e;
   font-size: 13px !important;
+  font-weight: 600;
 }
 .order-ticket .ot-item-price {
   flex-shrink: 0;
-  color: var(--ot-ink);
-  font-family: var(--ot-mono);
-  font-size: 16px !important;
+  padding-top: 3px;
+  color: var(--ot-text);
+  font-size: 14px !important;
+  font-weight: 600;
   white-space: nowrap;
 }
+.order-ticket .ot-item-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+/* Small text buttons (add / return items, all changes) */
+.order-ticket .ot-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px !important;
+  padding: 6px 12px !important;
+  border: 1px solid #d8dde6;
+  border-radius: 10px !important;
+  background: var(--ot-paper);
+  color: var(--ot-navy);
+  font-size: 13.5px !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+.order-ticket .ot-link-btn:hover { background: var(--ot-soft); border-color: #c5ccd8; }
+.order-ticket .ot-link-btn svg { flex-shrink: 0; }
 
 /* Payment */
-.order-ticket .ot-pay-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 3px 0;
-  color: var(--ot-text);
-  font-size: 16px !important;
-}
-.order-ticket .ot-pay-row > span { font-size: 16px !important; }
-.order-ticket .ot-pay-row .ot-mono { color: var(--ot-muted); }
-.order-ticket .ot-total {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 10px 0;
-  padding: 12px 18px;
-  border-radius: 12px;
-  background: var(--ot-navy);
-  color: #ffffff;
-}
-.order-ticket .ot-total span {
-  color: #ffffff;
-  font-size: 19px !important;
+.order-ticket .ot-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.order-ticket .ot-total-label {
+  color: var(--ot-muted);
+  font-size: 12px !important;
   font-weight: 800;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
-.order-ticket .ot-method-value {
-  display: inline-flex;
+.order-ticket .ot-total-value { color: var(--ot-ink); font-size: 22px !important; font-weight: 800; white-space: nowrap; }
+.order-ticket .ot-pay-line {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: 4px;
 }
-.order-ticket .ot-method-value b { color: var(--ot-ink); font-size: 16px !important; }
+.order-ticket .ot-pay-method { display: inline-flex; align-items: center; gap: 8px; }
+.order-ticket .ot-pay-method b { color: var(--ot-text); font-size: 14px !important; }
+.order-ticket .ot-pay-small { color: var(--ot-muted); font-size: 12px !important; }
 .order-ticket .ot-badge {
-  padding: 3px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
-  font-size: 12px !important;
+  font-size: 11px !important;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -389,91 +248,201 @@
 .order-ticket .ot-badge-red { background: #fee2e2; color: #b91c1c; }
 .order-ticket .ot-badge-grey { background: #f1f5f9; color: #475569; }
 
-/* Status steps */
-.order-ticket .ot-steps {
-  display: flex;
-  margin: 4px 0 14px;
-  padding: 0;
-  list-style: none;
+/* Who is working on it */
+.order-ticket .ot-crew { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.order-ticket .ot-crew-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.order-ticket .ot-crew-row.is-mine {
+  margin: -3px -6px;
+  padding: 3px 6px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.07);
 }
+.order-ticket .ot-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #475569;
+  color: #ffffff;
+  font-size: 12px !important;
+  font-weight: 800;
+}
+.order-ticket .ot-avatar-kitchen { background: #ea580c; }
+.order-ticket .ot-avatar-bar { background: #0284c7; }
+.order-ticket .ot-avatar-waiter { background: #7c3aed; }
+.order-ticket .ot-avatar-pay { background: #0f766e; }
+.order-ticket .ot-avatar.is-anon { background: transparent; color: var(--ot-faint); border: 2px dashed #cfd5df; }
+.order-ticket .ot-crew-text { flex: 1; min-width: 0; line-height: 1.3; }
+.order-ticket .ot-crew-text b { color: var(--ot-ink); font-size: 14px !important; font-weight: 700; }
+.order-ticket .ot-crew-text span { color: var(--ot-muted); font-size: 13px !important; }
+.order-ticket .ot-crew-right {
+  flex-shrink: 0;
+  color: var(--ot-muted);
+  font-size: 12.5px !important;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.order-ticket .ot-crew-row.is-active .ot-crew-right {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff4e5;
+  color: #b45309;
+}
+.order-ticket .ot-crew-row.is-wait .ot-crew-text span,
+.order-ticket .ot-crew-row.is-wait .ot-crew-right { color: #b45309; }
+.order-ticket .ot-crew-row.is-done .ot-crew-right { color: #15803d; }
+
+.order-ticket .ot-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 12px 0 0;
+}
+.order-ticket .ot-crew + .ot-details, .order-ticket .ot-note + .ot-details { margin-top: 12px; }
+.order-ticket .ot-section > .ot-details:first-child { margin-top: 0; }
+.order-ticket .ot-details div { min-width: 0; }
+.order-ticket .ot-details dt {
+  color: var(--ot-faint);
+  font-size: 11px !important;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.order-ticket .ot-details dd { margin: 1px 0 0; color: var(--ot-ink); font-size: 14px !important; font-weight: 600; overflow-wrap: anywhere; }
+.order-ticket .ot-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.order-ticket .ot-tag {
+  display: inline-flex; padding: 3px 10px; border-radius: 999px; background: #dbeafe; color: #1e40af;
+  font-size: 12px !important; font-weight: 700;
+}
+
+/* Status: the steps are radio buttons */
+.order-ticket .ot-status-section { background: #fafbfc; }
+.order-ticket .ot-steps { margin: 0; padding: 0; border: 0; min-width: 0; }
+.order-ticket .ot-steps-row { display: flex; margin-top: 2px; }
 .order-ticket .ot-step {
   position: relative;
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
+  padding: 2px 0 4px;
+  border-radius: 10px;
   text-align: center;
+  cursor: default;
 }
-/* The line from the previous step to this one: green once this step is reached. */
+.order-ticket .ot-step input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Line from the previous step: green once this step is reached. */
 .order-ticket .ot-step + .ot-step::before {
   content: '';
   position: absolute;
-  top: 15px;
+  top: 14px;
   right: 50%;
   width: 100%;
-  height: 4px;
-  background: var(--ot-line);
+  height: 3px;
+  background: #e2e6ec;
 }
 .order-ticket .ot-step.is-reached + .ot-step.is-reached::before { background: var(--ot-green); }
 .order-ticket .ot-step-dot {
   position: relative;
   z-index: 1;
-  width: 34px;
-  height: 34px;
-  margin-bottom: 4px;
-  border: 3px solid #d6d1c6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #cfd5df;
   border-radius: 999px;
   background: var(--ot-paper);
+  color: #ffffff;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-.order-ticket .ot-step.is-done .ot-step-dot {
-  border-color: var(--ot-green);
-  background: var(--ot-green);
-}
+.order-ticket .ot-step.is-reached .ot-step-dot { border-color: var(--ot-green); background: var(--ot-green); }
 .order-ticket .ot-step.is-current .ot-step-dot {
-  border-color: var(--ot-green);
-  background: radial-gradient(circle, var(--ot-green) 0 6px, var(--ot-paper) 7px);
+  border-color: var(--ot-status);
+  background: var(--ot-paper);
+  box-shadow: inset 0 0 0 5px var(--ot-paper), inset 0 0 0 12px var(--ot-status);
 }
+.order-ticket .ot-step.is-current.is-final .ot-step-dot { background: var(--ot-status); box-shadow: none; }
 .order-ticket .ot-step-label {
   max-width: 100%;
   overflow: hidden;
   color: var(--ot-faint);
-  font-size: 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .order-ticket .ot-step.is-reached .ot-step-label { color: var(--ot-text); }
 .order-ticket .ot-step.is-current .ot-step-label { color: var(--ot-ink); font-weight: 800; }
-.order-ticket .ot-step-time,
-.order-ticket .ot-step-took {
-  color: var(--ot-faint);
-  font-family: var(--ot-mono);
-  font-size: 12px !important;
-  line-height: 1.2;
+.order-ticket .ot-step-time { min-height: 14px; color: var(--ot-muted); font-size: 11px !important; line-height: 1.2; }
+/* Steps that can be chosen */
+.order-ticket .ot-step.can-pick { cursor: pointer; }
+.order-ticket .ot-step.can-pick:hover { background: #eef2f8; }
+.order-ticket .ot-step.can-pick:hover .ot-step-dot { transform: scale(1.12); }
+.order-ticket .ot-step.can-pick:not(.is-reached):not(.is-current) .ot-step-dot { border-color: #93a4bd; }
+.order-ticket .ot-step.can-pick:not(.is-reached):not(.is-current) .ot-step-label { color: var(--ot-text); }
+.order-ticket .ot-step:focus-within .ot-step-dot { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35); }
+.order-ticket .ot-step.is-current:focus-within .ot-step-dot {
+  box-shadow: inset 0 0 0 5px var(--ot-paper), inset 0 0 0 12px var(--ot-status), 0 0 0 3px rgba(37, 99, 235, 0.35);
 }
-.order-ticket .ot-step.is-reached .ot-step-time { color: var(--ot-text); }
-.order-ticket .ot-step-took { font-size: 11.5px !important; }
+.order-ticket .ot-steps:disabled .ot-step { opacity: 0.6; cursor: progress; }
+
+/* Confirm a move (back, skipping steps, paid) */
+.order-ticket .ot-confirm {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid #c7d6f5;
+  border-radius: 12px;
+  background: #f1f5fd;
+}
+.order-ticket .ot-confirm p { color: var(--ot-ink); font-size: 14.5px !important; font-weight: 700; }
+.order-ticket .ot-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.order-ticket .ot-confirm-actions .ot-btn { flex: 0 1 auto; }
+.order-ticket .ot-pay-choice { display: flex; gap: 8px; margin-top: 10px; }
+.order-ticket .ot-pay-choice label {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  border: 1.5px solid #cfd5df;
+  border-radius: 10px;
+  background: var(--ot-paper);
+  color: var(--ot-text);
+  font-size: 14px !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+.order-ticket .ot-pay-choice label.is-on { border-color: var(--ot-blue); background: #eaf1ff; color: #1d4ed8; }
+.order-ticket .ot-pay-choice input { accent-color: var(--ot-blue); }
 
 /* Buttons that move the order on */
-.order-ticket .ot-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 6px 0 4px;
-}
+.order-ticket .ot-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .order-ticket .ot-btn {
   display: inline-flex;
-  flex: 1 1 140px;
+  flex: 1 1 130px;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 52px !important;
-  padding: 10px 16px !important;
+  min-height: 46px !important;
+  padding: 9px 14px !important;
   border: 0;
-  border-radius: 14px !important;
+  border-radius: 12px !important;
   color: #ffffff;
-  font-size: 17px !important;
+  font-size: 15.5px !important;
   font-weight: 800;
   line-height: 1.2;
   text-align: center;
@@ -484,98 +453,75 @@
 .order-ticket .ot-btn:active:not(:disabled) { transform: translateY(1px); }
 .order-ticket .ot-btn:disabled { cursor: not-allowed; opacity: 0.55; }
 .order-ticket .ot-btn-primary { background: var(--ot-blue); }
-.order-ticket .ot-btn-success { background: #28a745; }
+.order-ticket .ot-btn-success { background: #16a34a; }
 .order-ticket .ot-btn-teal { background: #0f766e; }
 .order-ticket .ot-btn-warning { background: #f5b800; color: #1f2937; }
-.order-ticket .ot-btn-danger { background: #dc3545; }
+.order-ticket .ot-btn-danger { background: #dc2626; }
 .order-ticket .ot-btn-purple { background: #7c3aed; }
-.order-ticket .ot-btn-accent { background: var(--ot-accent, #fd7e14); }
+.order-ticket .ot-btn-accent { background: var(--ot-accent, #ea580c); }
 .order-ticket .ot-btn-ghost,
-.order-ticket .ot-btn-undo {
-  flex: 0 0 auto;
-  background: var(--ot-tile);
-  color: var(--ot-navy);
-}
-.order-ticket .ot-btn-outline {
-  background: var(--ot-paper);
-  color: var(--ot-navy);
-  box-shadow: inset 0 0 0 1.5px var(--ot-line);
-}
+.order-ticket .ot-btn-undo { flex: 0 0 auto; background: #eef1f6; color: var(--ot-navy); }
+.order-ticket .ot-btn-outline { background: var(--ot-paper); color: var(--ot-navy); box-shadow: inset 0 0 0 1.5px #d8dde6; }
 .order-ticket .ot-btn-sm {
   flex: 1 1 90px;
-  min-height: 40px !important;
-  padding: 8px 12px !important;
+  min-height: 38px !important;
+  padding: 7px 12px !important;
   border-radius: 10px !important;
   font-size: 14px !important;
 }
 .order-ticket .ot-btn * { font-size: inherit !important; color: inherit; }
 
 .order-ticket .ot-note {
-  margin: 8px 0 2px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  font-size: 15px !important;
+  margin-top: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 13.5px !important;
   font-weight: 700;
-  text-align: center;
+  line-height: 1.35;
 }
 .order-ticket .ot-note-info { background: #e8effc; color: #1e40af; }
 .order-ticket .ot-note-success { background: #dcfce7; color: #15803d; }
-.order-ticket .ot-note-warning { background: #fef3c7; color: #b45309; }
+.order-ticket .ot-note-warning { background: #fff4e5; color: #9a3412; }
 .order-ticket .ot-note-danger { background: #fee2e2; color: #b91c1c; }
 
-/* State changes */
-.order-ticket .ot-log {
-  display: grid;
-  gap: 4px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.order-ticket .ot-log li {
-  color: var(--ot-muted);
-  font-size: 14px !important;
-  line-height: 1.35;
-}
-.order-ticket .ot-log time {
-  color: var(--ot-muted);
-  font-family: var(--ot-mono);
-  font-size: 13px !important;
-}
-.order-ticket .order-history { margin-top: 12px; }
+/* Changes (latest first two, all on demand) */
+.order-ticket .ot-log { margin-top: 12px; }
+.order-ticket .ot-log ul { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.order-ticket .ot-log li { display: flex; gap: 8px; color: var(--ot-muted); font-size: 13px !important; line-height: 1.35; }
+.order-ticket .ot-log time { flex-shrink: 0; min-width: 44px; color: var(--ot-faint); font-size: 12.5px !important; font-weight: 700; }
+.order-ticket .ot-log li span { font-size: 13px !important; }
+.order-ticket .ot-log-toggle { margin-top: 6px; min-height: 30px !important; padding: 3px 10px !important; font-size: 12.5px !important; }
+.order-ticket .order-history { margin-top: 8px; }
 
 .order-ticket .ot-foot {
-  padding: 14px 22px 18px;
+  padding: 9px 16px 11px;
+  border-top: 1px dashed var(--ot-line);
   color: var(--ot-faint);
-  font-size: 13px !important;
+  font-size: 11.5px !important;
   text-align: center;
 }
 
-/* Narrow tickets (phone, crowded grids): tighter spacing, smaller steps. */
-@container (max-width: 380px) {
-  .order-ticket .ot-head,
-  .order-ticket .ot-section { padding-left: 16px; padding-right: 16px; }
-  .order-ticket .ot-brand { font-size: 22px !important; }
-  .order-ticket .ot-number { font-size: 19px !important; }
-  .order-ticket .ot-time-big { font-size: 25px !important; }
-  .order-ticket .ot-time-grid { gap: 8px; }
-  .order-ticket .ot-time-tile { padding: 10px; }
-  .order-ticket .ot-step-dot { width: 26px; height: 26px; }
-  .order-ticket .ot-step + .ot-step::before { top: 11px; height: 3px; }
-  .order-ticket .ot-step.is-current .ot-step-dot { background: radial-gradient(circle, var(--ot-green) 0 4px, var(--ot-paper) 5px); }
-  .order-ticket .ot-step-label { font-size: 11.5px !important; }
-  .order-ticket .ot-step-time,
-  .order-ticket .ot-step-took { font-size: 10.5px !important; }
-  .order-ticket .ot-item-name { font-size: 16px !important; }
-  .order-ticket .ot-total span { font-size: 17px !important; }
+/* Narrow tickets (phones, crowded boards) */
+@container (max-width: 360px) {
+  .order-ticket .ot-head, .order-ticket .ot-section, .order-ticket .ot-time { padding-left: 13px; padding-right: 13px; }
+  .order-ticket .ot-table { font-size: 19px !important; }
+  .order-ticket .ot-time-big { font-size: 26px !important; }
+  .order-ticket .ot-step-label { font-size: 11px !important; }
+  .order-ticket .ot-step-dot { width: 24px; height: 24px; }
+  .order-ticket .ot-step + .ot-step::before { top: 13px; }
+  .order-ticket .ot-details { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Grid of tickets (board screens). One column on phones. */
+/* Board of tickets. One column on phones. */
 .order-ticket-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
   align-items: start;
-  gap: 20px;
+  gap: 16px;
 }
+
+/* Add / return item windows opened from a ticket sit above a ticket window. */
+.ot-portal .modal-backdrop { z-index: 2600 !important; }
 
 /* A ticket over the page */
 .ot-modal {
@@ -589,22 +535,18 @@
   padding: 24px 12px;
   background: rgba(15, 23, 42, 0.55);
 }
-.ot-modal-body {
-  position: relative;
-  width: min(460px, 100%);
-  margin: auto 0;
-}
+.ot-modal-body { position: relative; width: min(460px, 100%); margin: auto 0; }
 .ot-modal-close {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 14px;
+  right: 12px;
   z-index: 2;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  min-height: 34px !important;
+  width: 32px;
+  height: 32px;
+  min-height: 32px !important;
   padding: 0 !important;
   border: 0;
   border-radius: 999px !important;
@@ -612,8 +554,8 @@
   color: #ffffff;
   cursor: pointer;
 }
-.ot-modal-close:hover { background: rgba(255, 255, 255, 0.28); }
-.ot-modal .order-ticket .ot-head { padding-right: 54px; }
+.ot-modal-close:hover { background: rgba(255, 255, 255, 0.3); }
+.ot-modal .order-ticket .ot-head-row { padding-right: 40px; }
 
 /* Dark theme */
 :root[data-theme='dark'] .order-ticket {
@@ -622,29 +564,34 @@
   --ot-text: #e2e8f0;
   --ot-muted: #94a3b8;
   --ot-faint: #64748b;
-  --ot-line: #334155;
+  --ot-line: #263247;
   --ot-paper: #111a2e;
-  --ot-tile: #1a2540;
-  box-shadow: 0 5px 0 #020617, 0 10px 28px rgba(0, 0, 0, 0.4);
+  --ot-soft: #172238;
+  border-color: #263247;
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.6);
 }
-:root[data-theme='dark'] .order-ticket .ot-time-big { color: #e2e8f0; }
-:root[data-theme='dark'] .order-ticket .ot-time-tile.is-state .ot-time-big { color: #f8fafc; }
-:root[data-theme='dark'] .order-ticket .ot-avatar { background: #334155; }
-:root[data-theme='dark'] .order-ticket .ot-total { background: #020617; }
-:root[data-theme='dark'] .order-ticket .ot-step-dot { border-color: #475569; }
+:root[data-theme='dark'] .order-ticket .ot-status-section { background: #0f1729; }
+:root[data-theme='dark'] .order-ticket .ot-qty { background: #1e2a44; color: #e2e8f0; }
+:root[data-theme='dark'] .order-ticket .ot-link-btn,
+:root[data-theme='dark'] .order-ticket .ot-btn-outline { border-color: #334155; color: #e2e8f0; box-shadow: inset 0 0 0 1.5px #334155; }
 :root[data-theme='dark'] .order-ticket .ot-btn-ghost,
-:root[data-theme='dark'] .order-ticket .ot-btn-undo,
-:root[data-theme='dark'] .order-ticket .ot-btn-outline { color: #e2e8f0; }
-:root[data-theme='dark'] .order-ticket .ot-item-qty { color: #e2e8f0; }
-:root[data-theme='dark'] .order-ticket .ot-item-note { background: #422006; color: #fcd34d; }
-:root[data-theme='dark'] .order-ticket .ot-item-cat { background: #422006; color: #fcd34d; }
-:root[data-theme='dark'] .order-ticket .ot-tag { background: #172554; color: #bfdbfe; }
+:root[data-theme='dark'] .order-ticket .ot-btn-undo { background: #1e2a44; color: #e2e8f0; }
+:root[data-theme='dark'] .order-ticket .ot-step-dot { border-color: #475569; }
+:root[data-theme='dark'] .order-ticket .ot-step + .ot-step::before { background: #334155; }
+:root[data-theme='dark'] .order-ticket .ot-step.can-pick:hover { background: #172238; }
+:root[data-theme='dark'] .order-ticket .ot-item-note,
+:root[data-theme='dark'] .order-ticket .ot-item-meta .ot-item-cat { background: #422006; color: #fcd34d; }
+:root[data-theme='dark'] .order-ticket .ot-confirm { background: #142240; border-color: #1e3a8a; }
+:root[data-theme='dark'] .order-ticket .ot-pay-choice label { border-color: #334155; }
+:root[data-theme='dark'] .order-ticket .ot-pay-choice label.is-on { background: #172554; color: #bfdbfe; }
 :root[data-theme='dark'] .order-ticket .ot-badge-green,
 :root[data-theme='dark'] .order-ticket .ot-note-success { background: #052e16; color: #86efac; }
 :root[data-theme='dark'] .order-ticket .ot-badge-amber,
-:root[data-theme='dark'] .order-ticket .ot-note-warning { background: #422006; color: #fcd34d; }
+:root[data-theme='dark'] .order-ticket .ot-note-warning,
+:root[data-theme='dark'] .order-ticket .ot-crew-row.is-active .ot-crew-right { background: #422006; color: #fcd34d; }
 :root[data-theme='dark'] .order-ticket .ot-badge-red,
 :root[data-theme='dark'] .order-ticket .ot-note-danger { background: #450a0a; color: #fca5a5; }
 :root[data-theme='dark'] .order-ticket .ot-badge-grey { background: #1e293b; color: #cbd5e1; }
-:root[data-theme='dark'] .order-ticket .ot-note-info { background: #172554; color: #bfdbfe; }
-:root[data-theme='dark'] .order-ticket .order-work-info { background: var(--ot-tile); }
+:root[data-theme='dark'] .order-ticket .ot-note-info,
+:root[data-theme='dark'] .order-ticket .ot-tag { background: #172554; color: #bfdbfe; }
+:root[data-theme='dark'] .order-ticket .ot-crew-row.is-mine { background: rgba(96, 165, 250, 0.12); }

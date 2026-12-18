@@ -428,9 +428,10 @@ export async function restockOrderItems({ orderId, items, reason, req, businessI
   }
   const order = orderResult.rows[0]
 
-  const modifiableStatuses = ['open']
+  // Same rule as adding items: until the order is ready.
+  const modifiableStatuses = ['open', 'preparing', 'pending', 'waiting for preparation']
   if (!modifiableStatuses.includes(String(order.status || '').trim().toLowerCase())) {
-    const err = new Error(`Order cannot be modified because it is already ${order.status}`)
+    const err = new Error(`Items can only be returned before the order is ready (it is ${order.status}).`)
     err.statusCode = 400
     throw err
   }

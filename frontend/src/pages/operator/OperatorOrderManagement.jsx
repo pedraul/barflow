@@ -370,6 +370,7 @@ export default function OperatorOrderManagement() {
           <OrderTicketModal
             order={shownOrder}
             onClose={() => setSelectedOrder(null)}
+            onChanged={load}
             actions={(statusKey === 'open' || statusKey === 'ready' || ['ready', 'served', 'paid'].includes(statusKey)) ? (
               <>
                 {statusKey === 'open' && (

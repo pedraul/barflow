@@ -12,6 +12,7 @@ import {
 } from '../services/orderWork.js'
 import { needsWaiterConfirmation, tableRegisteredSql } from '../services/paymentService.js'
 import { orderLabel } from '../services/orderHistory.js'
+import { branchScopeForOrder } from './helpers.js'
 
 const router = Router()
 
@@ -273,7 +274,7 @@ router.post('/orders/:id/mark-paid', authMiddleware, async (req, res) => {
 
   let client
   try {
-    const scope = await getBranchContext(req)
+    const scope = await branchScopeForOrder(req, id)
     client = await pool.connect()
     await client.query('BEGIN')
     const result = await client.query(

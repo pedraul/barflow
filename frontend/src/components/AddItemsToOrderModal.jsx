@@ -15,9 +15,11 @@ export default function AddItemsToOrderModal({ order, onClose, onSuccess }) {
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
+  // The menu of the order's own branch (product ids differ between branches).
+  const branchId = order?.branchId || user?.branchId || undefined
   useEffect(() => {
-    fetchMenu('1', user?.businessId).then(setMenu).catch(() => setMenu({ categories: [] }))
-  }, [user?.businessId])
+    fetchMenu('1', user?.businessId, branchId).then(setMenu).catch(() => setMenu({ categories: [] }))
+  }, [user?.businessId, branchId])
 
 const allCategories = useMemo(() => menu?.categories || [], [menu])
   const categories = useMemo(() => {
@@ -59,7 +61,8 @@ const allCategories = useMemo(() => menu?.categories || [], [menu])
   const hasAdditions = Object.values(additions).some((qty) => qty > 0)
   const additionsCount = Object.values(additions).reduce((a, b) => a + b, 0)
   const totalAdditions = Object.entries(additions).reduce((sum, [id, qty]) => {
-    const product = allItems.find((p) => p.id === Number(id))
+    // Product ids are text (UUIDs): compare as text.
+    const product = allItems.find((p) => String(p.id) === String(id))
     return sum + (product ? product.price * qty : 0)
   }, 0)
 

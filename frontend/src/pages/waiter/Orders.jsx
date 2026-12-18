@@ -5,8 +5,6 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import * as api from '../../api/endpoints'
 import { useOrders } from '../../context/OrdersContext'
 import { useAuth } from '../../context/AuthContext'
-import OrderRestockModal from '../../components/OrderRestockModal'
-import AddItemsToOrderModal from '../../components/AddItemsToOrderModal'
 import { useLiveRefresh } from '../../live/liveUpdates'
 import { useNow } from '../../utils/orderWork'
 
@@ -22,8 +20,6 @@ export default function WaiterOrders() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [delivering, setDelivering] = useState(null)
-  const [restockOrder, setRestockOrder] = useState(null)
-  const [addItemsOrder, setAddItemsOrder] = useState(null)
   const [refunding, setRefunding] = useState(null)
   const [refundMsg, setRefundMsg] = useState(null)
   const [activeTab, setActiveTab] = useState(location.state?.orderFilter || 'my')
@@ -106,6 +102,28 @@ export default function WaiterOrders() {
     }
   }
 
+  // Paying from a ticket: a customer's QR order at a table is paid by scanning that table
+  // (their phone shows the payment confirmed only after the scan); others go to checkout.
+  const payOrder = (order) => {
+    if (order.source === 'qr' && order.tableNumber != null) {
+      navigate(`/waiter/tables?scan=1&expect=${encodeURIComponent(order.tableNumber)}`)
+      return
+    }
+    navigate('/payment', {
+      state: {
+        order: {
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          tableNumber: order.tableNumber,
+          total: order.total,
+          items: order.items,
+          status: order.status,
+        },
+        returnTo: '/waiter/orders',
+      },
+    })
+  }
+
   const handleRefund = async (order) => {
     if (!window.confirm(t("Refund") + " " + formatCurrency(order.total) + " " + t("for order") + " " + formatOrderNumber(order.orderNumber) + " " + t("back to the client's phone?"))) return
     setRefunding(order.id)
@@ -156,9 +174,6 @@ export default function WaiterOrders() {
           </div>
           <div className="order-ticket-grid">
           {displayOrders.map((order) => {
-            const normalizedStatus = String(order.status || '').trim().toLowerCase()
-            const canReturnItems = normalizedStatus === 'open'
-            const canAddItems = ['open', 'preparing', 'pending', 'waiting for preparation'].includes(normalizedStatus)
             const canDeliver = order.status === 'Ready'
             const isPaidByOperator = order.status === 'Paid' && order.waiterId === currentWaiterId
             const isTableQr = order.source === 'qr' && order.tableNumber != null
@@ -167,44 +182,22 @@ export default function WaiterOrders() {
                 key={order.id}
                 order={order}
                 now={now}
+                onChanged={loadOrders}
+                onPay={payOrder}
                 tags={isPaidByOperator ? <span className="ot-tag">{t("Paid by Operator")}</span> : null}
-                actions={(canReturnItems || canAddItems || canDeliver || order.status === 'Served' || order.status === 'Paid') ? (
+                actions={(canDeliver || order.status === 'Served' || order.status === 'Paid') ? (
                   <>
-                    {canReturnItems && (
-                      <TicketButton tone="warning" className="ot-btn-sm" onClick={() => setRestockOrder(order)}>{t("Return Items")}</TicketButton>
-                    )}
-                    {canAddItems && (
-                      <TicketButton tone="primary" className="ot-btn-sm" onClick={() => setAddItemsOrder(order)}>{t("Add Items")}</TicketButton>
-                    )}
                     {canDeliver && (
                       <TicketButton tone="success" onClick={() => handleDeliver(order.id)} disabled={delivering === order.id}>
                         {delivering === order.id ? t("Delivering...") : t("✓ Pick up & deliver")}
                       </TicketButton>
                     )}
-                    {order.status === 'Served' && isTableQr && (
+                    {order.status === 'Served' && (
                       <TicketButton
-                        tone="teal"
-                        title={t("The customer's payment is confirmed when you scan their table's QR code.")}
-                        onClick={() => navigate(`/waiter/tables?scan=1&expect=${encodeURIComponent(order.tableNumber)}`)}
-                      >{t("Scan table to take payment")}</TicketButton>
-                    )}
-                    {order.status === 'Served' && !isTableQr && (
-                      <TicketButton
-                        tone="primary"
-                        onClick={() => navigate('/payment', {
-                          state: {
-                            order: {
-                              orderId: order.id,
-                              orderNumber: order.orderNumber,
-                              tableNumber: order.tableNumber,
-                              total: order.total,
-                              items: order.items,
-                              status: order.status,
-                            },
-                            returnTo: '/waiter/orders',
-                          },
-                        })}
-                      >{t("Pay")}</TicketButton>
+                        tone={isTableQr ? 'teal' : 'primary'}
+                        title={isTableQr ? t("The customer's payment is confirmed when you scan their table's QR code.") : undefined}
+                        onClick={() => payOrder(order)}
+                      >{isTableQr ? t("Scan table to take payment") : t("Pay")}</TicketButton>
                     )}
                     {order.status === 'Paid' && (
                       <TicketButton tone="danger" onClick={() => handleRefund(order)} disabled={refunding === order.id}>
@@ -219,28 +212,6 @@ export default function WaiterOrders() {
           </div>
           </>
         )}
-
-      {restockOrder && (
-        <OrderRestockModal
-          order={restockOrder}
-          onClose={() => setRestockOrder(null)}
-          onSuccess={() => {
-            setRestockOrder(null)
-            loadOrders()
-          }}
-        />
-      )}
-
-      {addItemsOrder && (
-        <AddItemsToOrderModal
-          order={addItemsOrder}
-          onClose={() => setAddItemsOrder(null)}
-          onSuccess={() => {
-            setAddItemsOrder(null)
-            loadOrders()
-          }}
-        />
-      )}
     </div>
   )
 }

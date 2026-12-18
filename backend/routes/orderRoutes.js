@@ -1,6 +1,6 @@
 import { Router } from 'express'
-import { query } from '../config/database.js'
-import { mapOrder } from './helpers.js'
+import { pool, query } from '../config/database.js'
+import { branchScopeForOrder, mapOrder } from './helpers.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
 import { createOrderCore, restockOrderItems, addItemsToOrder } from '../services/orderService.js'
 import authMiddleware from '../middleware/authMiddleware.js'
@@ -179,7 +179,7 @@ router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), asyn
               ${tableRegisteredSql('o')} AS table_registered,
               ${orderWorkSql('o')} AS work,
               (
-                SELECT COALESCE(json_agg(json_build_object('name', p.name, 'quantity', oi.quantity, 'category', p.category,
+                SELECT COALESCE(json_agg(json_build_object('productId', oi.product_id, 'name', p.name, 'quantity', oi.quantity, 'category', p.category,
                   'price', oi.unit_price, 'lineTotal', oi.line_total)), '[]')
                 FROM order_items oi JOIN products p ON p.id = oi.product_id
                 WHERE oi.order_id = o.id
@@ -225,6 +225,7 @@ router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), asyn
         paymentConfirmedAt: toIso(o.payment_confirmed_at),
         paymentConfirmedBy: o.payment_confirmed_by_name || '',
         items: (o.items || []).map((item) => ({
+          productId: item.productId,
           name: item.name,
           quantity: Number(item.quantity),
           category: item.category || '',
@@ -619,6 +620,134 @@ router.post('/', authMiddleware, async (req, res) => {
   }
 })
 
+// The order's flow before payment. Paid and Cancelled are final here: payment has its own
+// endpoints (operator mark-paid, the waiter's table scan) and a paid order is refunded instead.
+const STATUS_FLOW = ['Open', 'Preparing', 'Ready', 'Served']
+const STATUS_NAMES = { Open: 'New', Preparing: 'Preparing', Ready: 'Ready', Served: 'Served' }
+// Who may move an order between which statuses ('all' = any status in the flow, either way).
+// Kitchen and bar use their own screens (start / ready / undo), which track each station.
+const STATUS_MOVERS = {
+  owner: 'all',
+  manager: 'all',
+  operator: 'all',
+  waiter: ['Ready', 'Served'],
+}
+
+/**
+ * PATCH /api/orders/:id/status   body: { status: 'Open' | 'Preparing' | 'Ready' | 'Served' }
+ * Moves an order to any step of its flow, forward or back, keeping the work log right:
+ * back to New removes the preparation; back to Preparing reopens the stations' last part;
+ * back to Ready removes the delivery; Ready closes open preparation; Served records who
+ * delivered it. Every change is written to the order's history with who made it.
+ */
+router.patch('/:id/status', (req, res, next) => (isOrderId(req.params.id) ? next() : next('route')), authMiddleware, async (req, res) => {
+  const target = String(req.body?.status || '').trim()
+  const role = String(req.user?.role || '').toLowerCase()
+  if (!STATUS_FLOW.includes(target)) {
+    return res.status(400).json({ error: 'Status must be New, Preparing, Ready or Served. Use the payment buttons to mark an order paid.' })
+  }
+  const allowed = STATUS_MOVERS[role]
+  if (!allowed) {
+    return res.status(403).json({ error: ['kitchen', 'bar'].includes(role)
+      ? 'Use the kitchen or bar screen to start, finish or undo your part of an order.'
+      : 'Your role cannot change the status of orders.' })
+  }
+
+  let client = null
+  try {
+    const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
+    client = await pool.connect()
+    await client.query('BEGIN')
+    const { rows } = await client.query(
+      `SELECT id, order_number, status FROM orders
+       WHERE id = $1 AND business_id = $2 AND ($3::uuid IS NULL OR branch_id = $3)
+       FOR UPDATE`,
+      [req.params.id, scope.businessId, scope.branchId]
+    )
+    const order = rows[0]
+    if (!order) {
+      await client.query('ROLLBACK')
+      return res.status(404).json({ error: 'Order not found in your branch.' })
+    }
+    const from = order.status
+    if (!STATUS_FLOW.includes(from)) {
+      await client.query('ROLLBACK')
+      return res.status(409).json({ error: `Order ${order.order_number} is ${from}: its status can no longer be changed.` })
+    }
+    if (from === target) {
+      await client.query('ROLLBACK')
+      return res.json({ id: order.id, status: from, unchanged: true })
+    }
+    if (allowed !== 'all' && !(allowed.includes(from) && allowed.includes(target))) {
+      await client.query('ROLLBACK')
+      return res.status(403).json({ error: `Your role cannot move an order from ${STATUS_NAMES[from]} to ${STATUS_NAMES[target]}.` })
+    }
+
+    const actor = actorOf(req)
+    const who = actor.userName || 'staff'
+    const fromIdx = STATUS_FLOW.indexOf(from)
+    const toIdx = STATUS_FLOW.indexOf(target)
+    if (toIdx > fromIdx) {
+      // Forward: Ready closes the preparation still open; Served records the delivery.
+      if (fromIdx < 2 && toIdx >= 2) {
+        await client.query(
+          `UPDATE order_work_log SET ended_at = GREATEST(started_at, NOW())
+           WHERE order_id = $1 AND stage = 'preparing' AND ended_at IS NULL`,
+          [order.id]
+        )
+      }
+      if (toIdx === 3) await logServed(client, { orderId: order.id, actor, note: 'Delivered' })
+    } else {
+      // Back: undo what the later steps recorded.
+      if (fromIdx === 3) {
+        await client.query(`DELETE FROM order_work_log WHERE order_id = $1 AND stage = 'serving'`, [order.id])
+      }
+      if (fromIdx >= 2 && toIdx === 1) {
+        // Each station's last part is open again.
+        await client.query(
+          `UPDATE order_work_log SET ended_at = NULL
+           WHERE id IN (
+             SELECT DISTINCT ON (station) id FROM order_work_log
+             WHERE order_id = $1 AND stage = 'preparing'
+             ORDER BY station, started_at DESC, created_at DESC
+           )`,
+          [order.id]
+        )
+      }
+      if (toIdx === 0) {
+        await client.query(`DELETE FROM order_work_log WHERE order_id = $1 AND stage = 'preparing'`, [order.id])
+      }
+    }
+    await client.query('UPDATE orders SET status = $2 WHERE id = $1', [order.id, target])
+    await recordOrderEvent(client, {
+      orderId: order.id,
+      status: target,
+      by: who,
+      note: target === 'Served' && toIdx > fromIdx
+        ? `Delivered by ${who}`
+        : `Status changed from ${STATUS_NAMES[from]} to ${STATUS_NAMES[target]} by ${who}`,
+    })
+    await client.query('COMMIT')
+
+    await logAudit({
+      userId: req.user?.id,
+      actorName: who,
+      action: `Changed ${await orderLabel(order.id)} from ${STATUS_NAMES[from]} to ${STATUS_NAMES[target]}`,
+      targetModule: 'Orders',
+      ipAddress: getClientIp(req),
+      businessId: req.user?.businessId,
+      metadata: { orderId: order.id, from, to: target },
+    })
+
+    res.json({ id: order.id, status: target, from })
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {})
+    res.status(error.statusCode || 500).json({ error: error.message })
+  } finally {
+    client?.release()
+  }
+})
+
 router.patch('/:id', authMiddleware, async (req, res) => {
   const { status } = req.body
   try {
@@ -674,7 +803,7 @@ router.post('/:id/add-items', authMiddleware, async (req, res) => {
   }
 
   try {
-    const scope = await getBranchContext(req)
+    const scope = await branchScopeForOrder(req, id)
     const result = await addItemsToOrder({
       orderId: id,
       items,
@@ -694,7 +823,7 @@ router.post('/:id/add-items', authMiddleware, async (req, res) => {
 
     res.json(result)
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    res.status(error.statusCode || 500).json({ error: error.message })
   }
 })
 
@@ -716,7 +845,7 @@ router.patch('/:id/restock', authMiddleware, async (req, res) => {
   }
 
   try {
-    const scope = await getBranchContext(req)
+    const scope = await branchScopeForOrder(req, id)
     const result = await restockOrderItems({
       orderId: id,
       items,
@@ -737,7 +866,7 @@ router.patch('/:id/restock', authMiddleware, async (req, res) => {
 
     res.json({ id, ...result })
   } catch (error) {
-    res.status(500).json({ error: error.message })
+    res.status(error.statusCode || 500).json({ error: error.message })
   }
 })
 

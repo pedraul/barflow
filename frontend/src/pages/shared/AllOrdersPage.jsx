@@ -187,7 +187,7 @@ export default function AllOrdersPage({ eyebrow = 'Orders' }) {
       ) : (
         <div className="order-ticket-grid">
           {visible.map((o) => (
-            <OrderTicket key={o.id} order={o} now={now} />
+            <OrderTicket key={o.id} order={o} now={now} onChanged={load} />
           ))}
         </div>
       )}

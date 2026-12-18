@@ -1,6 +1,7 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderTicket from '../../components/OrderTicket'
 import React, { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import * as api from '../../api/endpoints'
 import { useAuth } from '../../context/AuthContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
@@ -11,6 +12,20 @@ export default function WaiterOrderHistory() {
   useLiveRefresh(() => loadHistory())
   const { t } = usePreferences()
   const now = useNow(1000)
+  const navigate = useNavigate()
+  // Paying from a ticket: a table QR order is paid by scanning the table; others at checkout.
+  const payOrder = (order) => {
+    if (order.source === 'qr' && order.tableNumber != null) {
+      navigate(`/waiter/tables?scan=1&expect=${encodeURIComponent(order.tableNumber)}`)
+      return
+    }
+    navigate('/payment', {
+      state: {
+        order: { orderId: order.id, orderNumber: order.orderNumber, tableNumber: order.tableNumber, total: order.total, items: order.items, status: order.status },
+        returnTo: '/waiter/order-history',
+      },
+    })
+  }
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -138,7 +153,7 @@ export default function WaiterOrderHistory() {
       ) : (
         <div className="order-ticket-grid">
           {orders.map((order) => (
-            <OrderTicket key={order.id} order={order} now={now} footer={formatDate(order.createdAt)} />
+            <OrderTicket key={order.id} order={order} now={now} footer={formatDate(order.createdAt)} onChanged={loadHistory} onPay={payOrder} />
           ))}
         </div>
       )}

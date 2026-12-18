@@ -138,6 +138,8 @@ export default function StationDisplay({
       showImage={showImage}
       actions={actions}
       note={note}
+      branchId={branchId}
+      onChanged={loadOrders}
     />
   )
 
