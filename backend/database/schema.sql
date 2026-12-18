@@ -733,13 +733,21 @@ CREATE TABLE public.refunds (
     order_id uuid NOT NULL,
     amount numeric(14,2) NOT NULL,
     reason text NOT NULL,
+    recipient_phone text,
+    payout_method character varying(32),
+    payout_reference character varying(128),
+    provider_txn_id character varying(128),
+    provider_status character varying(64),
+    provider_payload jsonb,
+    payout_requested_at timestamp with time zone,
     status text DEFAULT 'pending'::text NOT NULL,
     approved_by uuid,
+    approved_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     branch_id uuid,
     CONSTRAINT refunds_amount_check CHECK ((amount >= (0)::numeric)),
-    CONSTRAINT refunds_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))
+    CONSTRAINT refunds_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'processing'::text, 'approved'::text, 'rejected'::text, 'failed'::text])))
 );
 
 

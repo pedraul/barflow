@@ -145,7 +145,7 @@ router.get('/refunds', ...accountantOnly, async (req, res) => {
     const fromIso = from && !Number.isNaN(new Date(from).getTime()) ? new Date(from).toISOString() : null
     const toIso = to && !Number.isNaN(new Date(`${to}T23:59:59`).getTime()) ? new Date(`${to}T23:59:59`).toISOString() : null
     const { rows } = await query(
-      `SELECT r.id, r.amount, r.reason, r.status, r.approved_by, r.created_at, o.order_number
+      `SELECT r.id, r.amount, r.reason, r.status, r.approved_by, r.recipient_phone, r.payout_method, r.created_at, o.order_number
        FROM refunds r
        LEFT JOIN orders o ON o.id = r.order_id
        WHERE r.business_id = $1 AND ($2::uuid IS NULL OR r.branch_id = $2::uuid)
@@ -161,6 +161,8 @@ router.get('/refunds', ...accountantOnly, async (req, res) => {
         amount: Number(r.amount),
         reason: r.reason,
         status: r.status,
+        phone: r.recipient_phone || '',
+        payoutMethod: r.payout_method || '',
         approvedBy: r.approved_by,
         date: new Date(r.created_at).toLocaleString(),
       }))

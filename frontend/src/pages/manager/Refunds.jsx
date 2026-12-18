@@ -11,7 +11,7 @@ export default function Refunds() {
   const { t } = usePreferences()
   const [orders, setOrders] = useState([])
   const [refunds, setRefunds] = useState([])
-  const [form, setForm] = useState({ orderId: '', amount: '', reason: '' })
+  const [form, setForm] = useState({ orderId: '', amount: '', reason: '', phone: '', payoutMethod: 'mtn_momo' })
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
@@ -47,8 +47,8 @@ export default function Refunds() {
     setMsg(null)
     setError(null)
 
-    if (!form.orderId || !form.amount || !form.reason.trim()) {
-      setError(t('Order, amount, and reason are required.'))
+    if (!form.orderId || !form.amount || !form.reason.trim() || !form.phone.trim()) {
+      setError(t('Order, amount, reason, and recipient phone are required.'))
       return
     }
     const amount = Number(form.amount)
@@ -62,13 +62,15 @@ export default function Refunds() {
       await api.createManagerRefund({
         orderId: form.orderId,
         amount,
+        phone: form.phone.trim(),
+        payoutMethod: form.payoutMethod,
         reason: form.reason.trim(),
       })
-      setMsg(`${t('Refund of')} ${money(amount)} ${t('issued successfully.')}`)
-      setForm({ orderId: '', amount: '', reason: '' })
+      setMsg(`${t('Refund request for')} ${money(amount)} ${t('submitted for manager approval.')}`)
+      setForm({ orderId: '', amount: '', reason: '', phone: '', payoutMethod: 'mtn_momo' })
       load()
     } catch (err) {
-      setError(err.message || t('Refund failed.'))
+      setError(err.response?.data?.error || err.message || t('Refund failed.'))
     } finally {
       setSending(false)
     }
@@ -102,7 +104,12 @@ export default function Refunds() {
               value={form.orderId}
               onChange={(e) => {
                 const order = orders.find((o) => o.id === e.target.value)
-                setForm({ ...form, orderId: e.target.value, amount: order ? String(order.total || '') : form.amount })
+                setForm({
+                  ...form,
+                  orderId: e.target.value,
+                  amount: order ? String(order.total || '') : form.amount,
+                  phone: order?.customerPhone || form.phone,
+                })
               }}
               required
             >
@@ -141,6 +148,26 @@ export default function Refunds() {
               required
             />
           </label>
+          <label>
+            {t('Recipient phone number')}
+            <input
+              type="tel"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              required
+            />
+          </label>
+          <label>
+            {t('Mobile money provider')}
+            <select
+              value={form.payoutMethod}
+              onChange={(e) => setForm({ ...form, payoutMethod: e.target.value })}
+              required
+            >
+              <option value="mtn_momo">{t('MTN MoMo')}</option>
+              <option value="airtel_money">{t('Airtel Money')}</option>
+            </select>
+          </label>
 
           {error && <div className="error-box" style={{ color: '#cc0000' }}>{error}</div>}
           {msg && <div className="success-box" style={{ color: '#2d6a4f' }}>{msg}</div>}
@@ -164,6 +191,8 @@ export default function Refunds() {
                 <tr>
                   <th>{t('Order')}</th>
                   <th>{t('Amount')}</th>
+                  <th>{t('Recipient phone')}</th>
+                  <th>{t('Provider')}</th>
                   <th>{t('Reason')}</th>
                   <th>{t('Status')}</th>
                   <th>{t('Date')}</th>
@@ -174,6 +203,8 @@ export default function Refunds() {
                   <tr key={r.id || i}>
                     <td>{r.order || '—'}</td>
                     <td>{money(r.amount)}</td>
+                    <td>{r.phone || '—'}</td>
+                    <td>{r.payoutMethod === 'mtn_momo' ? t('MTN MoMo') : r.payoutMethod === 'airtel_money' ? t('Airtel Money') : '—'}</td>
                     <td>{r.reason || '—'}</td>
                     <td>
                       <span className={r.status === 'approved' ? 'user-active' : r.status === 'rejected' ? 'user-inactive' : 'user-pending'}>

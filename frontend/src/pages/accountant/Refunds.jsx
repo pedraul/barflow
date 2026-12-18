@@ -62,6 +62,8 @@ export default function Refunds() {
                 <tr>
                   <th>{t('Order')}</th>
                   <th style={{ textAlign: 'right' }}>{t('Amount')}</th>
+                  <th>{t('Recipient phone')}</th>
+                  <th>{t('Provider')}</th>
                   <th>{t('Reason')}</th>
                   <th>{t('Status')}</th>
                   <th style={{ textAlign: 'right' }}>{t('Date')}</th>
@@ -72,6 +74,8 @@ export default function Refunds() {
                   <tr key={r.id}>
                     <td className="obw-strong">{r.orderNumber || String(r.id).slice(0, 8)}</td>
                     <td style={{ textAlign: 'right', fontWeight: 600, color: '#ef4444' }}>{money(r.amount)}</td>
+                    <td>{r.phone || '—'}</td>
+                    <td>{r.payoutMethod || '—'}</td>
                     <td>{r.reason || '—'}</td>
                     <td>
                       <span className={r.status === 'approved' ? 'user-active' : r.status === 'rejected' ? 'user-inactive' : 'user-pending'}>
