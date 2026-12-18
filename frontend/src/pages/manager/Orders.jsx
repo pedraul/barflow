@@ -8,7 +8,7 @@ import { orderTableText, orderWaiterText } from '../../components/OrderTableHead
 import { useLiveRefresh } from '../../live/liveUpdates'
 import Modal from '../../components/Modal'
 import OrderHistory from '../../components/OrderHistory'
-import { OrderTicketModal, TicketButton } from '../../components/OrderTicket'
+import { OrderTicketModal } from '../../components/OrderTicket'
 import { formatClock, lastEntry } from '../../utils/orderWork'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
@@ -271,12 +271,10 @@ export default function ManagerOrders() {
       </section>
 
       <OrderTicketModal
-        order={viewOrder}
+        order={viewOrder ? (orders.find((o) => o.id === viewOrder.id) || viewOrder) : null}
         onClose={() => setViewOrder(null)}
         showBranch
-        actions={viewOrder && ['Open', 'Preparing'].includes(viewOrder.status) ? (
-          <TicketButton tone="outline" onClick={() => { setRestockOrder(viewOrder); setViewOrder(null) }}>{t('Return Items')}</TicketButton>
-        ) : null}
+        onChanged={load}
       />
 
       {historyOrder && (

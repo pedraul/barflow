@@ -5,7 +5,7 @@ import * as api from '../../api/endpoints'
 import { getOrderLocation } from '../../utils/orderDisplay'
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
-import { OrderTicketModal, TicketButton } from '../../components/OrderTicket'
+import { OrderTicketModal } from '../../components/OrderTicket'
 import { useLiveRefresh } from '../../live/liveUpdates'
 
 const money = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
@@ -172,15 +172,16 @@ export default function OwnerWaiterOrders() {
         )}
       </section>
       <OrderTicketModal
-        order={viewOrder && {
-          ...viewOrder,
-          source: viewOrder.source || 'waiter',
-          waiterName: viewOrder.waiterName || waiters.find((waiter) => waiter.id === selectedWaiter)?.name || '',
-        }}
+        order={viewOrder && (() => {
+          const fresh = orders.find((o) => o.id === viewOrder.id) || viewOrder
+          return {
+            ...fresh,
+            source: fresh.source || 'waiter',
+            waiterName: fresh.waiterName || waiters.find((waiter) => waiter.id === selectedWaiter)?.name || '',
+          }
+        })()}
         onClose={() => setViewOrder(null)}
-        actions={viewOrder && ['Open', 'Preparing'].includes(viewOrder.status) ? (
-          <TicketButton tone="outline" onClick={() => { setRestockOrder(viewOrder); setViewOrder(null) }}>{t('Return Items')}</TicketButton>
-        ) : null}
+        onChanged={() => selectedWaiter && loadOrders(selectedWaiter)}
       />
       {restockOrder && (
         <OrderRestockModal

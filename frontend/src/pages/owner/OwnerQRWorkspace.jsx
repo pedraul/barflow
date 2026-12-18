@@ -154,7 +154,7 @@ export default function OwnerQRWorkspace() {
           <div className="mt-6">
             {orders.filter((o) => o.id === expandedId).map((o) => (
               <div key={o.id} style={{ maxWidth: 480 }}>
-                <OrderTicket order={o}>
+                <OrderTicket order={o} onChanged={load}>
                   <h4 className="ot-title" style={{ marginTop: 16 }}>{t('Lifecycle')}</h4>
                   <ol className="m-0 pl-5 text-sm text-slate-500">
                     {(history[o.id] && history[o.id].length > 0)

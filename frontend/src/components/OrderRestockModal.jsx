@@ -73,7 +73,7 @@ export default function OrderRestockModal({ order, onClose, onSuccess }) {
         onClose()
       }, 800)
     } catch (err) {
-      setFeedback({ type: 'error', text: err.message || t('Failed to restock.') })
+      setFeedback({ type: 'error', text: t(err.response?.data?.error || err.message || 'Failed to restock.') })
     } finally {
       setSubmitting(false)
     }

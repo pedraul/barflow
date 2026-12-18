@@ -601,6 +601,13 @@ export async function markAsReady(id, branchId, station = 'kitchen') {
   return data
 }
 
+// Moves an order to New, Preparing, Ready or Served (forward or back) — owner, manager,
+// operator; waiters between Ready and Served.
+export async function changeOrderStatus(id, status, branchId) {
+  const { data } = await api.patch(`/orders/${id}/status`, { status }, branchId && branchId !== 'all' ? { params: { branchId } } : undefined)
+  return data
+}
+
 // Takes back the station's last step (start preparing / mark as ready) on an order.
 export async function undoStationStep(id, branchId, station = 'kitchen') {
   const { data } = await api.patch(`/${station === 'bar' ? 'bar' : 'kitchen'}/orders/${id}/undo`, { station }, branchId ? { params: { branchId } } : undefined)

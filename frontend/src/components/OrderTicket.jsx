@@ -1,61 +1,54 @@
-import React, { useEffect } from 'react'
-import { X } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Check, ChevronDown, ChevronUp, PackagePlus, Undo2, X } from 'lucide-react'
 import { usePreferences } from '../context/PreferencesContext'
+import { useAuth } from '../context/AuthContext'
+import * as api from '../api/endpoints'
 import { orderCardStyle, orderStatusColors } from '../utils/orderStatus'
 import { getOrderLocation } from '../utils/orderDisplay'
-import { orderTableText, orderWaiterText } from './OrderTableHeading'
-import OrderWorkInfo from './OrderWorkInfo'
 import OrderHistory from './OrderHistory'
+import AddItemsToOrderModal from './AddItemsToOrderModal'
+import OrderRestockModal from './OrderRestockModal'
 import {
-  STATION_LABELS, formatTimer, stepTimes, toTime, useNow, workOf, workerName,
+  STATION_LABELS, formatDuration, formatTimer, orderStations, readyAt, stationState, stationWork, stepTimes, toTime,
+  useNow, workDuration, workOf, workerName,
 } from '../utils/orderWork'
 import './OrderTicket.css'
 
 /**
  * One order, shown the same way on every screen (kitchen, bar, waiter, operator, manager, owner,
- * accountant, customer): a ticket with the order's times, details, who is working on it, the
- * items, the payment, the status steps with the buttons that move it on, and the list of its
- * state changes. Pages pass their own buttons as `actions`; nothing here changes an order.
+ * accountant, customer). Top to bottom: table and status; time in the current status; items;
+ * total and payment; who is working on it; the status steps; the screen's buttons; the
+ * changes made to it and who made them.
+ *
+ * Give `onChanged` (reload the list) to let staff change the order from the ticket: the status
+ * steps become radio buttons (each role only gets the moves it may make), and staff who take
+ * orders can add or return items until the order is ready. Without it the ticket is view-only.
+ * `station` ('kitchen' | 'bar'): the station screen showing it (its moves go through that
+ * station). `onPay(order)`: what choosing Paid does on this screen (default: cash or card).
  */
 
-const STAFF_STEPS = [
-  { key: 'Open', label: 'New' },
-  { key: 'Preparing', label: 'Preparing' },
-  { key: 'Ready', label: 'Ready' },
-  { key: 'Served', label: 'Served' },
-  { key: 'Paid', label: 'Paid' },
-]
-// The customer's steps (a paid order stays on its last step reached: `order.progress`).
-const CUSTOMER_STEPS = [
-  { key: 'Open', label: 'Received' },
-  { key: 'Preparing', label: 'Preparing' },
-  { key: 'Ready', label: 'Ready' },
-  { key: 'Served', label: 'Served' },
-]
+const FLOW = ['Open', 'Preparing', 'Ready', 'Served', 'Paid']
+const STEP_LABELS = { Open: 'New', Preparing: 'Preparing', Ready: 'Ready', Served: 'Served', Paid: 'Paid' }
+const CUSTOMER_FLOW = ['Open', 'Preparing', 'Ready', 'Served']
+const CUSTOMER_LABELS = { ...STEP_LABELS, Open: 'Received' }
 
-const SOURCES = {
-  qr: { pill: 'From QR menu', channel: 'QR menu / app' },
-  waiter: { pill: 'From waiter', channel: 'Waiter' },
-}
-
+const SOURCES = { qr: 'QR menu', waiter: 'Waiter' }
 const METHODS = {
-  cash: 'Cash',
-  card: 'Card',
-  pos: 'Card (POS)',
-  qr: 'QR payment',
-  mobile_money: 'Mobile money',
-  momo: 'MoMo',
-  mtn_momo: 'MTN MoMo',
-  airtel_money: 'Airtel Money',
-  bank: 'Bank transfer',
+  cash: 'Cash', card: 'Card', pos: 'Card (POS)', qr: 'QR payment', mobile_money: 'Mobile money',
+  momo: 'MoMo', mtn_momo: 'MTN MoMo', airtel_money: 'Airtel Money', bank: 'Bank transfer',
 }
+// Roles that take orders: they may add or return items, and change the status.
+const MANAGERS = ['owner', 'manager', 'operator']
+const ITEM_EDITORS = [...MANAGERS, 'waiter']
+const EDITABLE_ITEMS = ['Open', 'Preparing']
 
 const money = (value) => `${Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 0 })} RWF`
 const orderNo = (n) => String(n ?? '').padStart(3, '0')
 const lineTotal = (item) => Number(item.lineTotal || (Number(item.price) || 0) * (Number(item.quantity) || 0) || 0)
 const hasPrice = (item) => item.lineTotal != null || item.price != null
+const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
 
-/** { time: '14:43', date: '' } — date only when it is not today. */
 function clockParts(value) {
   const time = toTime(value)
   if (time == null) return { time: '—', date: '' }
@@ -70,14 +63,9 @@ const clock = (value) => {
   return date ? `${date}, ${time}` : time
 }
 
-const initials = (name) => String(name || '?').trim().split(/\s+/).slice(0, 2).map((p) => p[0]).join('').toUpperCase() || '?'
-
 function stationText(station) {
   const s = String(station || '').toLowerCase()
-  if (s === 'both') return 'Kitchen + Bar'
-  if (s === 'kitchen') return 'Kitchen'
-  if (s === 'bar') return 'Bar'
-  return ''
+  return s === 'both' ? 'Kitchen + Bar' : s === 'kitchen' ? 'Kitchen' : s === 'bar' ? 'Bar' : ''
 }
 
 function methodText(method, t) {
@@ -87,70 +75,54 @@ function methodText(method, t) {
 }
 
 function paymentBadge(order) {
-  const status = order.status
-  const state = order.paymentState
+  const { status, paymentState: state } = order
   if (status === 'Cancelled') return { label: 'Cancelled', tone: 'red' }
-  if (status === 'Paid' && (state === 'awaiting_waiter' || state === 'cash_pending')) return { label: 'Paid — awaiting confirmation', tone: 'amber' }
+  if (status === 'Paid' && ['awaiting_waiter', 'cash_pending'].includes(state)) return { label: 'Paid — awaiting confirmation', tone: 'amber' }
   if (status === 'Paid') return { label: 'Paid', tone: 'green' }
   if (state === 'cash_pending') return { label: 'Cash pending', tone: 'amber' }
   if (state === 'provider_pending') return { label: 'Payment in progress', tone: 'amber' }
   return { label: 'Unpaid', tone: 'grey' }
 }
 
-/** Is the order still moving (live timers) or done? */
+/** Is the order still moving (live timers), or done? */
 function isActive(order, station) {
-  const status = order.status
-  if (status === 'Cancelled') return false
-  if (status !== 'Paid') return true
+  if (order.status === 'Cancelled') return false
+  if (order.status !== 'Paid') return true
   if (['awaiting_waiter', 'cash_pending'].includes(order.paymentState)) return true
   // On a kitchen / bar screen a paid order is still waiting to be picked up.
   return Boolean(station) && !workOf(order).some((w) => w.stage === 'serving')
 }
 
-/** The status steps: reached or not, when, and how long the order stayed there. */
-function buildSteps(order, now, active, customer) {
-  const defs = customer ? CUSTOMER_STEPS : STAFF_STEPS
-  const status = order.status
+/** The steps: reached or not, and when. A paid order may have skipped some (paid first). */
+function buildSteps(order, customer) {
   if (customer) {
-    const progress = order.progress || status
-    const current = progress === 'Paid' ? defs.length - 1 : Math.max(0, defs.findIndex((s) => s.key === progress))
-    return {
-      current,
-      steps: defs.map((step, i) => ({ ...step, reached: i <= current, at: i === 0 ? order.arrivedAt || order.createdAt : null })),
-    }
+    const progress = order.progress || order.status
+    const current = progress === 'Paid' ? CUSTOMER_FLOW.length - 1 : Math.max(0, CUSTOMER_FLOW.indexOf(progress))
+    return { current, steps: CUSTOMER_FLOW.map((key, i) => ({ key, reached: i <= current, at: null })) }
   }
+  const status = order.status
   const times = stepTimes(order)
-  const work = workOf(order)
-  const hasWork = work.length > 0
-  const statusIdx = defs.findIndex((s) => s.key === status)
-  const steps = defs.map((step, i) => {
-    let reached = Boolean(times[step.key]) || i <= statusIdx
-    // A paid order may have skipped steps (paid before it was served): the work log says.
-    if (status === 'Paid' && hasWork && step.key !== 'Paid' && step.key !== 'Open') reached = Boolean(times[step.key])
-    return { ...step, reached, at: reached ? times[step.key] : null }
+  const hasWork = workOf(order).length > 0
+  const current = FLOW.indexOf(status)
+  const steps = FLOW.map((key, i) => {
+    let reached = Boolean(times[key]) || i <= current
+    if (status === 'Paid' && hasWork && key !== 'Paid' && key !== 'Open') reached = Boolean(times[key])
+    return { key, reached, at: reached ? times[key] : null }
   })
-  // Served means it was ready and prepared before (Paid can come first, so it does not count).
+  // Served means it was prepared and ready before (Paid can come first, so it does not count).
   for (let i = steps.length - 2; i > 0; i -= 1) {
     if (steps[i + 1].key !== 'Paid' && steps[i + 1].reached) steps[i].reached = true
   }
-  steps.forEach((step, i) => {
-    if (!step.reached || !step.at) return
-    const next = steps.slice(i + 1).find((s) => s.reached && s.at)
-    if (next) step.took = toTime(next.at) - toTime(step.at)
-    else if (i === statusIdx && active) step.took = now - toTime(step.at)
-  })
-  return { current: statusIdx, steps }
+  return { current, steps }
 }
 
-/** Every state change, oldest first: when, what, and who (from the work log). */
+/** Every change, oldest first: when, what, and who (from the work log). */
 function stateChanges(order, t, channel) {
   const work = workOf(order)
   const events = []
   const add = (at, text) => { if (toTime(at) != null) events.push({ at, text }) }
   const taken = work.find((w) => w.stage === 'taken')
-  add(order.arrivedAt, taken
-    ? `${t('New')} — ${t('taken by')} ${workerName(taken, t)}`
-    : `${t('New')} — ${t('received from')} ${t(channel)}`)
+  add(order.arrivedAt, taken ? `${t('New')} — ${t('taken by')} ${workerName(taken, t)}` : `${t('New')} — ${t('received from')} ${t(channel)}`)
   for (const w of work) {
     const who = workerName(w, t)
     if (w.stage === 'assigned') add(w.startedAt, `${t('Given to table waiter')} ${who}`)
@@ -161,18 +133,16 @@ function stateChanges(order, t, channel) {
     }
     if (w.stage === 'serving' && w.endedAt) add(w.endedAt, `${t('Served')} — ${t('delivered by')} ${who}`)
     if (w.stage === 'payment') {
-      const instant = w.endedAt && toTime(w.endedAt) === toTime(w.startedAt)
-      if (instant) add(w.startedAt, `${t('Paid')} — ${t('received by')} ${who}`)
+      if (w.endedAt && toTime(w.endedAt) === toTime(w.startedAt)) add(w.startedAt, `${t('Paid')} — ${t('received by')} ${who}`)
       else {
         add(w.startedAt, t('Paid'))
         if (w.endedAt) add(w.endedAt, `${t('Payment confirmed by')} ${who}`)
       }
     }
   }
-  // Steps the work log does not cover (older orders, operator changes): the status time.
   const times = stepTimes(order)
-  const status = order.status
   const has = (stage, ended = false) => work.some((w) => w.stage === stage && (!ended || w.endedAt))
+  const status = order.status
   if (status === 'Preparing' && !has('preparing')) add(times.Preparing, t('Preparing'))
   if (status === 'Ready' && !has('preparing', true)) add(times.Ready, t('Ready'))
   if (status === 'Served' && !has('serving')) add(times.Served, t('Served'))
@@ -181,22 +151,84 @@ function stateChanges(order, t, channel) {
   return events.sort((a, b) => toTime(a.at) - toTime(b.at))
 }
 
-/** Who is on the order right now (open work), else everyone who worked on it. */
-function people(order, t) {
-  const work = workOf(order).filter((w) => w.userName)
-  const open = work.filter((w) => !w.endedAt && ['preparing', 'serving', 'payment'].includes(w.stage))
-  const list = open.length ? open : work.filter((w) => w.stage !== 'assigned')
-  const seen = new Map()
-  for (const w of list) {
-    const what = w.stage === 'preparing' ? t(STATION_LABELS[w.station] || 'Preparing')
-      : w.stage === 'serving' ? t('Delivery')
-        : w.stage === 'payment' ? t('Payment')
-          : w.stage === 'taken' ? t('Took the order') : ''
-    const key = w.userName
-    if (!seen.has(key)) seen.set(key, { name: w.userName, roles: [] })
-    if (what && !seen.get(key).roles.includes(what)) seen.get(key).roles.push(what)
+/**
+ * Who is on the order and what they did, one line each, plus the notes about what it is
+ * waiting for (pickup, payment). Covers what the order's work log records.
+ */
+function crewAndNotes(order, now, t, station, customer) {
+  const rows = []
+  const notes = []
+  if (customer) return { rows, notes }
+  const work = workOf(order)
+  const status = order.status
+  const arrived = toTime(order.arrivedAt)
+  for (const w of work) {
+    if (w.stage === 'taken') rows.push({ key: `t-${w.id || w.startedAt}`, kind: 'waiter', name: workerName(w, t), text: t('Took the order'), right: clock(w.startedAt) })
+    if (w.stage === 'assigned') rows.push({ key: `a-${w.id || w.startedAt}`, kind: 'waiter', name: workerName(w, t), text: t('Table waiter'), right: '' })
   }
-  return { working: open.length > 0, list: [...seen.values()] }
+  if (status !== 'Cancelled') {
+    for (const s of orderStations(order)) {
+      const label = t(STATION_LABELS[s])
+      const state = stationState(order, s)
+      const entry = stationWork(order, s)
+      const mine = station === s
+      if (state === 'preparing') {
+        rows.push(entry
+          ? { key: `p-${s}`, kind: s, name: workerName(entry, t), text: `${label} · ${t('preparing')}`, right: formatTimer(workDuration(entry, now)), tone: 'active', mine }
+          : { key: `p-${s}`, kind: s, name: label, anon: true, text: t('preparing'), right: '', tone: 'active', mine })
+      } else if (state === 'done' && entry) {
+        rows.push({ key: `p-${s}`, kind: s, name: workerName(entry, t), text: `${label} · ${t('ready in')} ${formatDuration(workDuration(entry, now))}`, right: clock(entry.endedAt), tone: 'done', mine })
+      } else if (state === 'new' && ['Open', 'Preparing'].includes(status)) {
+        rows.push({ key: `p-${s}`, kind: s, name: label, anon: true, text: t('not started'), right: arrived != null ? `${t('waiting')} ${formatTimer(now - arrived)}` : '', tone: 'wait', mine })
+      }
+    }
+  }
+  for (const w of work) {
+    if (w.stage === 'serving' && w.endedAt) {
+      rows.push({ key: `s-${w.id || w.endedAt}`, kind: 'waiter', name: workerName(w, t), text: `${t('Delivered')} · ${t('pickup took')} ${formatDuration(workDuration(w, now))}`, right: clock(w.endedAt), tone: 'done' })
+    }
+  }
+  if (status === 'Ready') {
+    const ready = readyAt(order)
+    notes.push({ key: 'ready', tone: 'wait', text: ready ? `${t('Ready since')} ${clock(ready)} · ${t('waiting for pickup')} ${formatTimer(now - toTime(ready))}` : t('Ready — waiting for pickup') })
+  }
+  const openPayment = work.filter((w) => w.stage === 'payment' && !w.endedAt).pop() || null
+  const payer = openPayment?.userName || order.waiterName || t('the waiter')
+  if (order.paymentState === 'cash_pending') {
+    notes.push({ key: 'pay', tone: 'wait', text: order.waiterConfirms === false
+      ? t('Cash payment waiting to be confirmed')
+      : `${t('Cash payment waiting for')} ${payer} ${t('to collect it and scan the table')}${openPayment ? ` · ${formatTimer(workDuration(openPayment, now))}` : ''}` })
+  } else if (order.paymentState === 'provider_pending') {
+    notes.push({ key: 'pay', tone: 'wait', text: t('Mobile money payment in progress') })
+  } else if (order.paymentState === 'awaiting_waiter' || (status === 'Paid' && openPayment)) {
+    notes.push({ key: 'pay', tone: 'wait', text: `${t('Paid — waiting for')} ${payer} ${t('to scan the table')}${openPayment ? ` · ${formatTimer(workDuration(openPayment, now))}` : ''}` })
+  }
+  for (const w of work) {
+    if (w.stage === 'payment' && w.endedAt) {
+      const instant = toTime(w.endedAt) === toTime(w.startedAt)
+      rows.push({ key: `m-${w.id || w.endedAt}`, kind: 'pay', name: workerName(w, t), text: instant ? t('Received the payment') : t('Confirmed the payment'), right: clock(w.endedAt), tone: 'done' })
+    }
+  }
+  if (!work.some((w) => w.stage === 'payment' && w.endedAt) && order.paymentState === 'confirmed' && order.paymentConfirmedBy) {
+    rows.push({ key: 'm-confirmed', kind: 'pay', name: order.paymentConfirmedBy, text: t('Confirmed the payment'), right: order.paymentConfirmedAt ? clock(order.paymentConfirmedAt) : '', tone: 'done' })
+  }
+  return { rows, notes }
+}
+
+/** Which steps this person may move the order to from here. */
+function allowedMoves(order, role, station) {
+  const status = order.status
+  const moves = new Set()
+  if (!FLOW.includes(status) || status === 'Paid') return moves
+  if (MANAGERS.includes(role)) FLOW.forEach((s) => s !== status && moves.add(s))
+  else if (role === 'waiter') {
+    if (status === 'Ready') moves.add('Served')
+    if (status === 'Served') { moves.add('Ready'); moves.add('Paid') }
+  } else if (['kitchen', 'bar'].includes(role) && station && ['Open', 'Preparing', 'Ready'].includes(status)) {
+    // Their own part, relative to where their station is (an order may go to both).
+    ;['Open', 'Preparing', 'Ready'].forEach((s) => moves.add(s))
+  }
+  return moves
 }
 
 export function TicketButton({ tone = 'primary', className = '', ...props }) {
@@ -222,22 +254,39 @@ export default function OrderTicket({
   children = null,
   footer,
   className = '',
+  onChanged,
+  onPay,
+  branchId,
 }) {
   const { t } = usePreferences()
+  const { user } = useAuth()
   // Pages with many tickets pass one shared `now`; a lone ticket keeps its own clock.
   const ownNow = useNow(nowProp == null ? 1000 : 3600000)
   const now = nowProp ?? ownNow
+  const [pending, setPending] = useState(null)
+  const [payMethod, setPayMethod] = useState('cash')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null)
+  const [showAllChanges, setShowAllChanges] = useState(false)
+  const [itemsModal, setItemsModal] = useState(null)
+
+  useEffect(() => {
+    if (!message || message.tone === 'error') return undefined
+    const id = window.setTimeout(() => setMessage(null), 2500)
+    return () => window.clearTimeout(id)
+  }, [message])
+
   if (!order) return null
 
   const customer = variant === 'customer'
+  const role = String(user?.role || '').toLowerCase()
   const status = order.status || 'Open'
-  const colors = orderStatusColors(customer ? (order.progress || status) : status)
   const shownStatus = customer ? (order.progress || status) : status
+  const colors = orderStatusColors(shownStatus)
   const statusLabel = t(customer && shownStatus === 'Open' ? 'Received' : (colors.label || status))
-  const source = SOURCES[String(order.source || '').toLowerCase()] || { pill: 'From BarFlow', channel: order.source ? String(order.source) : 'BarFlow' }
+  const channel = SOURCES[String(order.source || '').toLowerCase()] || (order.source ? String(order.source) : 'BarFlow')
   const active = isActive(order, station)
   const arrived = order.arrivedAt || order.createdAt
-  // When it entered its status: only a New order may fall back to when it arrived.
   const since = customer ? null : (stepTimes(order)[status] || order.statusSince || (status === 'Open' ? arrived : null))
   const arrivedMs = toTime(arrived)
   const sinceMs = toTime(since)
@@ -247,26 +296,35 @@ export default function OrderTicket({
   const tax = Number(order.tax) || 0
   const pay = paymentBadge(order)
   const method = methodText(order.paymentMethod, t)
-  const { current, steps } = buildSteps(order, now, active, customer)
-  const changes = customer ? [] : stateChanges(order, t, source.channel)
-  const crew = customer ? { working: false, list: [] } : people(order, t)
-  const waiterLine = orderWaiterText(order, t)
-  const stationName = stationText(order.station)
-  const tableValue = order.tableNumber != null && order.tableNumber !== '' ? String(order.tableNumber) : t(getOrderLocation(order))
+  const { current, steps } = buildSteps(order, customer)
+  const changes = customer ? [] : stateChanges(order, t, channel === 'QR menu' ? 'QR menu / app' : channel)
+  const { rows: crew, notes } = crewAndNotes(order, now, t, station, customer)
+  const manageable = !customer && typeof onChanged === 'function'
+  const moves = manageable ? allowedMoves(order, role, station) : new Set()
+  const canEditItems = manageable && ITEM_EDITORS.includes(role) && EDITABLE_ITEMS.includes(status)
   const customerName = (() => {
     const name = String(order.customerName || order.customer || '').trim()
-    if (!name || /^table\s*\d+$/i.test(name) || name === tableValue || /^walk[ -]?in/i.test(name) || /^waiter:/i.test(name)) return ''
+    const tableNo = order.tableNumber != null ? String(order.tableNumber) : ''
+    if (!name || /^table\s*\d+$/i.test(name) || name === tableNo || /^walk[ -]?in/i.test(name) || /^waiter:/i.test(name)) return ''
     return name
   })()
-  const tint = orderCardStyle(customer ? (order.progress || status) : status).backgroundColor
+  const tableLabel = order.tableNumber != null && order.tableNumber !== ''
+    ? `${t('Table')} ${order.tableNumber}`
+    : t(getOrderLocation(order))
 
+  // Header line under the table: number · channel · waiter · customer.
+  const meta = [
+    `#${orderNo(order.orderNumber)}`,
+    // A waiter's order names the waiter right after; a QR order says it came from the menu.
+    !customer && !(channel === 'Waiter' && order.waiterName) && t(channel),
+    order.waiterName && `${customer ? t('Your waiter') : t('Waiter')} ${order.waiterName}`,
+    customerName,
+  ].filter(Boolean)
+
+  // Where it was sent is in the footer; it is listed here only when the footer says something else.
   const detailRows = [
-    { label: t('Table'), value: tableValue },
-    customerName && { label: t('Customer'), value: customerName },
+    !customer && footer !== undefined && { label: t('Sent to'), value: stationText(order.station) ? t(stationText(order.station)) : t('Not sent yet') },
     order.customerPhone && !customer && { label: t('Phone'), value: order.customerPhone },
-    !customer && { label: t('Channel'), value: t(source.channel) },
-    order.waiterName && { label: customer ? t('Your waiter') : t('Waiter'), value: order.waiterName },
-    !customer && { label: t('Sent to'), value: stationName ? t(stationName) : t('Not sent yet') },
     !customer && order.orderType && { label: t('Type'), value: t(String(order.orderType).replace(/_/g, ' ')) },
     showBranch && order.branchName && { label: t('Branch'), value: order.branchName },
     ...details,
@@ -282,110 +340,121 @@ export default function OrderTicket({
   }
   const footerText = footer === false ? '' : (footer ?? defaultFooter)
 
+  // ---- Changing the status from the steps -------------------------------------------------
+  const stepName = (key) => t(STEP_LABELS[key])
+  const fromIdx = FLOW.indexOf(status)
+  const pick = (target) => {
+    if (busy || !moves.has(target)) return
+    setMessage(null)
+    if (target === 'Paid') {
+      if (onPay) { onPay(order); return }
+      setPending({ target })
+      return
+    }
+    const toIdx = FLOW.indexOf(target)
+    const stationRole = ['kitchen', 'bar'].includes(role) && station
+    if (stationRole) {
+      const at = { new: 0, preparing: 1, done: 2 }[stationState(order, station)]
+      if (toIdx === at) {
+        setMessage({ tone: 'success', text: `${t('Your part is already at')} ${stepName(target)}` })
+        return
+      }
+      if (toIdx === at + 1) { run(target); return }
+    } else if (toIdx === fromIdx + 1) { run(target); return }
+    setPending({ target })
+  }
+
+  const run = async (target, method) => {
+    setBusy(true)
+    setMessage(null)
+    try {
+      if (target === 'Paid') {
+        await api.markOrderAsPaid(order.id, method)
+      } else if (['kitchen', 'bar'].includes(role) && station) {
+        let at = { new: 0, preparing: 1, done: 2 }[stationState(order, station)]
+        const to = FLOW.indexOf(target)
+        while (at < to) {
+          await (at === 0 ? api.startPreparing : api.markAsReady)(order.id, branchId, station)
+          at += 1
+        }
+        while (at > to) {
+          await api.undoStationStep(order.id, branchId, station)
+          at -= 1
+        }
+      } else {
+        await api.changeOrderStatus(order.id, target, branchId)
+      }
+      setPending(null)
+      setMessage({ tone: 'success', text: `${t('Now')}: ${stepName(target)}` })
+      await onChanged?.()
+    } catch (err) {
+      setMessage({ tone: 'error', text: t(err.response?.data?.error || err.message || 'Could not change the status.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pendingText = (() => {
+    if (!pending) return ''
+    const toIdx = FLOW.indexOf(pending.target)
+    if (pending.target === 'Paid') return `${t('Mark order')} #${orderNo(order.orderNumber)} ${t('as paid')}`
+    return `${t('Move order')} #${orderNo(order.orderNumber)} ${toIdx < fromIdx ? t('back to') : t('to')} “${stepName(pending.target)}”?`
+  })()
+
+  const shownChanges = showAllChanges ? changes : changes.slice(-2)
+
   return (
     <article
       className={`order-ticket${customer ? ' is-customer' : ''}${active ? '' : ' is-finished'} ${className}`.trim()}
-      data-status={String(status).toLowerCase()}
-      style={{ '--ot-status': colors.solid, '--ot-status-text': colors.text, '--ot-status-tint': tint }}
+      data-status={String(shownStatus).toLowerCase()}
+      style={{ '--ot-status': colors.solid, '--ot-status-text': colors.text, '--ot-status-tint': orderCardStyle(shownStatus).backgroundColor }}
     >
       <header className="ot-head">
         <div className="ot-head-row">
-          <span className="ot-brand">BarFlow</span>
-          {!customer && <span className="ot-source">{t(source.pill)}</span>}
-        </div>
-        <div className="ot-head-row">
-          <h3 className="ot-number">{t('Order')} #{orderNo(order.orderNumber)}</h3>
+          <h3 className="ot-table">{tableLabel}</h3>
           <span className="ot-status"><span className="ot-status-dot" aria-hidden="true" />{statusLabel}</span>
         </div>
-        <div className="ot-table">
-          <span className="ot-table-name">{orderTableText(order, t)}</span>
-          {waiterLine && <span className="ot-table-waiter">{waiterLine}</span>}
-        </div>
+        <p className="ot-meta">
+          {meta.map((part, i) => <span key={i}>{part}</span>)}
+        </p>
       </header>
 
-      <section className="ot-section">
-        <h4 className="ot-title">{t('Time')}</h4>
-        <div className="ot-time-grid">
-          <div className="ot-time-tile">
-            <span className="ot-time-label">{customer ? t('Ordered at') : t('Arrived at')}{clockParts(arrived).date ? ` · ${clockParts(arrived).date}` : ''}</span>
-            <strong className="ot-time-big">{clockParts(arrived).time}</strong>
-            {arrivedMs != null && (
-              <span className="ot-time-sub">
-                {active
-                  ? <>{t('Total wait')} <b>{formatTimer(now - arrivedMs)}</b></>
-                  : sinceMs != null && <>{t('Total time')} <b>{formatTimer(sinceMs - arrivedMs)}</b></>}
-              </span>
-            )}
+      <div className="ot-time">
+        {customer ? (
+          <div className="ot-time-main">
+            <span className="ot-time-label">{t('Now')}</span>
+            <strong className="ot-time-big is-word">{statusLabel}</strong>
           </div>
-          <div className="ot-time-tile is-state">
-            {customer ? (
-              <>
-                <span className="ot-time-label">{t('Now')}</span>
-                <strong className="ot-time-big is-word">{statusLabel}</strong>
-                <span className="ot-time-sub">{t('your order')}</span>
-              </>
-            ) : active ? (
-              <>
-                <span className="ot-time-label">{t('In')} “{statusLabel}” {t('since')} <b>{clock(since)}</b></span>
-                <strong className="ot-time-big">{sinceMs != null ? formatTimer(now - sinceMs) : '—'}</strong>
-                <span className="ot-time-sub">{t('time in this state')}</span>
-              </>
-            ) : (
-              <>
-                <span className="ot-time-label">“{statusLabel}” {t('at')}{clockParts(since).date ? ` · ${clockParts(since).date}` : ''}</span>
-                <strong className="ot-time-big">{clockParts(since).time}</strong>
-                <span className="ot-time-sub">{status === 'Cancelled' ? t('order cancelled') : t('order finished')}</span>
-              </>
-            )}
+        ) : active ? (
+          <div className="ot-time-main">
+            <span className="ot-time-label">{t('Time in')} {statusLabel}</span>
+            <strong className="ot-time-big">{sinceMs != null ? formatTimer(now - sinceMs) : '—'}</strong>
+            <span className="ot-time-sub">{t('since')} {clock(since)}</span>
           </div>
+        ) : (
+          <div className="ot-time-main">
+            <span className="ot-time-label">{statusLabel} {t('at')}</span>
+            <strong className="ot-time-big">{clockParts(since).time}</strong>
+            <span className="ot-time-sub">{clockParts(since).date || (status === 'Cancelled' ? t('order cancelled') : t('order finished'))}</span>
+          </div>
+        )}
+        <div className="ot-time-side">
+          <span>{customer ? t('Ordered at') : t('Arrived at')} <b>{clock(arrived)}</b></span>
+          {arrivedMs != null && (active
+            ? <span>{t('Total wait')} <b>{formatTimer(now - arrivedMs)}</b></span>
+            : sinceMs != null && <span>{t('Total time')} <b>{formatTimer(sinceMs - arrivedMs)}</b></span>)}
         </div>
-      </section>
+      </div>
 
-      <section className="ot-section">
-        <h4 className="ot-title">{t('Order details')}</h4>
-        <dl className="ot-details">
-          {detailRows.map((row, i) => (
-            <React.Fragment key={`${row.label}-${i}`}>
-              <dt>{row.label}</dt>
-              <dd>{row.value}</dd>
-            </React.Fragment>
-          ))}
-        </dl>
-        {tags && <div className="ot-tags">{tags}</div>}
-      </section>
-
-      {!customer && (crew.list.length > 0 || workOf(order).length > 0 || active) && (
-        <section className="ot-section">
-          <h4 className="ot-title">{crew.working || crew.list.length === 0 ? t('Working on it') : t('Worked on it')}</h4>
-          {crew.list.length > 0 ? (
-            <ul className="ot-crew">
-              {crew.list.map((person) => (
-                <li key={person.name}>
-                  <span className="ot-avatar" aria-hidden="true">{initials(person.name)}</span>
-                  <span className="ot-crew-name">{person.name}</span>
-                  {person.roles.length > 0 && <span className="ot-crew-role">{person.roles.join(' · ')}</span>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="ot-muted">{t('No one has started on it yet.')}</p>
-          )}
-          <OrderWorkInfo order={order} now={now} station={station} detailed={detailed} />
-        </section>
-      )}
-
-      <section className="ot-section">
-        <h4 className="ot-title">{t('Items')}</h4>
+      <section className="ot-section ot-items-section" aria-label={t('Items')}>
         {items.length === 0 ? (
           <p className="ot-muted">{t('No items on this order.')}</p>
         ) : (
           <ul className="ot-items">
             {items.map((item, idx) => (
               <li key={`${item.productId || item.name}-${idx}`} className="ot-item">
-                {showImage && (
-                  <span className="ot-item-img">{item.imageUrl ? <img src={item.imageUrl} alt="" /> : null}</span>
-                )}
-                <span className="ot-item-qty">{item.quantity}×</span>
+                {showImage && <span className="ot-item-img">{item.imageUrl ? <img src={item.imageUrl} alt="" /> : null}</span>}
+                <span className="ot-qty">{item.quantity}×</span>
                 <span className="ot-item-main">
                   <span className="ot-item-name">{item.name}</span>
                   {(item.category || (Number(item.quantity) > 1 && Number(item.price) > 0)) && (
@@ -401,61 +470,171 @@ export default function OrderTicket({
             ))}
           </ul>
         )}
-      </section>
-
-      <section className="ot-section">
-        <h4 className="ot-title">{t('Payment')}</h4>
-        <div className="ot-pay-row"><span>{t('Subtotal')}</span><span className="ot-mono">{money(subtotal)}</span></div>
-        {tax > 0 && <div className="ot-pay-row"><span>{t('VAT (included)')}</span><span className="ot-mono">{money(tax)}</span></div>}
-        <div className="ot-total"><span>{t('TOTAL')}</span><span className="ot-mono">{money(order.total)}</span></div>
-        {(!customer || status === 'Paid' || method) && (
-          <div className="ot-pay-row ot-method">
-            <span>{t('Method')}</span>
-            <span className="ot-method-value">
-              {(method || !customer) && <b>{method || '—'}</b>}
-              {!customer && <span className={`ot-badge ot-badge-${pay.tone}`}>{t(pay.label)}</span>}
-              {customer && status === 'Paid' && <span className="ot-badge ot-badge-green">{t('Paid')}</span>}
-            </span>
+        {canEditItems && (
+          <div className="ot-item-actions">
+            <button type="button" className="ot-link-btn" onClick={() => setItemsModal('add')}>
+              <PackagePlus size={16} aria-hidden="true" /> {t('Add items')}
+            </button>
+            <button type="button" className="ot-link-btn" onClick={() => setItemsModal('return')}>
+              <Undo2 size={16} aria-hidden="true" /> {t('Return items')}
+            </button>
           </div>
         )}
       </section>
 
+      <section className="ot-section ot-pay" aria-label={t('Payment')}>
+        <div className="ot-total">
+          <span className="ot-total-label">{t('Total')}</span>
+          <span className="ot-total-value">{money(order.total)}</span>
+        </div>
+        <div className="ot-pay-line">
+          <span className="ot-pay-method">
+            {method && <b>{method}</b>}
+            {(!customer || status === 'Paid') && <span className={`ot-badge ot-badge-${customer ? 'green' : pay.tone}`}>{t(customer ? 'Paid' : pay.label)}</span>}
+          </span>
+          {(tax > 0 || (subtotal && subtotal !== Number(order.total))) && (
+            <span className="ot-pay-small">
+              {subtotal !== Number(order.total) && <>{t('Subtotal')} {money(subtotal)}</>}
+              {tax > 0 && <>{subtotal !== Number(order.total) ? ' · ' : ''}{t('VAT (included)')} {money(tax)}</>}
+            </span>
+          )}
+        </div>
+        {notes.filter((n) => n.key === 'pay').map((n) => <TicketNote key={n.key} tone="warning">{n.text}</TicketNote>)}
+      </section>
+
+      {!customer && (crew.length > 0 || notes.some((n) => n.key !== 'pay') || detailRows.length > 0 || tags) && (
+        <section className="ot-section" aria-label={t('Who is working on this order')}>
+          {crew.length > 0 && (
+            <ul className="ot-crew">
+              {crew.map((row) => (
+                <li key={row.key} className={`ot-crew-row${row.tone ? ` is-${row.tone}` : ''}${row.mine ? ' is-mine' : ''}`}>
+                  <span className={`ot-avatar ot-avatar-${row.kind}${row.anon ? ' is-anon' : ''}`} aria-hidden="true">{row.anon ? '…' : initials(row.name)}</span>
+                  <span className="ot-crew-text">
+                    <b>{row.name}</b> <span>{row.text}</span>
+                  </span>
+                  {row.right && <span className="ot-crew-right">{row.right}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {notes.filter((n) => n.key !== 'pay').map((n) => <TicketNote key={n.key} tone="warning">{n.text}</TicketNote>)}
+          {detailRows.length > 0 && (
+            <dl className="ot-details">
+              {detailRows.map((row, i) => (
+                <div key={`${row.label}-${i}`}>
+                  <dt>{row.label}</dt>
+                  <dd>{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {tags && <div className="ot-tags">{tags}</div>}
+        </section>
+      )}
+
+      {customer && detailRows.length > 0 && (
+        <section className="ot-section">
+          <dl className="ot-details">
+            {detailRows.map((row, i) => (
+              <div key={`${row.label}-${i}`}><dt>{row.label}</dt><dd>{row.value}</dd></div>
+            ))}
+          </dl>
+        </section>
+      )}
+
       <section className="ot-section ot-status-section">
-        <h4 className="ot-title">{t('Status')}</h4>
-        <ol className="ot-steps" aria-label={t('Order progress')}>
-          {steps.map((step, i) => {
-            const isCurrent = i === current && status !== 'Cancelled'
-            const done = step.reached && !(isCurrent && active)
-            const cls = `ot-step${step.reached ? ' is-reached' : ''}${done ? ' is-done' : ''}${isCurrent && active ? ' is-current' : ''}`
-            return (
-              <li key={step.key} className={cls}>
-                <span className="ot-step-dot" aria-hidden="true" />
-                <span className="ot-step-label">{t(step.label)}</span>
-                {!customer && <span className="ot-step-time">{step.at ? clockParts(step.at).time : '—'}</span>}
-                {!customer && step.took != null && <span className="ot-step-took">{formatTimer(step.took)}</span>}
-              </li>
-            )
-          })}
-        </ol>
+        <fieldset className={`ot-steps${moves.size ? ' is-interactive' : ''}`} disabled={busy}>
+          <legend className="ot-title">
+            {t('Status')}
+            {moves.size > 0 && <span className="ot-hint"> · {t('tap a step to change it')}</span>}
+          </legend>
+          <div className="ot-steps-row">
+            {steps.map((step, i) => {
+              const isCurrent = i === current && status !== 'Cancelled'
+              const canPick = moves.has(step.key)
+              const cls = `ot-step${step.reached ? ' is-reached' : ''}${isCurrent ? ' is-current' : ''}${isCurrent && !active ? ' is-final' : ''}${canPick ? ' can-pick' : ''}`
+              const label = t((customer ? CUSTOMER_LABELS : STEP_LABELS)[step.key])
+              return (
+                <label key={step.key} className={cls} title={canPick ? `${t('Move to')} ${label}` : undefined}>
+                  <input
+                    type="radio"
+                    name={`order-status-${order.id || order.orderId}`}
+                    value={step.key}
+                    checked={isCurrent}
+                    disabled={!canPick && !isCurrent}
+                    readOnly={!canPick}
+                    onClick={() => canPick && pick(step.key)}
+                    onChange={() => {}}
+                  />
+                  <span className="ot-step-dot" aria-hidden="true">
+                    {step.reached && !isCurrent && <Check size={14} strokeWidth={3} />}
+                  </span>
+                  <span className="ot-step-label">{label}</span>
+                  {!customer && <span className="ot-step-time">{step.at ? clockParts(step.at).time : ''}</span>}
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
         {status === 'Cancelled' && <TicketNote tone="danger">{t('This order was cancelled')}{since ? ` · ${clock(since)}` : ''}</TicketNote>}
+
+        {pending && (
+          <div className="ot-confirm" role="group" aria-label={pendingText}>
+            <p>{pendingText}</p>
+            {pending.target === 'Paid' && (
+              <div className="ot-pay-choice" role="radiogroup" aria-label={t('Payment method')}>
+                {['cash', 'card'].map((m) => (
+                  <label key={m} className={payMethod === m ? 'is-on' : ''}>
+                    <input type="radio" name={`pay-${order.id}`} value={m} checked={payMethod === m} onChange={() => setPayMethod(m)} />
+                    {t(METHODS[m])}
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className="ot-confirm-actions">
+              <TicketButton tone="outline" className="ot-btn-sm" onClick={() => setPending(null)} disabled={busy}>{t('Cancel')}</TicketButton>
+              <TicketButton tone="primary" className="ot-btn-sm" onClick={() => run(pending.target, payMethod)} disabled={busy}>
+                {busy ? t('Saving…') : pending.target === 'Paid' ? t('Mark as paid') : t('Yes, move it')}
+              </TicketButton>
+            </div>
+          </div>
+        )}
+        {message && <TicketNote tone={message.tone === 'error' ? 'danger' : 'success'}>{message.text}</TicketNote>}
 
         {actions && <div className="ot-actions">{actions}</div>}
         {note}
 
         {changes.length > 0 && (
-          <ul className="ot-log" aria-label={t('State changes')}>
-            {changes.map((change, i) => (
-              <li key={`${change.at}-${i}`}>
-                <time dateTime={change.at}>{clock(change.at)}</time> · {change.text}
-              </li>
-            ))}
-          </ul>
+          <div className="ot-log">
+            <ul aria-label={t('State changes')}>
+              {shownChanges.map((change, i) => (
+                <li key={`${change.at}-${i}`}><time dateTime={change.at}>{clock(change.at)}</time><span>{change.text}</span></li>
+              ))}
+            </ul>
+            {changes.length > 2 && (
+              <button type="button" className="ot-link-btn ot-log-toggle" onClick={() => setShowAllChanges((v) => !v)} aria-expanded={showAllChanges}>
+                {showAllChanges ? <ChevronUp size={15} aria-hidden="true" /> : <ChevronDown size={15} aria-hidden="true" />}
+                {showAllChanges ? t('Show fewer changes') : `${t('All changes')} (${changes.length})`}
+              </button>
+            )}
+          </div>
         )}
         {children}
         {!customer && <OrderHistory orderId={order.id} />}
       </section>
 
       {footerText && <footer className="ot-foot">{footerText}</footer>}
+
+      {itemsModal && createPortal(
+        <div className="ot-portal">
+          {itemsModal === 'add' ? (
+            <AddItemsToOrderModal order={order} onClose={() => setItemsModal(null)} onSuccess={() => onChanged?.()} />
+          ) : (
+            <OrderRestockModal order={order} onClose={() => setItemsModal(null)} onSuccess={() => onChanged?.()} />
+          )}
+        </div>,
+        document.body
+      )}
     </article>
   )
 }
