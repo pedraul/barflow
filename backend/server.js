@@ -79,6 +79,7 @@ async function start() {
         '20261204_add_product_image_version.sql',
         '20261208_order_work_log_and_table_waiters.sql',
         '20261208_fix_receipt_settings_business_id.sql',
+        '20261218_add_refund_payout_fields.sql',
       ],
     }).catch((error) => {
       console.error('[startup] A database migration failed (server continues):', error.message)
