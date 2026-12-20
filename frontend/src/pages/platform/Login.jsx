@@ -117,7 +117,6 @@ export default function Login() {
         <img className="login-hero" src="/login-hero.webp" alt={t('BarFlow — Order · Manage · Grow')} />
 
         <form onSubmit={handleSubmit} className="login-form">
-          <h1 className="login-title">{t('Sign in')}</h1>
           {isAdmin && <p className="login-mode-label">{t('Platform admin sign in')}</p>}
 
           {error && <div className="login-error" role="alert">{error}</div>}
