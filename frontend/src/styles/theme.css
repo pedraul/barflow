@@ -906,3 +906,83 @@ html body .owner-settings-tabs .settings-tab.is-active {
   border-color: var(--brand-fill) !important;
   box-shadow: none !important;
 }
+
+/* ==========================================================================
+   Website sign in (main's pages/platform/Login.jsx): ink with a tangerine glow,
+   the wordmark in the display face, an ink switch, a paper card.
+   ========================================================================== */
+html body .web-login {
+  background:
+    radial-gradient(900px 520px at 50% -10%, rgba(244, 93, 23, 0.22), transparent 62%),
+    var(--ink) !important;
+}
+html body .web-login-brand { margin-bottom: 26px; text-align: center; }
+html body .web-login-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  color: var(--on-ink) !important;
+  font-family: var(--font-display) !important;
+  font-size: clamp(44px, 9vw, 64px) !important;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+html body .web-login-wordmark::before {
+  content: '';
+  width: 0.32em;
+  height: 0.32em;
+  border-radius: 0.07em;
+  background: var(--brand);
+  transform: rotate(45deg);
+}
+html body .web-login-tagline {
+  margin-top: 10px;
+  color: var(--on-ink-2) !important;
+  font-family: var(--font-mono);
+  font-size: 12px !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+html body .web-login-modes {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid var(--ink-line);
+  border-radius: 14px;
+  background: rgba(255, 253, 249, 0.05);
+}
+html body .web-login-mode {
+  flex: 1;
+  min-height: 42px;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: var(--on-ink-2) !important;
+  font-family: var(--font) !important;
+  font-size: 14px !important;
+  font-weight: 650 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+html body .web-login-mode:hover { color: var(--on-ink) !important; }
+html body .web-login-mode.is-on {
+  background: var(--surface) !important;
+  color: var(--text) !important;
+}
+html body .web-login-card {
+  padding: 28px !important;
+  border: 1px solid var(--ink-line);
+  border-radius: 20px !important;
+  background: var(--surface) !important;
+  box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.85) !important;
+}
+html body .web-login-card label { color: var(--text-2) !important; font-weight: 650 !important; }
+html body .web-login-card input { min-height: 48px; font-size: 15px !important; }
+html body .web-login-submit { min-height: 50px; font-size: 16px !important; }
+/* The sign-in page fills the screen: no generic page header or padding around it. */
+html body .page-screen:has(.web-login) > .mobile-header { display: none !important; }
+html body .page-content:has(.web-login) { padding: 0 !important; }
