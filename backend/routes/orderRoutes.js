@@ -30,6 +30,7 @@ function ordersSelect(where = '', params = []) {
         SELECT COALESCE(json_agg(json_build_object(
           'productId', oi.product_id,
           'name', p.name,
+          'imageUrl', p.image_url,
           'quantity', oi.quantity,
           'price', oi.unit_price,
           'lineTotal', oi.line_total
@@ -179,7 +180,7 @@ router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), asyn
               ${tableRegisteredSql('o')} AS table_registered,
               ${orderWorkSql('o')} AS work,
               (
-                SELECT COALESCE(json_agg(json_build_object('productId', oi.product_id, 'name', p.name, 'quantity', oi.quantity, 'category', p.category,
+                SELECT COALESCE(json_agg(json_build_object('productId', oi.product_id, 'name', p.name, 'quantity', oi.quantity, 'category', p.category, 'imageUrl', p.image_url,
                   'price', oi.unit_price, 'lineTotal', oi.line_total)), '[]')
                 FROM order_items oi JOIN products p ON p.id = oi.product_id
                 WHERE oi.order_id = o.id
@@ -227,6 +228,7 @@ router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), asyn
         items: (o.items || []).map((item) => ({
           productId: item.productId,
           name: item.name,
+          imageUrl: item.imageUrl || '',
           quantity: Number(item.quantity),
           category: item.category || '',
           price: Number(item.price || 0),
@@ -452,6 +454,7 @@ router.get('/:id', authMiddleware, async (req, res) => {
          SELECT COALESCE(json_agg(json_build_object(
            'productId', oi.product_id,
            'name', p.name,
+           'imageUrl', p.image_url,
            'quantity', oi.quantity,
            'price', oi.unit_price,
            'lineTotal', oi.line_total
@@ -622,7 +625,7 @@ router.post('/', authMiddleware, async (req, res) => {
 
 // The order's flow before payment. Paid and Cancelled are final here: payment has its own
 // endpoints (operator mark-paid, the waiter's table scan) and a paid order is refunded instead.
-const STATUS_FLOW = ['Open', 'Preparing', 'Ready', 'Served']
+const STATUS_FLOW = ['Open', 'Preparing', 'Ready', 'Served', 'Paid']
 const STATUS_NAMES = { Open: 'New', Preparing: 'Preparing', Ready: 'Ready', Served: 'Served' }
 // Who may move an order between which statuses ('all' = any status in the flow, either way).
 // Kitchen and bar use their own screens (start / ready / undo), which track each station.
@@ -643,7 +646,7 @@ const STATUS_MOVERS = {
 router.patch('/:id/status', (req, res, next) => (isOrderId(req.params.id) ? next() : next('route')), authMiddleware, async (req, res) => {
   const target = String(req.body?.status || '').trim()
   const role = String(req.user?.role || '').toLowerCase()
-  if (!STATUS_FLOW.includes(target)) {
+    if (!STATUS_FLOW.includes(target) || target === 'Paid') {
     return res.status(400).json({ error: 'Status must be New, Preparing, Ready or Served. Use the payment buttons to mark an order paid.' })
   }
   const allowed = STATUS_MOVERS[role]
@@ -946,6 +949,7 @@ router.get('/waiter/history', authMiddleware, async (req, res) => {
                 SELECT COALESCE(json_agg(json_build_object(
                   'productId', p.id,
                   'name', p.name,
+                  'imageUrl', p.image_url,
                   'quantity', oi.quantity,
                   'price', oi.unit_price,
                   'lineTotal', oi.line_total
@@ -974,6 +978,7 @@ router.get('/waiter/history', authMiddleware, async (req, res) => {
       items: (o.items || []).map((item) => ({
         productId: item.productId,
         name: item.name,
+        imageUrl: item.imageUrl || '',
         quantity: Number(item.quantity),
         price: Number(item.price),
         lineTotal: Number(item.lineTotal || item.price * item.quantity),

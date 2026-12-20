@@ -1,3 +1,5 @@
+import { getFrontendUrl } from '../utils/frontendUrl.js'
+
 /**
  * QR Code Service
  * Generates QR code data for table ordering
@@ -55,7 +57,7 @@ export function generateQRDisplay(tableNumber, branchName, businessId) {
  * Get the base URL for QR code generation
  */
 function getBaseUrl() {
-  return (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/$/, '')
+  return getFrontendUrl()
 }
 
 export default {

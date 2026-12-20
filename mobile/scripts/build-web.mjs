@@ -1,5 +1,5 @@
-// Builds the web frontend (../frontend) into mobile/www for the app, pointed at the live
-// API from app-config.json instead of the localhost values in frontend/.env.
+// Builds the web frontend (../frontend) into mobile/www for the app.
+// The HTTPS backend URL is configured in app-config.json and certificate-validated by Android.
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -9,13 +9,39 @@ const mobileDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const frontendDir = path.resolve(mobileDir, '..', 'frontend')
 const config = JSON.parse(readFileSync(path.join(mobileDir, 'app-config.json'), 'utf8'))
 
-if (!config.apiUrl) {
-  console.error('app-config.json: "apiUrl" is required (the live backend, e.g. https://your-api.onrender.com).')
+const apiUrl = String(config.apiUrl || '').trim()
+if (!apiUrl) {
+  console.error('Set "apiUrl" in mobile/app-config.json to the backend HTTPS URL before building the app.')
   process.exit(1)
 }
-if (!config.publicWebsiteUrl) {
-  console.warn('app-config.json: "publicWebsiteUrl" is empty. Customer QR codes and payment links printed from the app will not open on customers\' phones until it is set.')
+
+let parsedApiUrl
+try {
+  parsedApiUrl = new URL(apiUrl)
+} catch {
+  console.error('"apiUrl" in mobile/app-config.json must be a valid absolute HTTPS URL.')
+  process.exit(1)
 }
+if (parsedApiUrl.protocol !== 'https:' || parsedApiUrl.username || parsedApiUrl.password) {
+  console.error('"apiUrl" must use HTTPS and must not contain embedded credentials.')
+  process.exit(1)
+}
+
+const publicWebsiteUrl = String(config.publicWebsiteUrl || '').trim()
+if (publicWebsiteUrl) {
+  let parsedPublicUrl
+  try {
+    parsedPublicUrl = new URL(publicWebsiteUrl)
+  } catch {
+    console.error('"publicWebsiteUrl" in mobile/app-config.json must be a valid absolute HTTPS URL.')
+    process.exit(1)
+  }
+  if (parsedPublicUrl.protocol !== 'https:' || parsedPublicUrl.username || parsedPublicUrl.password) {
+    console.error('"publicWebsiteUrl" must use HTTPS and must not contain embedded credentials.')
+    process.exit(1)
+  }
+}
+console.log(`The app will use the backend at ${apiUrl} (from app-config.json).`)
 
 const vite = path.join(frontendDir, 'node_modules', 'vite', 'bin', 'vite.js')
 if (!existsSync(vite)) {
@@ -26,8 +52,8 @@ if (!existsSync(vite)) {
 // Variables already in the environment take priority over frontend/.env files.
 const env = {
   ...process.env,
-  VITE_API_URL: config.apiUrl,
-  VITE_PUBLIC_APP_URL: config.publicWebsiteUrl || '',
+  VITE_API_URL: apiUrl,
+  VITE_PUBLIC_APP_URL: publicWebsiteUrl,
 }
 const result = spawnSync(process.execPath, [vite, 'build', '--outDir', path.join(mobileDir, 'www'), '--emptyOutDir'], {
   cwd: frontendDir,

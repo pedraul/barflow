@@ -3,7 +3,7 @@
   "appName": "BarFlow",
   "webDir": "www",
   "android": {
-    "allowMixedContent": false
+    "allowMixedContent": true
   },
   "plugins": {
     "SystemBars": {

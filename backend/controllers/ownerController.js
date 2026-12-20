@@ -1,4 +1,5 @@
 import { query, pool } from '../config/database.js'
+import { getFrontendUrl } from '../utils/frontendUrl.js'
 import bcrypt from 'bcryptjs'
 import { checkCanManageUser } from '../utils/staffPermissions.js'
 import { sign } from '../config/jwt.js'
@@ -1474,9 +1475,18 @@ export async function getReportSummary(req, res) {
     const salesBranchFilter = scope.branchId ? ' AND branch_id = $2' : ''
     const salesParams = scope.branchId ? [scope.businessId, scope.branchId] : [scope.businessId]
     const { rows: salesData } = await query(
-      `SELECT COALESCE(SUM(total_amount), 0) AS total_sales,
+      `SELECT COALESCE(SUM(o.total_amount), 0) AS total_sales,
               COUNT(*) AS total_orders
-       FROM orders WHERE status IN ('Paid', 'Served') AND business_id = $1${salesBranchFilter}`,
+       FROM orders o WHERE LOWER(BTRIM(o.status::text)) = 'paid' AND o.business_id = $1${scope.branchId ? ' AND o.branch_id = $2' : ''}`,
+      salesParams
+    )
+    const { rows: unpaidData } = await query(
+      `SELECT COALESCE(SUM(o.total_amount), 0) AS unpaid_order_value
+       FROM orders o
+       WHERE o.business_id = $1
+         AND LOWER(BTRIM(o.status::text)) IN ('open', 'preparing', 'ready', 'served')
+         AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.order_id = o.id AND p.paid_at IS NOT NULL)
+         ${scope.branchId ? 'AND o.branch_id = $2' : ''}`,
       salesParams
     )
     const { rows: tenderData } = await query(
@@ -1486,14 +1496,14 @@ export async function getReportSummary(req, res) {
          JOIN orders o ON o.id = p.order_id
          WHERE p.business_id = $1 AND o.business_id = $1
            AND p.paid_at IS NOT NULL
-           AND o.status IN ('Paid', 'Served')
+           AND LOWER(BTRIM(o.status::text)) = 'paid'
            AND COALESCE(p.reference, '') NOT LIKE 'REFUND-%'
            ${scope.branchId ? 'AND p.branch_id = $2 AND o.branch_id = $2' : ''}
          UNION ALL
          SELECT o.total_amount AS amount, o.payment_method::text AS method
          FROM orders o
-         WHERE o.business_id = $1 AND o.status IN ('Paid', 'Served')
-           AND LOWER(o.payment_method) IN ('cash', 'card', 'pos')
+         WHERE o.business_id = $1 AND LOWER(BTRIM(o.status::text)) = 'paid'
+           AND o.payment_method IS NOT NULL
            ${scope.branchId ? 'AND o.branch_id = $2' : ''}
            AND NOT EXISTS (
              SELECT 1 FROM payments p
@@ -1501,7 +1511,8 @@ export async function getReportSummary(req, res) {
            )
        )
        SELECT COALESCE(SUM(amount) FILTER (WHERE LOWER(method) = 'cash'), 0) AS cash_sales,
-              COALESCE(SUM(amount) FILTER (WHERE LOWER(method) IN ('card', 'pos')), 0) AS card_sales
+              COALESCE(SUM(amount) FILTER (WHERE LOWER(method) IN ('card', 'pos')), 0) AS card_sales,
+              COALESCE(SUM(amount) FILTER (WHERE LOWER(method) NOT IN ('cash', 'card', 'pos')), 0) AS other_sales
        FROM tender_entries`,
       salesParams
     )
@@ -1557,6 +1568,8 @@ export async function getReportSummary(req, res) {
         totalSales: financialSummary.totalSales,
         cashSales: Number(tenderData[0].cash_sales) || 0,
         cardSales: Number(tenderData[0].card_sales) || 0,
+        otherSales: Number(tenderData[0].other_sales) || 0,
+        unpaidOrderValue: Number(unpaidData[0].unpaid_order_value) || 0,
         netProfit: financialSummary.netProfit,
         vatDue: financialSummary.vatTotal,
         totalOrders: Number(salesData[0].total_orders) || 0,
@@ -3251,10 +3264,7 @@ export async function generateQRPayment(req, res) {
       return res.status(503).json({ error: 'Automatic QR payments need MTN MoMo or Airtel Money credentials configured on the server.' })
     }
 
-    const frontendUrl = String(process.env.FRONTEND_URL || '').trim()
-    if (!frontendUrl) {
-      return res.status(503).json({ error: 'Set FRONTEND_URL to the public address of this app before generating a payment QR code.' })
-    }
+    const frontendUrl = getFrontendUrl()
     const paymentUrl = new URL('/payment', frontendUrl)
     paymentUrl.searchParams.set('orderId', order.id)
     paymentUrl.searchParams.set('providers', availableProviders.join(','))

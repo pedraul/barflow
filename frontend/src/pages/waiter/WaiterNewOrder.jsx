@@ -132,7 +132,7 @@ const allCategories = useMemo(() => menu?.categories || [], [menu])
   return <div className="page waiter-new-order bg-white min-h-screen">
     {cartNotice && <div role="status" aria-live="polite" className="customer-cart-toast">{cartNotice}</div>}
     <div className="p-6 lg:p-8">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-5"><div><p className="text-xs font-bold text-amber-600 uppercase tracking-wider">{t("Waiter workspace")}</p><h1 className="text-3xl font-extrabold text-slate-950">{t("New Order for Customer")}</h1><p className="text-slate-500 mt-1">{t("Build the customer's order and send it to the operator for routing.")}</p></div><button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} className="flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-3 font-bold text-white shadow-sm hover:bg-slate-700">{' '}{t("My Cart")}{' '}<span className="grid h-6 min-w-6 place-items-center rounded-full bg-orange-700 px-1 text-xs text-white">{count}</span></button></div>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-5"><div><p className="text-xs font-bold text-amber-600 uppercase tracking-wider">{t("Waiter workspace")}</p><h1 className="text-3xl font-extrabold text-slate-950">{t("New Order for Customer")}</h1><p className="text-slate-500 mt-1">{t("Build the customer's order and send it to the operator for routing.")}</p></div><button type="button" onClick={proceed} className="flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-3 font-bold text-white shadow-sm hover:bg-slate-700">{' '}{t("My Cart")}{' '}<span className="grid h-6 min-w-6 place-items-center rounded-full bg-orange-700 px-1 text-xs text-white">{count}</span></button></div>
       <div className="waiter-order-layout min-h-[680px]">
         <section className="waiter-order-menu w-full rounded-xl border border-slate-200 bg-white p-5 md:p-7">
           {/* Search bar always visible */}
@@ -257,6 +257,12 @@ const allCategories = useMemo(() => menu?.categories || [], [menu])
             </>
           )}
         </section>
+
+        <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-6 sm:shadow-none">
+          <button type="button" onClick={proceed} className="mx-auto flex w-full max-w-xl items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 font-bold text-white hover:bg-orange-700">
+            {t('View Cart')} ({count})
+          </button>
+        </div>
 
         {cartOpen && <aside className="waiter-order-cart p-5 border border-slate-200 bg-white">
           <div className="flex justify-between border-b pb-4">

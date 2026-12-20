@@ -55,7 +55,8 @@ export default function Overview() {
     { label: 'Total Sales', value: fmt(summary?.totalSales), hint: 'All completed & paid orders', trend: '+12.5%', trendUp: true, to: '/owner/revenue' },
     { label: 'Net Profit', value: fmt(summary?.netProfit), hint: 'Sales minus product and salary costs', trend: '+8.2%', trendUp: true, to: '/owner/revenue' },
     { label: 'VAT Total', value: fmt(summary?.vatDue), hint: 'VAT from completed sales', trend: '-2.1%', trendUp: false, to: '/owner/revenue' },
-    { label: 'Cash / Card', value: `${fmt(summary?.cashSales)} / ${fmt(summary?.cardSales)}`, hint: 'Split by payment method', trend: '+5.4%', trendUp: true, to: '/owner/revenue' },
+    { label: 'Cash / Card / Other', value: `${fmt(summary?.cashSales)} / ${fmt(summary?.cardSales)} / ${fmt(summary?.otherSales)}`, hint: 'Received payments by method', trend: '+5.4%', trendUp: true, to: '/owner/revenue' },
+    { label: 'Unpaid Orders', value: fmt(summary?.unpaidOrderValue), hint: 'Placed orders awaiting payment', to: '/owner/revenue' },
   ]
 
   return (

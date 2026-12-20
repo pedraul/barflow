@@ -1,11 +1,41 @@
 import axios from 'axios'
 import { getAccountantBranch, isAccountantSession } from '../utils/accountantBranch'
 
-const rawApiUrl = import.meta.env.VITE_API_URL || 'https://barflow-b64c.onrender.com'
-// Never talk to the API over plain HTTP from a deployed page (only a local dev server may use http).
-const isLocalApi = /^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(rawApiUrl)
-const secureApiUrl = !isLocalApi && /^http:\/\//i.test(rawApiUrl) ? rawApiUrl.replace(/^http:/i, 'https:') : rawApiUrl
-const normalized = secureApiUrl.replace(/\/+$/, '')
+const rawApiUrl = String(
+  import.meta.env.VITE_API_URL || (import.meta.env.DEV ? 'http://localhost:5000' : '')
+).trim()
+
+if (!rawApiUrl) {
+  throw new Error('VITE_API_URL must be set to the HTTPS backend URL for production builds.')
+}
+
+let parsedApiUrl
+try {
+  parsedApiUrl = new URL(rawApiUrl)
+} catch {
+  throw new Error('VITE_API_URL must be a valid absolute URL.')
+}
+
+const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(parsedApiUrl.hostname.toLowerCase())
+const isLocalDevelopmentHttp = import.meta.env.DEV && parsedApiUrl.protocol === 'http:' && isLoopback
+if (
+  parsedApiUrl.username ||
+  parsedApiUrl.password ||
+  (parsedApiUrl.protocol !== 'https:' && !isLocalDevelopmentHttp)
+) {
+  throw new Error('The API must use HTTPS. HTTP is allowed only for a localhost development server.')
+}
+
+if (
+  import.meta.env.PROD &&
+  typeof window !== 'undefined' &&
+  window.location.protocol !== 'https:' &&
+  !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname.toLowerCase())
+) {
+  throw new Error('The BarFlow website must be served over HTTPS outside local development.')
+}
+
+const normalized = parsedApiUrl.href.replace(/\/+$/, '')
 const baseURL = normalized.endsWith('/api') ? normalized : `${normalized}/api`
 
 console.log('[axios] baseURL =', baseURL)

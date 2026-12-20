@@ -2,6 +2,7 @@
 import './config/env.js'
 import express from 'express'
 import cors from 'cors'
+import { isIP } from 'node:net'
 
 import apiRouter from './routes/index.js'
 import { enforceHttps, securityHeaders } from './middleware/securityHeaders.js'
@@ -28,8 +29,24 @@ const app = express()
 const port = Number(process.env.PORT) || 5000
 
 // Global middleware
-// Behind Vercel/hosting proxies: trust X-Forwarded-Proto to detect HTTPS.
-app.set('trust proxy', 1)
+const trustedProxyRanges = String(process.env.TRUST_PROXY || '')
+  .split(',')
+  .map((range) => range.trim())
+  .filter(Boolean)
+const namedProxyRanges = new Set(['loopback', 'linklocal', 'uniquelocal'])
+for (const range of trustedProxyRanges) {
+  const [address, prefix, ...extra] = range.split('/')
+  const prefixLimit = isIP(address) === 4 ? 32 : 128
+  if (
+    extra.length ||
+    (!namedProxyRanges.has(range) &&
+      (!isIP(address) ||
+        (prefix !== undefined && (!/^\d+$/.test(prefix) || Number(prefix) > prefixLimit))))
+  ) {
+    throw new Error(`Invalid TRUST_PROXY entry "${range}". Use explicit IP addresses, CIDRs, or named ranges.`)
+  }
+}
+if (trustedProxyRanges.length) app.set('trust proxy', trustedProxyRanges)
 app.disable('x-powered-by')
 app.use(enforceHttps)
 app.use(securityHeaders)
@@ -39,7 +56,7 @@ app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ limit: '10mb', extended: true }))
 
 // Database status, so a missing/unreachable database shows a clear error
-// instead of crashing the whole function.
+// instead of crashing the server.
 const database = { ready: false, error: null }
 const databaseConfigured = Boolean(process.env.DATABASE_URL)
 
@@ -122,12 +139,12 @@ async function start() {
     // Says in the log whether password-reset and 2FA emails can be sent.
     checkMail().catch(() => {})
   } catch (error) {
-    // Keep serving: exiting here crashes every request on serverless hosts.
+    // Keep serving, so the status page and API errors explain the problem.
     database.error = error.message
     console.error(
       databaseConfigured
-        ? `[startup] Database unreachable (${error.message}). Check DATABASE_URL for this environment.`
-        : '[startup] DATABASE_URL is not set for this environment: add it in the hosting settings and redeploy.'
+        ? `[startup] Database unreachable (${error.message}). Check DATABASE_URL in backend/.env and that PostgreSQL is running.`
+        : '[startup] DATABASE_URL is not set: add it to backend/.env and restart the backend.'
     )
   }
   if (!isTransactionEncryptionConfigured()) {

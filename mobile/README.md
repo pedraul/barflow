@@ -6,7 +6,7 @@ like the website. Changes to the website reach the app the next time you build i
 
 ```
 mobile/
-  app-config.json        Live API address and public website address used by the app
+  app-config.json        Optional backend and website addresses for the app (see below)
   capacitor.config.json  App name (BarFlow) and ID (com.barflow.app)
   scripts/               Build helpers
   android/               The Android Studio project (makes the APK)
@@ -19,12 +19,26 @@ mobile/
 - Android Studio (it includes the Android SDK and Java)
 - `npm install` run once in both `frontend/` and `mobile/`
 
+## Where the app finds the backend
+
+The mobile app requires a backend HTTPS URL with a certificate trusted by Android. It does
+not use an HTTP address on the local network: that would expose login credentials and API
+traffic to other devices on the network. For local testing, use a trusted HTTPS reverse
+proxy/tunnel. Do not use a self-signed certificate or ship a build that disables certificate
+validation.
+
 ## Settings: `app-config.json`
+
+Set `apiUrl` to the backend's HTTPS URL before building. `publicWebsiteUrl` should be the
+public website's HTTPS URL if the app creates customer QR codes or payment links.
 
 | Key | What it is |
 | --- | --- |
-| `apiUrl` | The live backend, e.g. `https://barflow-b64c.onrender.com`. The app talks to this server. |
-| `publicWebsiteUrl` | The live website address. Customer QR codes and payment links printed from the app point here. Leave it empty only if there is no website; those links won't open on customers' phones. |
+| `apiUrl` | Required. The backend HTTPS URL, for example `https://api.example.com`. HTTP and self-signed/untrusted certificates are not accepted. |
+| `publicWebsiteUrl` | The public website HTTPS URL that customer QR codes and payment links printed from the app point to. |
+
+The Android app disables cleartext HTTP traffic. Configure a TLS certificate for the backend
+hostname and use a certificate chain trusted by Android before building.
 
 ## Install on your phone in one step
 
