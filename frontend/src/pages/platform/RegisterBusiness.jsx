@@ -197,7 +197,7 @@ export default function RegisterBusiness() {
             </div>
 
             <div className="space-y-1">
-              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-2">{t('Management')}</p>
+              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">{t('Management')}</p>
               <SidebarLink icon={<Briefcase size={16} />} label={t('Businesses')} active={true} />
               <SidebarLink icon={<CreditCard size={16} />} label={t('Subscription Plans')} />
               <SidebarLink icon={<RefreshCw size={16} />} label={t('Subscriptions')} />
@@ -205,7 +205,7 @@ export default function RegisterBusiness() {
             </div>
 
             <div className="space-y-1">
-              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-2">{t('System')}</p>
+              <p className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">{t('System')}</p>
               <SidebarLink icon={<Users size={16} />} label={t('Admins')} />
               <SidebarLink icon={<ClipboardList size={16} />} label={t('Audit Logs')} />
               <SidebarLink icon={<Settings size={16} />} label={t('Settings')} />

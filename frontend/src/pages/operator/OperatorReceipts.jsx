@@ -187,7 +187,7 @@ export default function OperatorReceipts() {
               <div className="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center text-slate-600 font-bold text-sm">{t("OP")}</div>
               <div className="text-left">
                 <p className="text-sm font-semibold text-slate-900 leading-tight">{t("Operator")}</p>
-                <p className="text-xs text-emerald-500 flex items-center gap-1"><span className="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block"></span>{' '}{t("Online")}</p>
+                <p className="text-xs text-emerald-600 flex items-center gap-1"><span className="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block"></span>{' '}{t("Online")}</p>
               </div>
             </div>
           </div>
@@ -212,13 +212,13 @@ export default function OperatorReceipts() {
                       <span className="font-bold text-slate-900 text-sm">{t("Order")} {receipt.orderNumber}</span>
                       <OrderStatusBadge status={receipt.status} />
                     </div>
-                    <span className="text-[11px] text-slate-400 font-medium">{receipt.createdAt}</span>
+                    <span className="text-[11px] text-slate-500 font-medium">{receipt.createdAt}</span>
                   </div>
                   <div className="space-y-1">
                     {(receipt.items || []).map((item, idx) => (
                       <div key={idx} className="flex justify-between text-xs text-slate-600">
                         <span>{item.name}</span>
-                        <span className="text-slate-400">{t("x")}{item.quantity}</span>
+                        <span className="text-slate-500">{t("x")}{item.quantity}</span>
                         <span className="font-medium text-slate-700">{MONEY(item.price)}</span>
                       </div>
                     ))}

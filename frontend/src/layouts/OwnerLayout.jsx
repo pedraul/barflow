@@ -9,6 +9,7 @@ import {
 import { SidebarLink } from '../components/ui/SharedComponents'
 import BranchBadge from '../components/BranchBadge'
 import BackButton from '../components/BackButton'
+import AppPreferences from '../components/AppPreferences'
 import { usePreferences } from '../context/PreferencesContext'
 
 const OWNER_LINKS = [
@@ -180,7 +181,7 @@ export default function OwnerLayout({ children }) {
   if (checking) {
     return (
       <div className="flex flex-col min-h-screen">
-        <main className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-4)' }}>{t('Checking subscription status…')}</main>
+        <main className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-3)' }}>{t('Checking subscription status…')}</main>
       </div>
     )
   }
@@ -216,6 +217,8 @@ export default function OwnerLayout({ children }) {
             <div className="mobile-brand">{t('BarFlow')}</div>
             <BranchBadge />
             <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')} style={{ marginLeft: 'auto' }}>{t('Logout')}</button>
+            {/* Computers: language and theme sit in the bar (floating, they covered Logout). */}
+            <div className="topbar-preferences"><AppPreferences inline /></div>
           </header>
         </>
       )}
@@ -236,6 +239,8 @@ export default function OwnerLayout({ children }) {
               </div>
               {navLinks}
             </div>
+            {/* Phones: language and theme in the menu (floating, they covered the page). */}
+            <div className="drawer-preferences"><AppPreferences inline /></div>
             <div className="p-4 border-t border-slate-800">
               <button type="button" className="sidebar-link sidebar-logout w-full" onClick={handleLogout}>
                 <LogOut size={18} /> {t('Logout')}

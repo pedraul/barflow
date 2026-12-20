@@ -5,6 +5,7 @@ import { usePreferences } from '../context/PreferencesContext'
 import BranchBadge from './BranchBadge'
 import ShiftControl from './ShiftControl'
 import BackButton from './BackButton'
+import AppPreferences from './AppPreferences'
 
 export default function Layout({ children, navLinks, sidebar, logoutButton }) {
   const { status } = useSubscription()
@@ -49,6 +50,8 @@ export default function Layout({ children, navLinks, sidebar, logoutButton }) {
             <BranchBadge />
             <div className="shift-control-slot"><ShiftControl /></div>
             {logoutButton && <div className="mobile-logout-wrapper">{logoutButton}</div>}
+            {/* Computers: language and theme sit in the bar (floating, they covered Logout). */}
+            <div className="topbar-preferences"><AppPreferences inline /></div>
           </header>
         </>
       )}
@@ -63,6 +66,8 @@ export default function Layout({ children, navLinks, sidebar, logoutButton }) {
             }}
           >
             {sidebar}
+            {/* Phones: language and theme in the menu (floating, they covered the page). */}
+            <div className="drawer-preferences"><AppPreferences inline /></div>
           </aside>
         )}
 

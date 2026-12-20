@@ -921,6 +921,10 @@
   --brand-dark: #b45309;
   --brand-subtle: #fffbeb;
   --brand-glow: rgba(245, 158, 11, 0.25);
+  /* White text on the amber brand is 2.2:1; burnt orange is 5.2:1. Amber text on white is 2.2:1. */
+  --brand-fill: #c2410c;
+  --brand-fill-hover: #9a3412;
+  --brand-text: #b45309;
 
   /* Accent */
   --accent: #d97706;
@@ -1052,7 +1056,7 @@ h1 { font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 800; letter-spacing: -0
 h2 { font-size: 1.25rem; }
 h3 { font-size: 1.0625rem; }
 p { margin: 0; line-height: 1.65; }
-a { color: var(--brand); text-decoration: none; font-weight: 600; transition: color var(--dur) var(--ease); }
+a { color: var(--brand-text); text-decoration: none; font-weight: 600; transition: color var(--dur) var(--ease); }
 a:hover { color: var(--brand-dark); }
 a:visited { color: var(--brand); }
 a:active { color: var(--brand); }
@@ -1533,7 +1537,7 @@ a:active { color: var(--brand); }
   position: absolute;
   inset: 0 auto 0 0;
   width: 3px;
-  background: var(--brand);
+  background: var(--brand-fill);
   border-radius: 0 2px 2px 0;
 }
 .summary-card:hover {
@@ -1638,7 +1642,7 @@ a:active { color: var(--brand); }
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--brand);
+  color: var(--brand-text);
 }
 
 /* ============================================================
@@ -2056,7 +2060,7 @@ table tbody tr:hover {
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 .invoice-row button:hover {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: white;
 }
 
@@ -2141,7 +2145,7 @@ table tbody tr:hover {
 
 .pay-action {
   color: #ffffff;
-  background: var(--brand);
+  background: var(--brand-fill);
   border: 1px solid var(--brand);
 }
 .pay-action:hover:not(:disabled) {
@@ -2283,7 +2287,7 @@ label {
   width: auto;
   margin: 0;
   padding: 0.6rem 0.85rem;
-  background: var(--brand);
+  background: var(--brand-fill);
   color: white;
   border: none;
   border-radius: var(--radius-sm);
@@ -2319,7 +2323,7 @@ label {
   grid-column: 1 / -1;
 }
 .create-user-form-actions button {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: white;
   border: none;
 }
@@ -2688,7 +2692,7 @@ label {
   font-size: 1.5rem;
   font-weight: 800;
 }
-.payment-success button { background: var(--brand); color: white; border: none; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; }
+.payment-success button { background: var(--brand-fill); color: white; border: none; padding: 0.6rem 0.85rem; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer; }
 
 /* ============================================================
    USER MANAGEMENT PAGE
@@ -2703,7 +2707,7 @@ label {
   align-items: center;
   padding: 0.6rem 0.85rem;
   color: #ffffff;
-  background: var(--brand);
+  background: var(--brand-fill);
   border-radius: var(--radius-sm);
   font-weight: 600;
   font-size: 0.875rem;
@@ -2800,7 +2804,8 @@ label {
   border-radius: var(--radius-full);
   margin: 0 0 0.35rem;
 }
-.text-sm { font-size: 0.85rem; color: var(--text-3); margin: 0.15rem 0; }
+/* In the base layer so Tailwind text colours (text-white on buttons...) win over the muted grey. */
+@layer base { .text-sm { font-size: 0.85rem; color: var(--text-3); margin: 0.15rem 0; } }
 
 .detail-grid {
   display: grid;
@@ -2838,7 +2843,7 @@ label {
   transition: all var(--dur) var(--ease);
 }
 .toggle.active {
-  background: var(--brand);
+  background: var(--brand-fill);
   border-color: var(--brand);
   color: #ffffff;
 }
@@ -2897,7 +2902,7 @@ label {
   width: 0.6rem;
   height: 0.6rem;
   border-radius: 50%;
-  background: var(--brand);
+  background: var(--brand-fill);
   margin-top: 0.35rem;
   flex-shrink: 0;
 }
@@ -3070,7 +3075,7 @@ label {
   color: var(--brand);
 }
 .audit-filter.active {
-  background: var(--brand);
+  background: var(--brand-fill);
   border-color: var(--brand);
   color: #ffffff;
 }
@@ -3555,7 +3560,7 @@ label {
   position: absolute;
   top: -0.6rem;
   right: 1rem;
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   font-size: 0.58rem;
   font-weight: 800;
@@ -3605,7 +3610,7 @@ label {
   padding: 0.65rem 1rem;
   border: none;
   border-radius: var(--radius-sm);
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   font: inherit;
   font-weight: 700;
@@ -3868,7 +3873,7 @@ label {
 }
 .obw-subtab:hover { color: var(--text); }
 .obw-subtab.active {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   box-shadow: var(--shadow-xs);
 }
@@ -4020,7 +4025,7 @@ label {
   position: absolute;
   top: -0.6rem;
   right: 1rem;
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   font-size: 0.58rem;
   font-weight: 700;
@@ -4380,7 +4385,7 @@ label {
 }
 .workspace-actions button:hover {
   color: #ffffff;
-  background: var(--brand);
+  background: var(--brand-fill);
   border-color: var(--brand);
 }
 
@@ -4411,7 +4416,7 @@ label {
   width: 1.75rem;
   height: 1.75rem;
   color: #ffffff;
-  background: var(--brand);
+  background: var(--brand-fill);
   border-radius: 50%;
   font-weight: 800;
   font-size: 0.8rem;
@@ -4771,7 +4776,7 @@ label {
 .alert-content p { margin: 2px 0 0; font-size: 13px; color: var(--text-3); }
 .alert-icon { font-size: 28px; }
 .btn-renew {
-  margin-left: auto; padding: 8px 20px; background: var(--brand); color: #fff;
+  margin-left: auto; padding: 8px 20px; background: var(--brand-fill); color: #fff;
   border: none; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 14px; white-space: nowrap;
 }
 .btn-renew:hover { background: var(--brand-dark); }
@@ -4812,7 +4817,7 @@ label {
 
 /* Buttons */
 .btn-primary {
-  padding: 10px 24px; background: var(--brand); color: #fff; border: none; border-radius: 8px;
+  padding: 10px 24px; background: var(--brand-fill); color: #fff; border: none; border-radius: 8px;
   font-weight: 600; font-size: 14px; cursor: pointer; transition: all 0.15s ease;
 }
 .btn-primary:hover { background: var(--brand-dark); }
@@ -4823,7 +4828,7 @@ label {
 }
 .btn-secondary:hover { background: var(--surface-2); }
 .btn-small {
-  padding: 6px 12px; font-size: 12px; border-radius: 6px; background: var(--brand);
+  padding: 6px 12px; font-size: 12px; border-radius: 6px; background: var(--brand-fill);
   color: #fff; border: none; cursor: pointer; font-weight: 500;
 }
 .btn-small:hover { background: var(--brand-dark); }
@@ -4885,7 +4890,7 @@ label {
 
 /* Receipt */
 .receipt-card { max-width: 500px; margin: 0 auto; background: var(--surface); border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
-.receipt-header { background: var(--brand); color: #fff; padding: 20px; text-align: center; }
+.receipt-header { background: var(--brand-fill); color: #fff; padding: 20px; text-align: center; }
 .receipt-header h4 { margin: 0 0 4px; font-size: 18px; }
 .receipt-number { font-size: 13px; opacity: 0.9; font-family: monospace; }
 .receipt-body { padding: 20px; }
@@ -5325,7 +5330,7 @@ label {
   border-color: var(--brand);
 }
 .chat-send-btn {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
   border: none;
   border-radius: 50%;
@@ -5658,7 +5663,7 @@ label {
   color: var(--text-2);
 }
 .operator-btn-print {
-  background: var(--brand);
+  background: var(--brand-fill);
 }
 .operator-btn-kitchen {
   background: #fd7e14;
@@ -6193,7 +6198,7 @@ label {
   color: var(--text-2);
 }
 .operator-btn-print {
-  background: var(--brand);
+  background: var(--brand-fill);
 }
 .operator-btn-kitchen {
   background: #fd7e14;
@@ -6335,7 +6340,7 @@ label {
   color: var(--text-2);
 }
 .receipt-tab.active {
-  background: var(--brand);
+  background: var(--brand-fill);
   color: #fff;
 }
 .receipts-list {
@@ -6426,7 +6431,7 @@ label {
   color: var(--text-2);
 }
 .receipt-btn-print {
-  background: var(--brand);
+  background: var(--brand-fill);
 }
 
 @media (max-width: 900px) {
@@ -9657,7 +9662,7 @@ svg {
     position: absolute;
     inset: 0 auto 0 0;
     width: 3px;
-    background: var(--brand);
+    background: var(--brand-fill);
     border-radius: 0 2px 2px 0;
   }
   .summary-card strong,
@@ -9784,7 +9789,7 @@ svg {
   .pay-action,
   button[class*="bg-amber"] {
     color: #ffffff !important;
-    background: var(--brand) !important;
+    background: var(--brand-fill) !important;
     border: 1px solid var(--brand) !important;
   }
   .pay-action:hover:not(:disabled),
@@ -13579,3 +13584,121 @@ svg {
   margin: 0 !important;
 }
 .business-receipt .receipt-item-row > span:first-child { overflow-wrap: anywhere; }
+
+/* ============================================================
+   Language and theme: in the top bar on computers and in the menu on
+   phones (components/Layout.jsx, layouts/OwnerLayout.jsx). The floating
+   pill covered Logout on computers and the page on phones. Pages without
+   the menu (sign in, customer menu, ...) keep the floating pill.
+   ============================================================ */
+.topbar-preferences,
+.drawer-preferences {
+  display: none;
+}
+@media (min-width: 769px) {
+  .app-topbar .topbar-preferences {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: 8px;
+  }
+  .app-topbar .topbar-preferences .app-preferences {
+    position: static;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  body:has(.app-topbar .topbar-preferences) .app-preferences:not(.app-preferences--inline) {
+    display: none !important;
+  }
+  /* Dark mode: the bar was left white, so its light text and Logout were unreadable. */
+  :root[data-theme='dark'] .app-topbar {
+    background: var(--surface);
+    border-bottom-color: var(--border);
+  }
+}
+@media (max-width: 768px) {
+  body:has(.drawer-preferences) .app-preferences:not(.app-preferences--inline) {
+    display: none !important;
+  }
+  .drawer-preferences {
+    display: block;
+    padding: 12px 16px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+  }
+  .drawer-preferences .app-preferences {
+    position: static !important;
+    width: 100%;
+    justify-content: space-between;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .drawer-preferences .app-preferences-language {
+    flex: 1;
+  }
+  .drawer-preferences .app-preferences-language select {
+    width: 100% !important;
+    max-width: none;
+  }
+}
+
+/* ============================================================
+   Readable text in light and dark mode (contrast check of every screen,
+   2026-12-20). Same style, only colours that could not be read.
+   ============================================================ */
+/* Money flow and the payroll cards use --text-1, which was never defined:
+   their totals, names and amounts were near-black even in dark mode. */
+:root {
+  --text-1: var(--text);
+}
+/* Customer menu: the page stayed light grey in dark mode under light text. */
+:root[data-theme='dark'] .customer-storefront {
+  background: var(--bg) !important;
+}
+/* Back links ("← Back to user management"): amber on white was too pale. */
+.back-link {
+  color: var(--brand-text, #b45309) !important;
+}
+.back-link:hover {
+  color: var(--brand-dark, #92400e) !important;
+}
+:root[data-theme='dark'] .back-link {
+  color: var(--brand, #f59e0b) !important;
+}
+/* Stock: "Out of stock" was dark red on the dark cards. */
+:root[data-theme='dark'] .stock-card-out .stock-card-qty {
+  color: #fca5a5 !important;
+}
+/* Staff access: the "—" (not for this role) was almost white on white. */
+.access-na {
+  color: #64748b;
+}
+/* Dark mode: brand-coloured text stays light amber; the phone top bar goes dark
+   (it stayed frosted white under light text, so Menu, Back and Logout vanished). */
+:root[data-theme='dark'] {
+  --brand-text: #fbbf24;
+}
+@media (max-width: 768px) {
+  :root[data-theme='dark'] .app-topbar,
+  :root[data-theme='dark'] .mobile-topbar {
+    background: rgba(17, 28, 46, 0.94) !important;
+    border-bottom-color: var(--border) !important;
+  }
+}
+/* Pale amber buttons (bg-amber-50/100/200) keep their pale tint and dark text: the phone rule
+   that fills every "bg-amber" button with the brand colour left their dark text on dark orange. */
+:root:not([data-theme='dark']) button:is([class~='bg-amber-50'], [class~='bg-amber-50/50'], [class~='bg-amber-100'], [class~='bg-amber-200']) {
+  background: var(--brand-subtle) !important;
+  border-color: #fde68a !important;
+  color: var(--text) !important;
+}
+/* Count badges on saturated colours: white text (inside grey buttons they took the button's grey). */
+:is(.bg-orange-500, .bg-orange-600, .bg-red-500, .bg-red-600, .bg-rose-500).rounded-full {
+  color: #ffffff !important;
+}
+/* Staff list on phones: the sticky actions column stayed white in dark mode. */
+:root[data-theme='dark'] .staff-registry-table th:last-child,
+:root[data-theme='dark'] .staff-registry-table .staff-registry-actions {
+  background: var(--surface) !important;
+}

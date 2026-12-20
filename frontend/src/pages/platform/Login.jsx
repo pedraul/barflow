@@ -103,7 +103,7 @@ export default function Login() {
           <button
             onClick={() => { setMode('business'); setError('') }}
             className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
-              mode === 'business' ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-amber-50'
+              mode === 'business' ? 'bg-amber-400 text-[#1c1917] shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-amber-50'
             }`}
           >
             {t('Business Login')}
@@ -153,7 +153,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
+                className="w-full py-2.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold rounded-lg transition disabled:opacity-50"
               >
                 {loading ? t('Signing in...') : t('Sign In')}
               </button>

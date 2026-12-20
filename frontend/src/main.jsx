@@ -13,6 +13,8 @@ import { ToastProvider } from './context/ToastContext'
 import { CollapseOnNavigation } from './components/OnlyOneOpen'
 import './styles.css'
 import './styles/mobile.css'
+// Dark mode for colours pages set directly (tinted panels, badges, inline colours).
+import './styles/dark-mode.css'
 
 const openExternalLinkInEdge = (href) => {
   const normalizedHref = href.startsWith('http://') || href.startsWith('https://') ? href : `https://${href}`

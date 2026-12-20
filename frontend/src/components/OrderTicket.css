@@ -7,7 +7,7 @@
   --ot-ink: #111827;
   --ot-text: #1f2937;
   --ot-muted: #6b7280;
-  --ot-faint: #9ca3af;
+  --ot-faint: #7f8691; /* readable on the light ticket (was #9ca3af, 2.5:1) */
   --ot-line: #eceef2;
   --ot-paper: #ffffff;
   --ot-soft: #f6f7f9;
@@ -665,3 +665,7 @@
 :root[data-theme='dark'] .order-ticket .ot-note-info,
 :root[data-theme='dark'] .order-ticket .ot-tag { background: #172554; color: #bfdbfe; }
 :root[data-theme='dark'] .order-ticket .ot-crew-row.is-mine { background: rgba(96, 165, 250, 0.12); }
+/* Start / Current labels: the status colour alone was too dark on the dark ticket; the dot keeps it. */
+:root[data-theme='dark'] .order-ticket .ot-order-point span { color: var(--ot-text); }
+:root[data-theme='dark'] .order-ticket .ot-order-point.is-start span::before { background: #60a5fa; }
+:root[data-theme='dark'] .order-ticket .ot-order-point.is-end span::before { background: var(--ot-end-color); }
