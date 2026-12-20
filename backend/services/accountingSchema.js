@@ -1,7 +1,7 @@
 // Makes sure the accountant tables exist and carry business/branch columns.
 // Same idempotent SQL as migrations 20261121_scope_accounting_records.sql and
-// 20261122_create_expenses_and_documents.sql, embedded here so the tables are
-// created on first use even if those migrations have not run yet.
+// 20261122_create_expenses_and_documents.sql, embedded here (not read from
+// disk) because serverless bundles such as Vercel's do not ship the .sql files.
 import { pool } from '../config/database.js'
 
 const SCOPE_ACCOUNTING_RECORDS = `
