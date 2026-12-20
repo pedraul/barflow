@@ -1069,6 +1069,10 @@ a:active { color: var(--brand); }
 }
 
 /* ---- Keyframes ---- */
+/* Used with fill-mode "backwards", never "both": "both" keeps the last transform on the element
+   after the animation, and any transform makes the element the frame of every position: fixed
+   pop-up inside it. On a long page a pop-up (e.g. the waiter's refund form) then opened far above
+   the screen. "backwards" looks the same and leaves no transform behind. */
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
@@ -1397,7 +1401,7 @@ a:active { color: var(--brand); }
 .page {
   display: grid;
   gap: 1.25rem;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 .page-center {
   place-items: center;
@@ -1606,7 +1610,7 @@ a:active { color: var(--brand); }
   max-width: var(--max-w);
   margin: 0 auto;
   width: 100%;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 
 /* ============================================================
@@ -3318,7 +3322,7 @@ label {
   width: 100%;
   display: grid;
   gap: 1.25rem;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 .command-card {
   background: var(--surface);
@@ -3326,7 +3330,7 @@ label {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   padding: 1.4rem 1.5rem;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 .command-card h1 {
   font-size: clamp(1.35rem, 2.2vw, 1.75rem);
@@ -3446,7 +3450,7 @@ label {
   width: 100%;
   display: grid;
   gap: 1.25rem;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 .obw-banner {
   background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #3730a3 100%);
@@ -3483,7 +3487,7 @@ label {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   padding: 1.4rem 1.5rem;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 .obw-card h2 { margin: 0 0 0.3rem; font-size: 1.05rem; }
 .obw-card > p { margin: 0 0 1rem; color: var(--text-3); font-size: 0.82rem; }
@@ -3887,7 +3891,7 @@ label {
   width: 100%;
   display: grid;
   gap: 1.25rem;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 .billing-context {
   display: flex;
@@ -3952,7 +3956,7 @@ label {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
   padding: 1.4rem 1.5rem;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 .billing-card h2 { margin: 0 0 0.3rem; font-size: 1.05rem; }
 .billing-card > p { margin: 0 0 1rem; color: var(--text-3); font-size: 0.82rem; }
@@ -4146,7 +4150,7 @@ label {
 .od-section {
   display: grid;
   gap: 1rem;
-  animation: fade-up 0.4s var(--ease-out) both;
+  animation: fade-up 0.4s var(--ease-out) backwards;
 }
 .export-grid {
   display: grid;
@@ -13383,6 +13387,71 @@ svg {
 .waiter-pickup-table:hover { box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.2); }
 .waiter-pickup-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .waiter-pickup-heading h2 { margin: 0; font-size: 18px; }
+/* Search bar above every list of orders (components/OrderSearchBar.jsx). */
+.order-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+}
+.order-search .order-search-field {
+  position: relative;
+  display: flex;
+  /* Phone styles turn form labels into columns; this one stays a single row. */
+  flex-direction: row !important;
+  gap: 0 !important;
+  align-items: center;
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.order-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  pointer-events: none;
+}
+.order-search-field input[type='search'] {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 40px 10px 40px;
+  border: 1px solid var(--border-2);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.order-search-field input[type='search']::-webkit-search-cancel-button { display: none; }
+.order-search-field input[type='search']:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+.order-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.order-search-clear:hover { background: var(--surface-2); color: var(--text); }
+.order-search-count { font-size: 13px; color: var(--text-3); white-space: nowrap; }
 .waiter-refund-overlay {
   position: fixed;
   inset: 0;

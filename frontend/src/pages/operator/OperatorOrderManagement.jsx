@@ -8,6 +8,8 @@ import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { fetchOperatorOrders, fetchReadyOrders, routeOrder, updateOperatorOrderStatus, markOrderAsPaid } from '../../api/endpoints'
 import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut } from 'lucide-react'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
 function SidebarLink({ icon, label, badge, badgeColor, status, active, onClick }) {
@@ -40,6 +42,7 @@ export default function OperatorOrderManagement() {
   const [paymentOrderId, setPaymentOrderId] = useState(null)
   const [actionLoading, setActionLoading] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [search, setSearch] = useState('')
   const location = useLocation()
 
   // Following any link or tab collapses the menu so only the chosen page is shown.
@@ -142,17 +145,21 @@ export default function OperatorOrderManagement() {
   // The open order, kept up to date as the list reloads.
   const shownOrder = selectedOrder ? (orders.find((o) => o.id === selectedOrder.id) || selectedOrder) : null
 
-  const newOrders = orders.filter((o) => String(o.status || '').trim().toLowerCase() === 'open')
-  const preparingOrders = orders.filter((o) => String(o.status || '').trim().toLowerCase() === 'preparing')
-  const readyOrders = orders.filter((o) => String(o.status || '').trim().toLowerCase() === 'ready')
-  const completedOrders = orders.filter((o) => ['served', 'paid', 'cancelled'].includes(String(o.status || '').trim().toLowerCase()))
+  // The search bar narrows every tab (and its count) to the matching orders.
+  const searched = filterOrdersBySearch(orders, search)
+  const newOrders = searched.filter((o) => String(o.status || '').trim().toLowerCase() === 'open')
+  const preparingOrders = searched.filter((o) => String(o.status || '').trim().toLowerCase() === 'preparing')
+  const readyOrders = searched.filter((o) => String(o.status || '').trim().toLowerCase() === 'ready')
+  const completedOrders = searched.filter((o) => ['served', 'paid', 'cancelled'].includes(String(o.status || '').trim().toLowerCase()))
 
   const displayOrders = activeTab === 'new' ? newOrders
     : activeTab === 'preparing' ? preparingOrders
     : activeTab === 'ready' ? readyOrders
     : activeTab === 'completed' ? completedOrders
-    : orders
-  const emptyOrdersMessage = activeTab === 'new'
+    : searched
+  const emptyOrdersMessage = search.trim() && orders.length
+    ? t('No orders match your search.')
+    : activeTab === 'new'
     ? t('No new orders')
     : activeTab === 'preparing' ? t('No orders are being prepared')
     : activeTab === 'ready' ? t('No orders are ready')
@@ -304,8 +311,11 @@ export default function OperatorOrderManagement() {
               </button>
               <button onClick={() => setActiveTab('completed')} className={`px-6 py-3 text-sm font-semibold transition ${activeTab === 'completed' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}>{t("Completed (")}{completedOrders.length})
               </button>
-              <button onClick={() => setActiveTab('all')} className={`px-6 py-3 text-sm font-semibold transition ${activeTab === 'all' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}>{t("All Orders (")}{orders.length})
+              <button onClick={() => setActiveTab('all')} className={`px-6 py-3 text-sm font-semibold transition ${activeTab === 'all' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-slate-600 hover:text-slate-900'}`}>{t("All Orders (")}{searched.length})
               </button>
+            </div>
+            <div className="px-4 pt-4">
+              <OrderSearchBar value={search} onChange={setSearch} shown={searched.length} total={orders.length} />
             </div>
 
             <div className="overflow-x-auto">

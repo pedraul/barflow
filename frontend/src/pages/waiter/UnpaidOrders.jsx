@@ -1,6 +1,8 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderTicket, { TicketButton } from '../../components/OrderTicket'
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useOrders } from '../../context/OrdersContext'
@@ -49,6 +51,7 @@ export default function WaiterUnpaidOrders() {
   const { user } = useAuth()
   const { orders, loaded, error, refreshOrders } = useOrders()
   const waiterId = user?.id
+  const [search, setSearch] = useState('')
 
   const unpaidOrders = useMemo(
     () => orders.filter(
@@ -56,6 +59,7 @@ export default function WaiterUnpaidOrders() {
     ),
     [orders, waiterId]
   )
+  const shownOrders = filterOrdersBySearch(unpaidOrders, search)
 
   // A customer's QR order at a table is paid by scanning that table (the customer's phone
   // shows the payment confirmed only after the scan).
@@ -93,8 +97,11 @@ export default function WaiterUnpaidOrders() {
           <p>{t("All of your active waiter orders are paid or there are no pending payments yet.")}</p>
         </div>
       ) : (
+        <>
+        <OrderSearchBar value={search} onChange={setSearch} shown={shownOrders.length} total={unpaidOrders.length} />
+        {!shownOrders.length && <div className="emptyState" style={{ padding: '36px', textAlign: 'center', color: '#6c757d' }}><p>{t('No orders match your search.')}</p></div>}
         <div className="order-ticket-grid">
-          {unpaidOrders.map((order) => (
+          {shownOrders.map((order) => (
             <OrderTicket
               key={order.id}
               order={order}
@@ -110,6 +117,7 @@ export default function WaiterUnpaidOrders() {
             />
           ))}
         </div>
+        </>
       )}
     </div>
   )

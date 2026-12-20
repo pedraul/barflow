@@ -6,6 +6,8 @@ import * as api from '../../api/endpoints'
 import { useAuth } from '../../context/AuthContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
 import { useNow } from '../../utils/orderWork'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 
 export default function WaiterOrderHistory() {
   // Reload when someone else in the business changes data (web or app).
@@ -34,6 +36,7 @@ export default function WaiterOrderHistory() {
   const [to, setTo] = useState('')
   const [totalRevenue, setTotalRevenue] = useState(0)
   const [totalOrders, setTotalOrders] = useState(0)
+  const [search, setSearch] = useState('')
   const { user } = useAuth()
 
   const loadHistory = async () => {
@@ -92,6 +95,8 @@ export default function WaiterOrderHistory() {
     { key: 'month', label: 'This Month' },
     { key: 'all', label: 'All Time' },
   ]
+
+  const shownOrders = filterOrdersBySearch(orders, search)
 
   return (
     <div className="page waiter-order-history">
@@ -157,11 +162,15 @@ export default function WaiterOrderHistory() {
           <p>{t("Orders you create will appear here permanently.")}</p>
         </div>
       ) : (
-        <div className="order-ticket-grid">
-          {orders.map((order) => (
-            <OrderTicket key={order.id} order={order} now={now} footer={formatDate(order.createdAt)} onChanged={loadHistory} onPay={payOrder} />
-          ))}
-        </div>
+        <>
+          <OrderSearchBar value={search} onChange={setSearch} shown={shownOrders.length} total={orders.length} />
+          {!shownOrders.length && <div className="emptyState" style={{ padding: '36px', textAlign: 'center', color: '#6c757d' }}><p>{t('No orders match your search.')}</p></div>}
+          <div className="order-ticket-grid">
+            {shownOrders.map((order) => (
+              <OrderTicket key={order.id} order={order} now={now} footer={formatDate(order.createdAt)} onChanged={loadHistory} onPay={payOrder} />
+            ))}
+          </div>
+        </>
       )}
     </div>
   )

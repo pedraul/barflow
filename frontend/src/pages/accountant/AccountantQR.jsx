@@ -2,6 +2,8 @@ import React, { useEffect, useState, useMemo } from 'react'
 import { fetchOrders } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const money = (v) =>
@@ -19,6 +21,8 @@ export default function AccountantQR() {
   const [error, setError] = useState(null)
   const [status, setStatus] = useState('')
   const [expandedId, setExpandedId] = useState(null)
+  const [search, setSearch] = useState('')
+  const shownOrders = filterOrdersBySearch(orders, search)
 
   const load = async () => {
     setLoading(true)
@@ -88,12 +92,16 @@ export default function AccountantQR() {
           </select>
         </div>
 
+        <OrderSearchBar value={search} onChange={setSearch} shown={shownOrders.length} total={orders.length} />
+
         {error && <div className="text-red-600 text-sm mb-4">{error}</div>}
 
         {loading ? (
           <div className="text-center text-slate-400 py-12">{t('Loading QR orders...')}</div>
         ) : orders.length === 0 ? (
           <div className="text-center text-slate-400 py-12">{t('No QR orders found.')}</div>
+        ) : shownOrders.length === 0 ? (
+          <div className="text-center text-slate-400 py-12">{t('No orders match your search.')}</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -108,7 +116,7 @@ export default function AccountantQR() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {orders.map((order) => (
+                {shownOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-slate-50/80">
                     <td className="p-2 font-semibold text-slate-900">{String(order.orderNumber || order.id).padStart(3, '0')}</td>
                     <td className="p-2">{t('Table')} {order.tableNumber}</td>

@@ -7,6 +7,8 @@ import { usePreferences } from '../../context/PreferencesContext'
 import OrderStatusBadge from '../../components/OrderStatusBadge'
 import { OrderTicketModal } from '../../components/OrderTicket'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 
 const money = (v) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'RWF', minimumFractionDigits: 0 }).format(v || 0)
 
@@ -22,6 +24,8 @@ export default function OwnerWaiterOrders() {
   const [waitersLoading, setWaitersLoading] = useState(true)
   const [restockOrder, setRestockOrder] = useState(null)
   const [viewOrder, setViewOrder] = useState(null)
+  const [search, setSearch] = useState('')
+  const shownOrders = filterOrdersBySearch(orders, search)
 
   useEffect(() => {
     let active = true
@@ -113,10 +117,16 @@ export default function OwnerWaiterOrders() {
               {waiters.find((w) => w.id === selectedWaiter)?.name || t('Waiter')} {t('— Orders')}
             </h3>
 
+            {orders.length > 0 && (
+              <OrderSearchBar value={search} onChange={setSearch} shown={shownOrders.length} total={orders.length} />
+            )}
+
             {loading ? (
               <p className="text-center text-slate-400 mt-8">{t('Loading orders...')}</p>
             ) : orders.length === 0 ? (
               <p className="text-center text-slate-400 mt-8">{t('No orders found for this waiter.')}</p>
+            ) : shownOrders.length === 0 ? (
+              <p className="text-center text-slate-400 mt-8">{t('No orders match your search.')}</p>
             ) : (
               <div className="border border-slate-200 rounded-lg overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
@@ -132,7 +142,7 @@ export default function OwnerWaiterOrders() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {orders.map((o) => {
+                    {shownOrders.map((o) => {
                       const canRestock = ['Open', 'Preparing'].includes(o.status)
                     return (
                     <tr key={o.id} className="hover:bg-indigo-50 align-middle">
