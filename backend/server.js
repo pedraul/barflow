@@ -15,6 +15,8 @@ import { repairProductImages } from './utils/productImage.js'
 import { query } from './config/database.js'
 import { checkMail } from './config/mail.js'
 
+dotenv.config()
+
 // A live server must not start without its own JWT_SECRET (anyone could sign tokens).
 try {
   checkJwtSecret()
@@ -22,8 +24,6 @@ try {
   console.error(`[security] ${error.message}`)
   process.exit(1)
 }
-
-dotenv.config()
 
 const app = express()
 const port = Number(process.env.PORT) || 5000
