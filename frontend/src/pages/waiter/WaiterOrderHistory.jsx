@@ -13,7 +13,8 @@ export default function WaiterOrderHistory() {
   // Reload when someone else in the business changes data (web or app).
   useLiveRefresh(() => loadHistory())
   const { t } = usePreferences()
-  const now = useNow(1000)
+  // Order tickets run their own clocks (components/LiveTimer.jsx): this page does not tick.
+  const now = Date.now()
   const navigate = useNavigate()
   // Paying from a ticket: a table QR order is paid by scanning the table; others at checkout.
   const payOrder = (order) => {

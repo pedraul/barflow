@@ -51,7 +51,8 @@ export default function AllOrdersPage({ eyebrow = 'Orders' }) {
   useLiveRefresh(() => load())
   const { t } = usePreferences()
   const { user } = useAuth()
-  const now = useNow(1000)
+  // Order tickets run their own clocks (components/LiveTimer.jsx): this page does not tick.
+  const now = Date.now()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)

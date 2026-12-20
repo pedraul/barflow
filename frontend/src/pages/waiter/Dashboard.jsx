@@ -21,7 +21,8 @@ export default function WaiterDashboard() {
   const [readyError, setReadyError] = useState('')
   const [deliveringId, setDeliveringId] = useState(null)
   const [openOrder, setOpenOrder] = useState(null)
-  const now = useNow(1000)
+  // Order tickets run their own clocks (components/LiveTimer.jsx): this page does not tick.
+  const now = Date.now()
   const navigate = useNavigate()
 
   const loadWaiterOrders = () => api.fetchWaiterOrderHistory()
@@ -59,7 +60,8 @@ export default function WaiterDashboard() {
 
   useEffect(() => {
     loadReadyOrders()
-    const refreshTimer = window.setInterval(loadReadyOrders, 5000)
+    // Changes arrive at once through live updates; this is only a backup reload.
+    const refreshTimer = window.setInterval(loadReadyOrders, 15000)
     return () => window.clearInterval(refreshTimer)
   }, [user?.branchId])
 

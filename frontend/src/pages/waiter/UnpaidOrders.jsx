@@ -46,7 +46,8 @@ const isUnpaidStatus = (status) => {
 
 export default function WaiterUnpaidOrders() {
   const { t } = usePreferences()
-  const now = useNow(1000)
+  // Order tickets run their own clocks (components/LiveTimer.jsx): this page does not tick.
+  const now = Date.now()
   const navigate = useNavigate()
   const { user } = useAuth()
   const { orders, loaded, error, refreshOrders } = useOrders()

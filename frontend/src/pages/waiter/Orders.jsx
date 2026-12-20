@@ -14,7 +14,8 @@ export default function WaiterOrders() {
   // Reload when someone else in the business changes data (web or app).
   useLiveRefresh(() => loadOrders())
   const { t } = usePreferences()
-  const now = useNow(1000)
+  // Order tickets run their own clocks (components/LiveTimer.jsx): this page does not tick.
+  const now = Date.now()
   const [orders, setOrders] = useState([])
   const [readyOrders, setReadyOrders] = useState([])
   const [myTables, setMyTables] = useState([])
@@ -91,7 +92,8 @@ export default function WaiterOrders() {
 
   useEffect(() => {
     loadOrders()
-    const interval = setInterval(loadOrders, 5000)
+    // Changes arrive at once through live updates; this is only a backup reload.
+    const interval = setInterval(loadOrders, 15000)
     return () => clearInterval(interval)
   }, [])
 
