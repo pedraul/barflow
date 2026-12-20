@@ -53,9 +53,9 @@ export default function TwoFactorVerify() {
     if (isPlatformAdmin && email && adminId) {
       // For platform admin, the code is already sent by the login endpoint
       setTimer(45)
-    } else if (tempToken && email && userId) {
+    } else if (tempToken) {
       setLoading(true)
-      api.sendTwoFactorCode(email, userId, method)
+      api.sendTwoFactorCode(tempToken)
         .then(() => setTimer(45))
         .catch((err) => setError(err.message || t('Failed to send verification code.')))
         .finally(() => setLoading(false))
@@ -108,11 +108,13 @@ export default function TwoFactorVerify() {
           setPendingDashboard(dashboard)
         }
       } else {
-        const result = await api.verifyTwoFactorCode(userId, code)
-        if (result.success) {
-          const rawUser = decodeJwtPayload(tempToken) || {}
+        // The server returns the real sign-in only for the right code (the tempToken alone
+        // is refused everywhere else).
+        const result = await api.verifyTwoFactorCode(tempToken, code)
+        if (result.success && result.token) {
+          const rawUser = result.user || decodeJwtPayload(result.token) || {}
           login({
-            token: tempToken,
+            token: result.token,
             user: {
               id: rawUser.id || userId,
               name: rawUser.name || '',
@@ -162,7 +164,7 @@ export default function TwoFactorVerify() {
     setError('')
     setLoading(true)
     try {
-      await api.sendTwoFactorCode(email, userId, method)
+      await api.sendTwoFactorCode(tempToken)
       setTimer(45)
     } catch (err) {
       setError(err.message || t('Failed to resend code.'))

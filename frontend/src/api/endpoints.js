@@ -27,13 +27,15 @@ export async function updateTwoFactorSettings(payload) {
   return data
 }
 
-export async function sendTwoFactorCode(email, userId, method) {
-  const { data } = await api.post('/auth/2fa/send-code', { email, userId, method })
+// During sign-in: `tempToken` comes from login() when it answers requires2FA. The code is
+// emailed to the account's own address; verifying it returns the real { token, user }.
+export async function sendTwoFactorCode(tempToken) {
+  const { data } = await api.post('/auth/2fa/send-code', { tempToken })
   return data
 }
 
-export async function verifyTwoFactorCode(userId, code) {
-  const { data } = await api.post('/auth/2fa/verify', { userId, code })
+export async function verifyTwoFactorCode(tempToken, code) {
+  const { data } = await api.post('/auth/2fa/verify', { tempToken, code })
   return data
 }
 

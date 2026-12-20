@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { query } from '../config/database.js'
 import authMiddleware from '../middleware/authMiddleware.js'
-import { serializeAuditLogs, buildAuditVisibilityClause } from '../utils/audit.js'
+import { serializeAuditLogs, buildAuditVisibilityClause, getClientIp } from '../utils/audit.js'
 
 import authRoutes from './authRoutes.js'
 import userRoutes from './userRoutes.js'
@@ -26,7 +26,6 @@ import shiftRoutes from './shiftRoutes.js'
 import staffPermissionRoutes from './staffPermissionRoutes.js'
 import activityRoutes from './activityRoutes.js'
 import moneyFlowRoutes from './moneyFlowRoutes.js'
-import { seed } from '../seeders/seed.js'
 import { liveStream } from '../services/liveUpdates.js'
 
 const router = Router()
@@ -35,27 +34,9 @@ router.get('/health', (_req, res) => {
   res.json({ status: 'ok' })
 })
 
-// Debug route: quick DB connectivity and table check (dev only)
-router.get('/_debug/db', async (_req, res) => {
-  try {
-    const { rows: one } = await query('SELECT 1 AS ok')
-    const { rows: notif } = await query("SELECT COUNT(*) AS cnt FROM information_schema.tables WHERE table_name = 'notifications'")
-    res.json({ ok: one[0]?.ok === 1, notifications_table_exists: Number(notif[0]?.cnt) > 0 })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
-
-router.post('/reset', async (_req, res) => {
-  try {
-    await query('TRUNCATE TABLE businesses RESTART IDENTITY CASCADE')
-    await query('DELETE FROM platform_admins')
-    await seed()
-    res.json({ status: 'ok', message: 'Database reset and seeded.' })
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
+// There is deliberately no address that empties the database or shows its internals: the
+// former POST /reset (wiped every business, no sign-in) and GET /_debug/db were removed.
+// To start a local database over, drop and recreate it, then run `npm run db:bootstrap`.
 
 router.get('/dashboard/:role', (req, res) => {
   const { role } = req.params
@@ -163,14 +144,25 @@ router.get('/audit-logs/export', authMiddleware, async (req, res) => {
   }
 })
 
-router.post('/audit-logs', async (req, res) => {
-  const { actor, action, type = 'activity' } = req.body
-  if (!action) return res.status(400).json({ error: 'Action is required.' })
+// An activity entry written by a screen. Only signed-in staff, always in their own business and
+// under their own name (it used to be open to anyone and wrote into the first business found).
+router.post('/audit-logs', authMiddleware, async (req, res) => {
+  const { action, type = 'activity' } = req.body || {}
+  const text = String(action || '').trim()
+  if (!text) return res.status(400).json({ error: 'Action is required.' })
+  if (!req.user?.businessId) return res.status(403).json({ error: 'Only business accounts can add activity entries.' })
   try {
     const { rows } = await query(
-      `INSERT INTO audit_logs (business_id, actor_name, action, entity_type)
-       VALUES ((SELECT id FROM businesses LIMIT 1), $1, $2, $3) RETURNING id`,
-      [actor, action, type]
+      `INSERT INTO audit_logs (business_id, actor_id, actor_name, action, entity_type, ip_address)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [
+        req.user.businessId,
+        req.user.id,
+        req.user.full_name || req.user.email || 'User',
+        text.slice(0, 500),
+        String(type || 'activity').slice(0, 50),
+        getClientIp(req),
+      ]
     )
     res.status(201).json({ id: rows[0].id })
   } catch (error) {

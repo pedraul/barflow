@@ -4,14 +4,16 @@ import { usePreferences } from '../../context/PreferencesContext'
 
 export default function TwoFactorSetup() {
   const { t } = usePreferences()
-  const [settings, setSettings] = useState({ isEnabled: false, method: 'email', scope: 'platform' })
+  // Two-step sign-in for this business. Codes are emailed (SMS and authenticator apps are not
+  // available), and the setting only ever applies to the signed-in person's own business.
+  const [settings, setSettings] = useState({ isEnabled: false, method: 'email', scope: 'business' })
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState('')
 
   const load = async () => {
     try {
       const data = await api.getTwoFactorSettings()
-      setSettings({ isEnabled: data.isEnabled || false, method: data.method || 'email', scope: data.scope || 'platform' })
+      setSettings({ isEnabled: data.isEnabled || false, method: 'email', scope: 'business' })
     } catch (err) {
       console.error(err)
     }
@@ -26,12 +28,7 @@ export default function TwoFactorSetup() {
     setSaving(true)
     setMessage('')
     try {
-      const payload = {
-        isEnabled: settings.isEnabled,
-        method: settings.method,
-        scope: settings.scope,
-        businessId: settings.scope === 'business' ? settings.businessId : null,
-      }
+      const payload = { isEnabled: settings.isEnabled, method: 'email', scope: 'business' }
       const data = await api.updateTwoFactorSettings(payload)
       setSettings((prev) => ({ ...prev, ...data }))
       setMessage(t('Two-factor authentication settings saved.'))
@@ -54,16 +51,6 @@ export default function TwoFactorSetup() {
       <section className="user-section">
         <form onSubmit={handleSave}>
           <label>
-            {t('Scope')}
-            <select
-              value={settings.scope}
-              onChange={(e) => setSettings({ ...settings, scope: e.target.value })}
-            >
-              <option value="platform">{t('Platform (all businesses)')}</option>
-              <option value="business">{t('This Business Only')}</option>
-            </select>
-          </label>
-          <label>
             {t('Enable 2FA')}
             <input
               type="checkbox"
@@ -72,17 +59,7 @@ export default function TwoFactorSetup() {
             />
           </label>
           {settings.isEnabled && (
-            <label>
-              {t('Method')}
-              <select
-                value={settings.method}
-                onChange={(e) => setSettings({ ...settings, method: e.target.value })}
-              >
-                <option value="email">{t('Email')}</option>
-                <option value="sms">{t('SMS')}</option>
-                <option value="authenticator">{t('Authenticator App')}</option>
-              </select>
-            </label>
+            <p className="text-sm">{t('A 6-digit code is sent by email at each sign-in.')}</p>
           )}
           <button type="submit" className="pay-action" disabled={saving}>
             {saving ? t('Saving...') : t('Save Settings')}

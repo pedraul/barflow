@@ -5,13 +5,24 @@ import cors from 'cors'
 
 import apiRouter from './routes/index.js'
 import { enforceHttps, securityHeaders } from './middleware/securityHeaders.js'
+import { REFRESHED_TOKEN_HEADER } from './middleware/authMiddleware.js'
+import { checkJwtSecret } from './config/jwt.js'
 import { isTransactionEncryptionConfigured } from './utils/transactionCrypto.js'
 import { migrate, ensureBaseSchema } from './migrations/run.js'
-import { seed } from './seeders/seed.js'
-import { announceChanges } from './services/liveUpdates.js'
+import { seed, warnAboutDemoPasswords } from './seeders/seed.js'
+import { announceChanges, startSharedLiveChannel } from './services/liveUpdates.js'
 import { activityLogger } from './middleware/activityLog.js'
 import { repairProductImages } from './utils/productImage.js'
 import { query } from './config/database.js'
+import { checkMail } from './config/mail.js'
+
+// A live server must not start without its own JWT_SECRET (anyone could sign tokens).
+try {
+  checkJwtSecret()
+} catch (error) {
+  console.error(`[security] ${error.message}`)
+  process.exit(1)
+}
 
 const app = express()
 const port = Number(process.env.PORT) || 5000
@@ -22,7 +33,8 @@ app.set('trust proxy', 1)
 app.disable('x-powered-by')
 app.use(enforceHttps)
 app.use(securityHeaders)
-app.use(cors())
+// The website is on another address than the API: let it read the renewed sign-in token.
+app.use(cors({ exposedHeaders: [REFRESHED_TOKEN_HEADER] }))
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ limit: '10mb', extended: true }))
 
@@ -98,6 +110,17 @@ async function start() {
     repairProductImages(query).catch((error) => {
       console.error('[startup] Could not repair product pictures:', error.message)
     })
+
+    // Demo accounts that still have their published demo password (seeders/seed.js).
+    warnAboutDemoPasswords().catch((error) => {
+      console.error('[startup] Could not check for demo passwords:', error.message)
+    })
+
+    // Several backend copies: share live updates through PostgreSQL (LIVE_UPDATES_CHANNEL).
+    startSharedLiveChannel()
+
+    // Says in the log whether password-reset and 2FA emails can be sent.
+    checkMail().catch(() => {})
   } catch (error) {
     // Keep serving: exiting here crashes every request on serverless hosts.
     database.error = error.message

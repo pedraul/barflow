@@ -4,7 +4,7 @@ A bar management platform with React frontend and PostgreSQL backend.
 
 ## Overview
 
-- Frontend: React + Vite + TypeScript
+- Frontend: React + Vite (JavaScript)
 - Backend: Express + PostgreSQL
 - Role-based dashboards: Owner, Manager, Accountant, and Waiter.
 - Sales, inventory, staff shifts, reporting, and Cash / MTN MoMo / Airtel Money / POS payment records.
@@ -26,6 +26,25 @@ cd backend
 npm install
 npm run dev
 ```
+
+Run the backend tests with `npm test` (in `backend/`).
+
+Demo data (`npm run db:bootstrap`, or `RUN_DB_BOOTSTRAP=true`) is for a developer's own computer
+only. Its accounts get random passwords, printed once when they are created; a live server never
+creates demo data. At start-up the backend warns about accounts that still use an old published
+demo password (such as `admin@barflow.com` / `admin123`): change those passwords.
+
+### Security settings for a live server
+
+- `JWT_SECRET`: required (the backend refuses to start without it); use at least 32 random
+  characters. Sign-ins last 7 days and are renewed while in use, up to 30 days; then people sign
+  in again.
+- `TRANSACTION_ENCRYPTION_KEY`: seals financial records; keep a safe copy.
+- Email (password resets, 2FA codes): `EMAIL_USER` + `EMAIL_APP_PASSWORD` (Gmail), or `SMTP_*`.
+- `BACKUP_DIR`: where database backups go (default: `BarFlow-backups` in the home folder of the
+  account running the server). Never inside the project: backups hold every business's data.
+- Two-step sign-in sends 6-digit codes by email only (SMS and authenticator apps are not built).
+- `LIVE_UPDATES_CHANNEL=postgres` only when the backend runs as several copies.
 
 ### Online mobile-money payments
 

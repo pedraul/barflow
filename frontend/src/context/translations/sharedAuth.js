@@ -1,5 +1,13 @@
 export default {
   rw: {
+    'Search order #, table, name, item': 'Shakisha nimero, ameza, izina, ikintu',
+    'Search orders': 'Shakisha amabwiriza',
+    'Clear search': 'Siba ibyo washakishaga',
+    'No orders match your search.': 'Nta mabwiriza ahuye n’ibyo washakishije.',
+    'of': 'kuri',
+    'orders': 'amabwiriza',
+    'A 6-digit code is sent by email at each sign-in.': 'Kode y’imibare 6 yoherezwa kuri imeri igihe cyose winjira.',
+    'Two-step sign-in is turned on for the whole business by the owner, under Settings → Security. When it is on, a 6-digit code is emailed to you at each sign-in.': 'Kwinjira mu ntambwe ebyiri bifungurwa na nyir’ubucuruzi ku bucuruzi bwose, muri Igenamiterere → Umutekano. Iyo bifunguye, wohererezwa kode y’imibare 6 kuri imeri igihe cyose winjira.',
     '+250 78…': '+250 78…',
     '100 ready-to-use table QR codes, plus any additional table numbers registered to the selected branch.': 'Kode za QR z’ameza 100 ziteguye gukoreshwa, hamwe n’izindi nimero z’ameza zose zanditswe ku ishami ryatoranyijwe.',
     'Account activity': 'Ibikorwa bya konti',
@@ -254,6 +262,14 @@ export default {
     'Your salary payment status for the last 12 months.': 'Imiterere y’ubwishyu bw’umushahara wawe mu mezi 12 ashize.',
   },
   fr: {
+    'Search order #, table, name, item': 'N° de commande, table, nom, article',
+    'Search orders': 'Rechercher des commandes',
+    'Clear search': 'Effacer la recherche',
+    'No orders match your search.': 'Aucune commande ne correspond à votre recherche.',
+    'of': 'sur',
+    'orders': 'commandes',
+    'A 6-digit code is sent by email at each sign-in.': 'Un code à 6 chiffres est envoyé par e-mail à chaque connexion.',
+    'Two-step sign-in is turned on for the whole business by the owner, under Settings → Security. When it is on, a 6-digit code is emailed to you at each sign-in.': 'La connexion en deux étapes est activée pour toute l’entreprise par le propriétaire, dans Paramètres → Sécurité. Lorsqu’elle est activée, un code à 6 chiffres vous est envoyé par e-mail à chaque connexion.',
     '+250 78…': '+250 78…',
     '100 ready-to-use table QR codes, plus any additional table numbers registered to the selected branch.': '100 codes QR de table prêts à l’emploi, ainsi que tout autre numéro de table enregistré dans la succursale sélectionnée.',
     'Account activity': 'Activité du compte',

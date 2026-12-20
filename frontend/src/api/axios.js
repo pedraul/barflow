@@ -41,9 +41,29 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// Sign-in tokens expire (backend/config/jwt.js). While someone uses BarFlow the server sends a
+// renewed one in this header; AuthContext keeps it (event 'barflow:token-refreshed').
+// A 401 SESSION_EXPIRED means the sign-in is over: AuthContext signs out ('barflow:session-expired').
+const REFRESHED_TOKEN_HEADER = 'x-refreshed-token'
+
+function keepRefreshedToken(response) {
+  const fresh = response?.headers?.[REFRESHED_TOKEN_HEADER]
+  if (fresh && localStorage.getItem('auth_token')) {
+    localStorage.setItem('auth_token', fresh)
+    window.dispatchEvent(new CustomEvent('barflow:token-refreshed', { detail: fresh }))
+  }
+}
+
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    keepRefreshedToken(response)
+    return response
+  },
   async (error) => {
+    keepRefreshedToken(error.response)
+    if (error.response?.status === 401 && error.response?.data?.code === 'SESSION_EXPIRED' && localStorage.getItem('auth_token')) {
+      window.dispatchEvent(new CustomEvent('barflow:session-expired'))
+    }
     const config = error.config
     const retryable = config &&
       config.method?.toLowerCase() === 'get' &&
