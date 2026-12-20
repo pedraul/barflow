@@ -1,12 +1,41 @@
-import { query } from '../config/database.js'
+import crypto from 'crypto'
 import bcrypt from 'bcryptjs'
+import { query } from '../config/database.js'
+import { isProductionLike } from '../config/jwt.js'
 
+// Demo data for a developer's own computer: the business "BarFlow Demo", its branches, one
+// account per role, a platform admin, products and a subscription.
+//
+//   - Demo passwords are random and printed once, when the accounts are created. (They used to be
+//     fixed and published in this file: owner123, admin123..., so anyone could sign in.)
+//   - On a live server (production, Render, Vercel) no demo business or demo account is ever
+//     created. The first platform admin comes from PLATFORM_ADMIN_EMAIL and
+//     PLATFORM_ADMIN_PASSWORD, only while there is no platform admin yet.
+//   - At start-up the server warns about accounts that still use an old published demo password
+//     (warnAboutDemoPasswords).
+
+// [name, email, role, branch, username]
 const SEED_USERS = [
-  ['Aline Uwimana', 'aline@barflow.rw', 'owner', 'Head Office', 'owner123', 'owner'],
-  ['Eric Niyonzima', 'eric@barflow.rw', 'manager', 'Kigali Heights', 'manager123', 'manager'],
-  ['Claudine Mukamana', 'claudine@barflow.rw', 'accountant', 'Head Office', 'accountant123', 'accountant'],
-  ['David Habimana', 'david@barflow.rw', 'waiter', 'Kigali Heights', 'waiter123', 'waiter'],
+  ['Aline Uwimana', 'aline@barflow.rw', 'owner', 'Head Office', 'owner'],
+  ['Eric Niyonzima', 'eric@barflow.rw', 'manager', 'Kigali Heights', 'manager'],
+  ['Claudine Mukamana', 'claudine@barflow.rw', 'accountant', 'Head Office', 'accountant'],
+  ['David Habimana', 'david@barflow.rw', 'waiter', 'Kigali Heights', 'waiter'],
 ]
+const DEMO_ADMIN_EMAIL = 'admin@barflow.com'
+
+// The passwords demo accounts had before they were random. Databases made with older versions
+// may still have them.
+const PUBLISHED_DEMO_PASSWORDS = {
+  'aline@barflow.rw': 'owner123',
+  'owner@barflow.rw': 'owner123',
+  'eric@barflow.rw': 'manager123',
+  'claudine@barflow.rw': 'accountant123',
+  'david@barflow.rw': 'waiter123',
+  'admin@barflow.com': 'admin123',
+}
+
+const MIN_ADMIN_PASSWORD_LENGTH = 12
+const randomPassword = () => crypto.randomBytes(12).toString('base64url')
 
 const SEED_PRODUCTS = [
   { name: 'Mutzig', category: 'Beer', price: 2500, cost: 1800, stock: 200, unit: 'Bottle' },
@@ -46,7 +75,65 @@ const SEED_PRODUCTS = [
   { name: 'Nyama Choma (1kg)', category: 'Food', price: 12000, cost: 7000, stock: 30, unit: 'Kg' },
 ]
 
+function printCreatedAccounts(created) {
+  if (!created.length) return
+  console.log('')
+  console.log('Demo accounts created. Save these passwords now: they are not shown again.')
+  for (const { label, login, password } of created) console.log(`  ${label.padEnd(16)} ${login.padEnd(24)} ${password}`)
+  console.log('')
+}
+
+/** The first platform admin, when there is none yet. */
+async function ensureFirstPlatformAdmin(created, { live }) {
+  const { rows: existingAdmins } = await query('SELECT id FROM platform_admins LIMIT 1')
+  if (existingAdmins.length) return
+
+  const envEmail = String(process.env.PLATFORM_ADMIN_EMAIL || '').trim()
+  const envPassword = String(process.env.PLATFORM_ADMIN_PASSWORD || '')
+  if (envPassword && envPassword.length < MIN_ADMIN_PASSWORD_LENGTH) {
+    console.error(`[seed] PLATFORM_ADMIN_PASSWORD must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters: no platform admin created.`)
+    return
+  }
+  if (live && !(envEmail && envPassword)) {
+    console.log('[seed] No platform admin yet: set PLATFORM_ADMIN_EMAIL and PLATFORM_ADMIN_PASSWORD to create the first one.')
+    return
+  }
+  const email = envEmail || DEMO_ADMIN_EMAIL
+  const password = envPassword || randomPassword()
+  await query(
+    `INSERT INTO platform_admins (email, password_hash, full_name, role, is_active)
+     VALUES ($1, $2, $3, $4, TRUE)`,
+    [email, await bcrypt.hash(password, 10), 'Super Admin', 'super_admin']
+  )
+  if (envPassword) console.log(`[seed] Created platform admin ${email} (password from PLATFORM_ADMIN_PASSWORD).`)
+  else created.push({ label: 'Platform admin', login: email, password })
+}
+
+async function ensurePlans() {
+  const { rows: existingPlans } = await query('SELECT id FROM subscription_plans LIMIT 1')
+  if (existingPlans.length) return
+  await query(
+    `INSERT INTO subscription_plans (name, description, price_monthly, price_yearly, features, discount_quarterly, discount_annually, is_active, sort_order)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+    [
+      'Pro', 'Full platform access with monthly, quarterly, or annual billing', 48000, 460800,
+      JSON.stringify(['Unlimited branches', 'Unlimited users', 'Full inventory suite', 'Priority support', 'Analytics dashboard', 'Custom integrations']),
+      8, 14, true, 1,
+    ]
+  )
+  console.log('Subscription plan seeded.')
+}
+
 export async function seed() {
+  const created = []
+
+  if (isProductionLike()) {
+    console.log('[seed] Live server: the demo business and demo accounts are never created here.')
+    await ensureFirstPlatformAdmin(created, { live: true })
+    await ensurePlans()
+    return
+  }
+
   const { rows: existingBiz } = await query('SELECT id FROM businesses LIMIT 1')
 
   if (!existingBiz.length) {
@@ -66,21 +153,17 @@ export async function seed() {
     )
     const branchByName = Object.fromEntries(branchRows.map((r) => [r.rows[0].name, r.rows[0].id]))
 
-    for (const [name, email, role, branchName, password, username] of SEED_USERS) {
-      const passwordHash = await bcrypt.hash(password, 10)
+    for (const [name, email, role, branchName, username] of SEED_USERS) {
+      const password = randomPassword()
       await query(
         `INSERT INTO users (business_id, branch_id, full_name, email, username, password_hash, role, salary, is_active)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)`,
-        [business.id, branchByName[branchName], name, email, username, passwordHash, role, role === 'owner' ? 0 : 450000]
+        [business.id, branchByName[branchName], name, email, username, await bcrypt.hash(password, 10), role, role === 'owner' ? 0 : 450000]
       )
+      created.push({ label: role, login: `${username} / ${email}`, password })
     }
 
-    const adminHash = await bcrypt.hash('admin123', 10)
-    await query(
-      `INSERT INTO platform_admins (email, password_hash, full_name, role, is_active)
-       VALUES ($1, $2, $3, $4, TRUE)`,
-      ['admin@barflow.com', adminHash, 'Super Admin', 'super_admin']
-    )
+    await ensureFirstPlatformAdmin(created, { live: false })
 
     for (const product of SEED_PRODUCTS) {
       const { rows } = await query(
@@ -106,7 +189,7 @@ export async function seed() {
       [business.id]
     )
 
-    console.log('Seed data inserted with 35 products and platform admin.')
+    console.log(`Seed data inserted with ${SEED_PRODUCTS.length} products and platform admin.`)
   } else {
     console.log('Business already exists, ensuring users exist...')
 
@@ -116,41 +199,44 @@ export async function seed() {
       const { rows: branches } = await query('SELECT id FROM branches WHERE business_id = $1 LIMIT 1', [business.id])
       const branchId = branches.length ? branches[0].id : null
 
-      const owner = SEED_USERS.find((u) => u[2] === 'owner') || ['Owner', 'owner@barflow.rw', 'owner', 'Head Office', 'owner123', 'owner']
-      const [name, email, , , password, username] = owner
-      const passwordHash = await bcrypt.hash(password, 10)
-
+      const [name, email, , , username] = SEED_USERS.find((u) => u[2] === 'owner')
+      const password = randomPassword()
       await query(
         `INSERT INTO users (business_id, branch_id, full_name, email, username, password_hash, role, salary, is_active)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)`,
-        [business.id, branchId, name, email, username, passwordHash, 'owner', 0]
+        [business.id, branchId, name, email, username, await bcrypt.hash(password, 10), 'owner', 0]
       )
+      created.push({ label: 'owner', login: `${username} / ${email}`, password })
       console.log('Created missing owner user for existing business.')
     }
 
-    const { rows: existingAdmins } = await query('SELECT id FROM platform_admins LIMIT 1')
-    if (!existingAdmins.length) {
-      const adminHash = await bcrypt.hash('admin123', 10)
-      await query(
-        `INSERT INTO platform_admins (email, password_hash, full_name, role, is_active)
-         VALUES ($1, $2, $3, $4, TRUE)`,
-        ['admin@barflow.com', adminHash, 'Super Admin', 'super_admin']
-      )
-      console.log('Created missing platform admin.')
-    }
+    await ensureFirstPlatformAdmin(created, { live: false })
   }
 
-  const { rows: existingPlans } = await query('SELECT id FROM subscription_plans LIMIT 1')
-  if (!existingPlans.length) {
-    await query(
-      `INSERT INTO subscription_plans (name, description, price_monthly, price_yearly, features, discount_quarterly, discount_annually, is_active, sort_order)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [
-        'Pro', 'Full platform access with monthly, quarterly, or annual billing', 48000, 460800,
-        JSON.stringify(['Unlimited branches', 'Unlimited users', 'Full inventory suite', 'Priority support', 'Analytics dashboard', 'Custom integrations']),
-        8, 14, true, 1,
-      ]
+  await ensurePlans()
+  printCreatedAccounts(created)
+}
+
+/**
+ * Start-up check: active accounts that still have a published demo password (anyone can sign in
+ * to them). Logs the accounts to change; it does not block them.
+ */
+export async function warnAboutDemoPasswords() {
+  const exposed = []
+  for (const [email, password] of Object.entries(PUBLISHED_DEMO_PASSWORDS)) {
+    const { rows } = await query(
+      `SELECT 'staff' AS kind, password_hash FROM users WHERE LOWER(email) = $1 AND is_active = TRUE
+       UNION ALL
+       SELECT 'platform admin' AS kind, password_hash FROM platform_admins WHERE LOWER(email) = $1 AND is_active = TRUE`,
+      [email]
     )
-    console.log('Subscription plan seeded.')
+    for (const row of rows) {
+      if (row.password_hash && await bcrypt.compare(password, row.password_hash)) exposed.push(`${email} (${row.kind})`)
+    }
   }
+  if (!exposed.length) return []
+  const message = `[security] These accounts still use a published demo password, so anyone can sign in to them: ${exposed.join(', ')}. Change their passwords now.`
+  if (isProductionLike()) console.error(message)
+  else console.warn(message)
+  return exposed
 }

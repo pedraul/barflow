@@ -1,16 +1,26 @@
-import { verify } from '../config/jwt.js'
+import { verify, refreshedToken } from '../config/jwt.js'
 import { query } from '../config/database.js'
+
+export const REFRESHED_TOKEN_HEADER = 'X-Refreshed-Token'
 
 export default async function authMiddleware(req, res, next) {
   const header = req.headers.authorization || ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : null
   if (!token) {
-    return res.status(401).json({ error: 'Unauthorized' })
+    return res.status(401).json({ error: 'Unauthorized', code: 'NOT_SIGNED_IN' })
   }
   const user = verify(token)
   if (!user) {
-    return res.status(401).json({ error: 'Unauthorized' })
+    // Not signed by this server, damaged, or expired: the screen signs out.
+    return res.status(401).json({ error: 'Your session has ended. Please sign in again.', code: 'SESSION_EXPIRED' })
   }
+  // The token between the password and the emailed code is only for finishing the sign-in.
+  if (user.twoFactorPending) {
+    return res.status(401).json({ error: 'Enter the verification code to finish signing in.', code: 'TWO_FACTOR_REQUIRED' })
+  }
+  // People who keep using BarFlow get a fresh token before theirs expires (see config/jwt.js).
+  const fresh = refreshedToken(user)
+  if (fresh) res.setHeader(REFRESHED_TOKEN_HEADER, fresh)
 
   try {
     if (user.id && !['platform_admin', 'super_admin'].includes(String(user.role || '').toLowerCase())) {

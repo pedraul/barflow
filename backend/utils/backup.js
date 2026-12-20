@@ -1,10 +1,18 @@
 import fs from 'fs'
+import os from 'os'
 import path from 'path'
 import { execFile } from 'child_process'
-import { fileURLToPath } from 'url'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const backupDir = path.resolve(__dirname, '../../database/backups')
+/**
+ * Where database backups are written: BACKUP_DIR, else the BarFlow-backups folder in the home
+ * folder of the account running the server (on Windows C:\Users\<name>\BarFlow-backups, which
+ * only that account can open). Never inside the project: backups hold every business's data
+ * and must not end up in git or in a shared project folder.
+ */
+export function backupDirectory() {
+  const configured = String(process.env.BACKUP_DIR || '').trim()
+  return path.resolve(configured || path.join(os.homedir(), 'BarFlow-backups'))
+}
 
 function getDatabaseUri() {
   if (process.env.DATABASE_URL) {
@@ -18,7 +26,7 @@ function getDatabaseUri() {
 }
 
 export async function createBackup(backupPath) {
-  const outputPath = backupPath || path.join(backupDir, `backup-${Date.now()}.dump`)
+  const outputPath = backupPath || path.join(backupDirectory(), `backup-${Date.now()}.dump`)
   fs.mkdirSync(path.dirname(outputPath), { recursive: true })
 
   return new Promise((resolve, reject) => {
@@ -52,4 +60,4 @@ export async function restoreBackup(backupPath) {
   })
 }
 
-export default { createBackup, restoreBackup }
+export default { createBackup, restoreBackup, backupDirectory }

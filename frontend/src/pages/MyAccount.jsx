@@ -47,7 +47,6 @@ export default function MyAccount() {
     lowStock: true,
     dailySales: false
   })
-  const [twoFactor, setTwoFactor] = useState(false)
   const [salaryStatus, setSalaryStatus] = useState(null)
   const [salaryLoading, setSalaryLoading] = useState(false)
   const isOwner = String(user?.role || '').toLowerCase() === 'owner'
@@ -336,24 +335,10 @@ export default function MyAccount() {
 
           <div className="section-card">
             <h2>{t('Two-factor authentication')}</h2>
-            <p className="text-sm">{t('Add an extra layer of security to your account')}</p>
-            <div className="toggle-row">
-              <span>{t('Enable two-factor auth')}</span>
-              <button
-                className={`toggle ${twoFactor ? 'active' : ''}`}
-                onClick={() => setTwoFactor(!twoFactor)}
-                aria-label={t('Enable two-factor auth')}
-              >
-                {twoFactor ? t('On') : t('Off')}
-              </button>
-            </div>
-            {twoFactor && (
-              <div className="two-factor-setup">
-                <p>{t('Scan this QR code with your authenticator app')}</p>
-                <div className="qr-placeholder">[{t('QR Code')}]</div>
-                <p className="text-sm">{t('Or enter this code manually:')} ABC123DEF456</p>
-              </div>
-            )}
+            {/* There is no authenticator-app setup: two-step sign-in is for the whole business,
+                turned on by the owner, and the codes are emailed. (This used to be a switch that
+                did nothing, with a sample code.) */}
+            <p className="text-sm">{t('Two-step sign-in is turned on for the whole business by the owner, under Settings → Security. When it is on, a 6-digit code is emailed to you at each sign-in.')}</p>
           </div>
 
           <div className="section-card danger-zone">

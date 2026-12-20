@@ -253,8 +253,8 @@ export default function SystemSettings() {
       const s = await getTwoFactorSettings()
       setTwoFactor({
         isEnabled: !!s.isEnabled,
-        method: s.method || 'email',
-        scope: s.scope || 'platform',
+        method: 'email',
+        scope: 'business',
         businessId: s.businessId || null,
       })
     } catch (e) { console.error('Failed to load 2FA settings:', e) }
@@ -262,12 +262,7 @@ export default function SystemSettings() {
 
   const handleSaveTwoFactor = async () => {
     try {
-      await updateTwoFactorSettings({
-        isEnabled: twoFactor.isEnabled,
-        method: twoFactor.method,
-        scope: twoFactor.scope,
-        businessId: twoFactor.scope === 'business' ? twoFactor.businessId : null,
-      })
+      await updateTwoFactorSettings({ isEnabled: twoFactor.isEnabled, method: 'email', scope: 'business' })
       flash(t('✅ Two-factor authentication settings saved.'))
     } catch (e) { flash('❌ ' + e.message) }
   }
@@ -600,27 +595,9 @@ export default function SystemSettings() {
                       <span className="text-sm font-semibold text-slate-700">{t('Enable 2FA')}</span>
                     </div>
                    {twoFactor.isEnabled && (
-                     <>
-                       <div className="space-y-1.5">
-                         <label className="text-xs font-bold text-slate-800 tracking-wide">{t('Method')}</label>
-                         <div className="relative">
-                           <select value={twoFactor.method} onChange={(e) => setTwoFactor({ ...twoFactor, method: e.target.value })} className="w-full bg-white border border-slate-200 rounded-lg pl-4 pr-10 py-2.5 text-sm text-slate-900 appearance-none focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition font-medium">
-                             <option value="email">{t('Email')}</option>
-                             <option value="sms">{t('SMS')}</option>
-                             <option value="authenticator">{t('Authenticator App')}</option>
-                           </select>
-                         </div>
-                       </div>
-                       <div className="space-y-1.5">
-                         <label className="text-xs font-bold text-slate-800 tracking-wide">{t('Scope')}</label>
-                         <div className="relative">
-                           <select value={twoFactor.scope} onChange={(e) => setTwoFactor({ ...twoFactor, scope: e.target.value })} className="w-full bg-white border border-slate-200 rounded-lg pl-4 pr-10 py-2.5 text-sm text-slate-900 appearance-none focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10 transition font-medium">
-                             <option value="platform">{t('Platform (all businesses)')}</option>
-                             <option value="business">{t('This Business Only')}</option>
-                           </select>
-                         </div>
-                       </div>
-                     </>
+                     // Codes are emailed: SMS and authenticator apps are not available. The setting is
+                     // for this business only (one business cannot switch it for the whole platform).
+                     <p className="text-sm text-slate-600 md:col-span-2">{t('A 6-digit code is sent by email at each sign-in.')}</p>
                    )}
                    <div className="flex justify-end pt-2">
                      <button onClick={handleSaveTwoFactor} className="flex items-center gap-2 bg-[#0066FF] hover:bg-blue-700 text-white font-bold px-5 py-2.5 rounded-lg text-sm transition shadow-sm">

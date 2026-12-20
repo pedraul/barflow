@@ -1,5 +1,6 @@
 import { query } from '../config/database.js'
 import { sendVerificationEmail } from './emailService.js'
+import { sendMail, mailSettings } from '../config/mail.js'
 
 // ──────────────────────────────────────────────
 // Helper: check if email notifications are enabled
@@ -73,24 +74,8 @@ async function sendAndRecord({ toEmail, toName, subject, text, html, notificatio
   if (!toEmail) return false
 
   try {
-    const { default: nodemailer } = await import('nodemailer')
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
-      port: Number(process.env.SMTP_PORT) || 587,
-      secure: false,
-      auth: {
-        user: process.env.SMTP_USER || '',
-        pass: process.env.SMTP_PASS || '',
-      },
-    })
-
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM || 'BarFlow <no-reply@barflow.com>',
-      to: toEmail,
-      subject,
-      text: text || '',
-      html: html || text || '',
-    })
+    // One email connection for everything (config/mail.js reads EMAIL_* or SMTP_* settings).
+    await sendMail({ to: toEmail, subject, text, html })
 
     await recordEmail({
       businessId,
@@ -191,7 +176,7 @@ The BarFlow Team`
 // ──────────────────────────────────────────────
 export async function sendAdminNewBusinessNotification({ businessName, ownerName, ownerEmail, ownerPhone, registrationDate, businessId }) {
   if (!(await isEmailNotificationsEnabled())) return false
-  const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.SMTP_USER || 'admin@barflow.com'
+  const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || mailSettings().user || 'admin@barflow.com'
   const subject = `New Business Registration: ${businessName}`
   const text = `A new business has registered on BarFlow.
 
@@ -306,7 +291,7 @@ The BarFlow Team`
 // ──────────────────────────────────────────────
 export async function sendAdminSubscriptionActivation({ businessName, ownerName, ownerEmail, planName, amount, businessId }) {
   if (!(await isEmailNotificationsEnabled())) return false
-  const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || process.env.SMTP_USER || 'admin@barflow.com'
+  const adminEmail = process.env.ADMIN_NOTIFICATION_EMAIL || mailSettings().user || 'admin@barflow.com'
   const subject = `Subscription Payment Verified – ${businessName}`
   const text = `A subscription payment has been verified for ${businessName}.
 

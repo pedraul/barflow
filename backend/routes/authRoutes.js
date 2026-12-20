@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { query } from '../config/database.js'
-import { sign } from '../config/jwt.js'
+import { sign, TWO_FACTOR_TTL_SECONDS } from '../config/jwt.js'
 import authMiddleware from '../middleware/authMiddleware.js'
 import bcrypt from 'bcryptjs'
 import { logAudit, getClientIp } from '../utils/audit.js'
@@ -145,7 +145,7 @@ router.post('/login', async (req, res) => {
     }
     if (!businessHasTwoFactorRecord) {
       const { rows: tfRows } = await query(
-        "SELECT is_enabled, method FROM two_factor_settings WHERE scope = 'platform' AND business_id IS NULL LIMIT 1"
+        "SELECT is_enabled, method FROM two_factor_settings WHERE scope = 'platform' AND business_id IS NULL ORDER BY updated_at DESC LIMIT 1"
       )
       if (tfRows.length && tfRows[0].is_enabled) {
         twoFactorEnabled = true
@@ -172,9 +172,10 @@ router.post('/login', async (req, res) => {
         unpaidAccessGranted,
         businessVerified,
         twoFactorPending: true,
-      })
+      }, { expiresIn: TWO_FACTOR_TTL_SECONDS })
 
-      return res.json({ requires2FA: true, tempToken, method: twoFactorMethod, user: { id: u.id, email: u.email, name: u.full_name, phone: u.phone || '', role: u.role, branch: u.branch_name || '', branchId: u.verified_branch_id || null, businessId: u.business_id, businessName: u.business_name, businessSlug: u.business_slug, subscriptionStatus, subscriptionExpired, unpaidAccessGranted, businessVerified } })
+      // Only emailed codes exist (SMS and authenticator apps are not built), whatever was saved.
+      return res.json({ requires2FA: true, tempToken, method: 'email', user: { id: u.id, email: u.email, name: u.full_name, phone: u.phone || '', role: u.role, branch: u.branch_name || '', branchId: u.verified_branch_id || null, businessId: u.business_id, businessName: u.business_name, businessSlug: u.business_slug, subscriptionStatus, subscriptionExpired, unpaidAccessGranted, businessVerified } })
     }
 
     await query('UPDATE users SET last_login = NOW() WHERE id = $1', [u.id])

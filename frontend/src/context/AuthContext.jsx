@@ -66,6 +66,25 @@ export function AuthProvider({ children }) {
     else stopLiveUpdates()
   }, [token])
 
+  // The server renewed the sign-in token, or the sign-in is over (src/api/axios.js).
+  useEffect(() => {
+    const onRefreshed = (event) => {
+      if (event.detail) setToken((current) => (current ? event.detail : current))
+    }
+    const onExpired = () => {
+      setToken(null)
+      setUser(null)
+      setPermissions({})
+      clearAccountantBranch()
+    }
+    window.addEventListener('barflow:token-refreshed', onRefreshed)
+    window.addEventListener('barflow:session-expired', onExpired)
+    return () => {
+      window.removeEventListener('barflow:token-refreshed', onRefreshed)
+      window.removeEventListener('barflow:session-expired', onExpired)
+    }
+  }, [])
+
   useEffect(() => {
     localStorage.setItem('auth_permissions', JSON.stringify(permissions))
   }, [permissions])

@@ -1,9 +1,11 @@
 import { query, pool as dbPool } from '../config/database.js'
 import { sign } from '../config/jwt.js'
 import bcrypt from 'bcryptjs'
+import crypto from 'crypto'
 import os from 'os'
 import { sendVerificationEmail } from '../services/emailService.js'
 import { logAudit, getClientIp } from '../utils/audit.js'
+import { recordWrongCode, clearWrongCodes } from '../utils/attemptLimiter.js'
 import { createBackup as createBackupFile } from '../utils/backup.js'
 import {
   sendSubscriptionActivation,
@@ -60,15 +62,16 @@ export async function platformLogin(req, res) {
 
     // Check if 2FA is enabled for platform
     const { rows: tfRows } = await query(
-      "SELECT is_enabled, method FROM two_factor_settings WHERE scope = 'platform' AND business_id IS NULL LIMIT 1"
+      "SELECT is_enabled, method FROM two_factor_settings WHERE scope = 'platform' AND business_id IS NULL ORDER BY updated_at DESC LIMIT 1"
     )
     const twoFactorEnabled = tfRows.length && tfRows[0].is_enabled
     const twoFactorMethod = tfRows.length ? tfRows[0].method : 'email'
 
     if (twoFactorEnabled) {
       // Generate and store 2FA code in platform_admins table
-      const code = Math.floor(100000 + Math.random() * 900000).toString()
+      const code = String(crypto.randomInt(100000, 1000000))
       const expiresAt = new Date(Date.now() + 5 * 60 * 1000)
+      clearWrongCodes(`admin:${admin.id}`)
       await query(
         'UPDATE platform_admins SET two_factor_code = $1, two_factor_expires_at = $2, two_factor_verified = FALSE WHERE id = $3',
         [code, expiresAt, admin.id]
@@ -145,9 +148,15 @@ export async function verifyPlatform2FA(req, res) {
       return res.status(400).json({ error: 'Verification code has expired. Please login again.' })
     }
 
-    if (admin.two_factor_code !== code) {
+    if (admin.two_factor_code !== String(code).trim()) {
+      // A few wrong tries cancel the code, so it cannot be guessed.
+      if (recordWrongCode(`admin:${admin.id}`)) {
+        await query('UPDATE platform_admins SET two_factor_code = NULL, two_factor_expires_at = NULL WHERE id = $1', [admin.id])
+        return res.status(429).json({ error: 'Too many wrong codes. Please sign in again to get a new code.' })
+      }
       return res.status(400).json({ error: 'Invalid verification code.' })
     }
+    clearWrongCodes(`admin:${admin.id}`)
 
     // Mark as verified and clear code
     await query(
@@ -1016,12 +1025,23 @@ export async function updateSettings(req, res) {
     }
 
     if (settings.security_require_2fa !== undefined) {
-      await query(
-        `INSERT INTO two_factor_settings (scope, business_id, is_enabled, method, updated_at)
-         VALUES ('platform', NULL, $1, COALESCE((SELECT method FROM two_factor_settings WHERE scope = 'platform' AND business_id IS NULL LIMIT 1), 'email'), NOW())
-         ON CONFLICT (scope, business_id) DO UPDATE SET is_enabled = EXCLUDED.is_enabled, updated_at = EXCLUDED.updated_at`,
-        [String(settings.security_require_2fa) === 'true']
+      // The platform row has business_id NULL, and NULLs never clash in the unique
+      // (scope, business_id) rule, so an "insert or update" added a new row on every save (and
+      // sign-in read any one of them). Change the newest row; add one only when there is none.
+      const enabled = String(settings.security_require_2fa) === 'true'
+      const { rows: updated } = await query(
+        `UPDATE two_factor_settings SET is_enabled = $1, method = 'email', updated_at = NOW()
+         WHERE id = (SELECT id FROM two_factor_settings WHERE scope = 'platform' AND business_id IS NULL ORDER BY updated_at DESC LIMIT 1)
+         RETURNING id`,
+        [enabled]
       )
+      if (!updated.length) {
+        await query(
+          `INSERT INTO two_factor_settings (scope, business_id, is_enabled, method, updated_at)
+           VALUES ('platform', NULL, $1, 'email', NOW())`,
+          [enabled]
+        )
+      }
     }
 
     const pricingKeys = [

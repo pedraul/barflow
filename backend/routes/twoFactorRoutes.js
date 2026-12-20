@@ -1,7 +1,4 @@
 import { Router } from 'express'
-import { query } from '../config/database.js'
-import { sign } from '../config/jwt.js'
-import { logAudit, getClientIp } from '../utils/audit.js'
 import {
   getTwoFactorSettings,
   updateTwoFactorSettings,
@@ -15,22 +12,12 @@ const router = Router()
 
 const ownerOrManager = [authMiddleware, roleMiddleware('owner', 'manager')]
 
-router.get('/settings', ...ownerOrManager, async (req, res) => {
-  const businessId = req.query.businessId || req.user?.businessId
-  req.query.businessId = businessId
-  getTwoFactorSettings(req, res)
-})
+// The signed-in person's own business only (see controllers/twoFactorController.js).
+router.get('/settings', ...ownerOrManager, getTwoFactorSettings)
+router.put('/settings', ...ownerOrManager, updateTwoFactorSettings)
 
-router.put('/settings', ...ownerOrManager, async (req, res) => {
-  updateTwoFactorSettings(req, res)
-})
-
-router.post('/send-code', async (req, res) => {
-  sendTwoFactorCode(req, res)
-})
-
-router.post('/verify', async (req, res) => {
-  verifyTwoFactorCode(req, res)
-})
+// During sign-in: both need the tempToken from POST /auth/login.
+router.post('/send-code', sendTwoFactorCode)
+router.post('/verify', verifyTwoFactorCode)
 
 export default router

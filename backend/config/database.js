@@ -25,6 +25,14 @@ const pool = new pg.Pool({
   ssl: sslConfig(process.env.DATABASE_URL),
 })
 
+/** A connection of its own, outside the pool (for LISTEN, which keeps one connection open). */
+export function createDedicatedClient() {
+  return new pg.Client({
+    connectionString: process.env.DATABASE_URL,
+    ssl: sslConfig(process.env.DATABASE_URL),
+  })
+}
+
 // Loaded lazily to avoid a circular import (the ledger uses the pool).
 let ledgerModule = null
 async function sealFinancialWrite(text, result) {

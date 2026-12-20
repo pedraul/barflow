@@ -12,7 +12,7 @@ import {
   sendAdminSubscriptionActivation,
   sendRenewalConfirmation,
 } from '../services/emailNotificationService.js'
-import { createBackup as createSqlBackup, restoreBackup as restoreSqlBackup } from '../utils/backup.js'
+import { createBackup as createSqlBackup, restoreBackup as restoreSqlBackup, backupDirectory } from '../utils/backup.js'
 import { getFinancialSummary } from '../services/financialSummaryService.js'
 import { normalizePaymentMethods, readPaymentMethods } from '../utils/paymentMethods.js'
 import { sealTransaction } from '../services/transactionLedger.js'
@@ -2728,7 +2728,8 @@ export async function triggerBackup(req, res) {
     const { backupName, backupType } = req.body
     const name = backupName || `backup_${new Date().toISOString().slice(0, 10)}`
     const type = backupType || 'full'
-    const backupDir = path.resolve(process.cwd(), 'backend', 'database', 'backups')
+    // Outside the project (utils/backup.js): backups hold every business's data.
+    const backupDir = backupDirectory()
     fs.mkdirSync(backupDir, { recursive: true })
     const backupPath = path.join(backupDir, `${name}_${Date.now()}.dump`)
 
