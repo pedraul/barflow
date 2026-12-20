@@ -7,6 +7,7 @@ import { useCustomer } from '../../context/CustomerContext'
 import * as api from '../../api/endpoints'
 import CustomerAddItemsModal from '../../components/CustomerAddItemsModal'
 import CustomerOrderSummary from '../../components/CustomerOrderSummary'
+import ChosenPaymentMethod from '../../components/ChosenPaymentMethod'
 import { CustomerReceipt } from './ReceiptPage'
 
 const PAYMENT_METHODS = [
@@ -569,6 +570,12 @@ export default function PaymentPage() {
   }
 
   // Step: Select Payment Method
+  const shownMethods = PAYMENT_METHODS.filter((method) => {
+    if (!paymentLinkOrderId) return true
+    if (method.id === 'cash') return false
+    return paymentLinkProviders.length === 0 || paymentLinkProviders.includes(method.id)
+  })
+  const chosenMethod = shownMethods.find((method) => method.id === selectedMethod) || null
   return (
     <div style={styles.container}>
       <div style={styles.header}>
@@ -597,56 +604,52 @@ export default function PaymentPage() {
         {reloading ? t("Loading...") : t("Add More Items")}
       </button>
 
-      {/* Payment Methods */}
-      <h2 style={styles.sectionTitle}>{t("Choose Payment Method")}</h2>
-      <div style={styles.methodsList}>
-        {PAYMENT_METHODS.filter((method) => {
-          if (!paymentLinkOrderId) return true
-          if (method.id === 'cash') return false
-          return paymentLinkProviders.length === 0 || paymentLinkProviders.includes(method.id)
-        }).map((method) => (
+      {/* Payment: choose a method; then only that method stays, with the number and Pay. */}
+      {!chosenMethod ? (
+        <>
+          <h2 style={styles.sectionTitle}>{t("Choose Payment Method")}</h2>
+          <div style={styles.methodsList}>
+            {shownMethods.map((method) => (
+              <button
+                key={method.id}
+                style={styles.methodBtn}
+                onClick={() => { setSelectedMethod(method.id); setError(null) }}
+              >
+                <span style={styles.methodName}>{t(method.name)}</span>
+              </button>
+            ))}
+          </div>
+          {error && <div style={styles.errorBox}>{t(error)}</div>}
+        </>
+      ) : (
+        <ChosenPaymentMethod
+          name={t(chosenMethod.name)}
+          hint={chosenMethod.id === 'cash' ? t("Pay your waiter in cash") : t("Approve the payment prompt on your phone")}
+          onChange={shownMethods.length > 1 ? () => { setSelectedMethod(null); setError(null) } : null}
+          phone={chosenMethod.id !== 'cash' ? {
+            label: t("Mobile Money Phone Number"),
+            value: phoneNumber,
+            onChange: setPhoneNumber,
+            placeholder: t("e.g. 0788123456"),
+          } : null}
+          error={error ? t(error) : null}
+        >
           <button
-            key={method.id}
             style={{
-              ...styles.methodBtn,
-              ...(selectedMethod === method.id ? { ...styles.methodBtnActive, borderColor: method.color } : {}),
+              ...styles.payBtn,
+              marginBottom: 0,
+              ...(processing ? styles.payBtnDisabled : {}),
             }}
-            onClick={() => setSelectedMethod(method.id)}
+            onClick={() => handleInitiatePayment(selectedMethod, phoneNumber)}
+            disabled={processing}
           >
-            <span style={styles.methodName}>{t(method.name)}</span>
+            {processing
+              ? t("Processing...")
+              : `${t("Pay")} ${formatCurrency(activeOrder.total || activeOrder.total_amount)}`}
           </button>
-        ))}
-      </div>
-
-      {/* Phone Number Input (for mobile money) */}
-      {selectedMethod && selectedMethod !== 'cash' && (
-        <div style={styles.phoneSection}>
-          <label style={styles.phoneLabel}>{t("Mobile Money Phone Number")}</label>
-          <input
-            type="tel"
-            placeholder={t("e.g. 0788123456")}
-            value={phoneNumber}
-            onChange={(e) => setPhoneNumber(e.target.value)}
-            style={styles.phoneInput}
-          />
-        </div>
+        </ChosenPaymentMethod>
       )}
-
-        {error && <div style={styles.errorBox}>{t(error)}</div>}
-
-      {/* Pay Button */}
-      <button
-        style={{
-          ...styles.payBtn,
-          ...(!selectedMethod || processing ? styles.payBtnDisabled : {}),
-        }}
-        onClick={() => handleInitiatePayment(selectedMethod, phoneNumber)}
-        disabled={!selectedMethod || processing}
-      >
-        {processing
-          ? t("Processing...")
-          : `Pay ${formatCurrency(activeOrder.total || activeOrder.total_amount)}`}
-      </button>
+      <div style={{ height: 40 }} />
 
       {addItemsOrder && (
         <CustomerAddItemsModal

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useOwner } from '../../context/OwnerContext'
 import { usePreferences } from '../../context/PreferencesContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import ChosenPaymentMethod from '../../components/ChosenPaymentMethod'
 
 const PAYMENT_METHODS = [
   { id: 'mtn_momo', label: 'MTN MoMo', hint: 'Approve the payment prompt on your phone' },
@@ -36,6 +37,9 @@ export default function Subscription() {
     ['monthly', 'quarterly', 'annually'].includes(requestedCycle) ? requestedCycle : 'monthly'
   ))
   const [paymentMethod, setPaymentMethod] = useState('mtn_momo')
+  // "Continue to payment" pressed: only the chosen method shows, with the number and Send.
+  const [methodChosen, setMethodChosen] = useState(false)
+  const chosenMethod = PAYMENT_METHODS.find((m) => m.id === paymentMethod) || PAYMENT_METHODS[0]
   const [phoneNumber, setPhoneNumber] = useState('')
   const [pending, setPending] = useState(null)
   const [receipt, setReceipt] = useState(null)
@@ -146,7 +150,12 @@ export default function Subscription() {
   const handleRenew = async (plan) => {
     setMessage('')
     try {
-      if (!phoneNumber) return setMessage('❌ ' + t('❌ Phone number is required to receive the payment request.'))
+      if (!phoneNumber) {
+        // The number is asked for on the payment step: open it for this plan.
+        setSelectedPlan(plan)
+        setMethodChosen(true)
+        return setMessage(t('Enter your mobile-money number, then press Send payment request.'))
+      }
       const result = await selectSubscriptionPlan({
         plan: plan.name.toLowerCase(),
         planId: plan.id,
@@ -364,51 +373,65 @@ export default function Subscription() {
             <h2 className="sub-card-title">
               <span className="sub-num">{availablePlans.length > 1 ? 3 : 2}</span>{t('Payment')}
             </h2>
-            <div className="sub-method-grid" role="radiogroup" aria-label={t('Choose payment method')}>
-              {PAYMENT_METHODS.map((m) => {
-                const selected = paymentMethod === m.id
-                return (
-                  <label key={m.id} className={`sub-method${selected ? ' is-selected' : ''}`}>
-                    <input type="radio" name="pm" checked={selected} onChange={() => setPaymentMethod(m.id)} className="sr-only" />
-                    <span aria-hidden="true" className={`sub-method-mark ${m.id === 'mtn_momo' ? 'is-mtn' : 'is-airtel'}`}>
-                      {m.id === 'mtn_momo' ? 'MTN' : 'airtel'}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="sub-method-name">{t(m.label)}</span>
-                      <span className="sub-method-hint">{t(m.hint)}</span>
-                    </span>
-                    <span className="sub-radio" aria-hidden="true" />
-                  </label>
-                )
-              })}
-            </div>
-
-            <label className="sub-field">
-              <span>{t('Mobile-money phone number')}</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={phoneNumber}
-                onChange={(e) => setPhoneNumber(e.target.value)}
-                placeholder={t('+250700000000')}
-              />
-            </label>
+            {!methodChosen ? (
+              <div className="sub-method-grid" role="radiogroup" aria-label={t('Choose payment method')}>
+                {PAYMENT_METHODS.map((m) => {
+                  const selected = paymentMethod === m.id
+                  return (
+                    <label key={m.id} className={`sub-method${selected ? ' is-selected' : ''}`}>
+                      <input type="radio" name="pm" checked={selected} onChange={() => setPaymentMethod(m.id)} className="sr-only" />
+                      <span aria-hidden="true" className={`sub-method-mark ${m.id === 'mtn_momo' ? 'is-mtn' : 'is-airtel'}`}>
+                        {m.id === 'mtn_momo' ? 'MTN' : 'airtel'}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="sub-method-name">{t(m.label)}</span>
+                        <span className="sub-method-hint">{t(m.hint)}</span>
+                      </span>
+                      <span className="sub-radio" aria-hidden="true" />
+                    </label>
+                  )
+                })}
+              </div>
+            ) : (
+              // After "Continue to payment": only the chosen method, the number and Send.
+              <ChosenPaymentMethod
+                name={t(chosenMethod.label)}
+                hint={t(chosenMethod.hint)}
+                mark={(
+                  <span aria-hidden="true" className={`sub-method-mark ${chosenMethod.id === 'mtn_momo' ? 'is-mtn' : 'is-airtel'}`}>
+                    {chosenMethod.id === 'mtn_momo' ? 'MTN' : 'airtel'}
+                  </span>
+                )}
+                onChange={() => { setMethodChosen(false); setMessage('') }}
+                phone={{
+                  label: t('Mobile-money phone number'),
+                  value: phoneNumber,
+                  onChange: setPhoneNumber,
+                  placeholder: t('+250700000000'),
+                }}
+              >
+                <button type="button" className="sub-btn-primary" onClick={handleSelectPlan} disabled={loading}>
+                  {loading ? t('Sending request…') : `${t('Send payment request')} · ${formatCurr(amountFor())}`}
+                </button>
+              </ChosenPaymentMethod>
+            )}
           </section>
 
-          <div className="sub-checkout">
-            <div className="sub-checkout-total">
-              <span>{t('Amount due')}</span>
-              <strong>{formatCurr(amountFor())}</strong>
-              <small>
-                {(selectedPlan?.name ? `${selectedPlan.name} · ` : '')}
-                {billingCycle === 'quarterly' ? t('for 3 months') : billingCycle === 'annually' ? t('for 12 months') : t('for 1 month')}
-              </small>
+          {!methodChosen && (
+            <div className="sub-checkout">
+              <div className="sub-checkout-total">
+                <span>{t('Amount due')}</span>
+                <strong>{formatCurr(amountFor())}</strong>
+                <small>
+                  {(selectedPlan?.name ? `${selectedPlan.name} · ` : '')}
+                  {billingCycle === 'quarterly' ? t('for 3 months') : billingCycle === 'annually' ? t('for 12 months') : t('for 1 month')}
+                </small>
+              </div>
+              <button type="button" className="sub-btn-primary" onClick={() => { setMessage(''); setMethodChosen(true) }} disabled={loading}>
+                {t('Continue to payment')}
+              </button>
             </div>
-            <button type="button" className="sub-btn-primary" onClick={handleSelectPlan} disabled={loading}>
-              {loading ? t('Sending request…') : t('Continue to payment')}
-            </button>
-          </div>
+          )}
         </>
       )}
 
@@ -447,7 +470,7 @@ export default function Subscription() {
 
           <div className="sub-actions">
             {pending.status !== 'pending' && (
-              <button type="button" className="sub-btn-secondary" onClick={() => { setPending(null); setStep(0); setMessage('') }}>
+              <button type="button" className="sub-btn-secondary" onClick={() => { setPending(null); setStep(0); setMessage(''); setMethodChosen(false) }}>
                 {t('Choose another plan')}
               </button>
             )}
@@ -479,7 +502,7 @@ export default function Subscription() {
             ))}
           </dl>
           <div className="sub-actions">
-            <button type="button" className="sub-btn-secondary" onClick={() => { setStep(0); setPending(null); setMessage('') }}>
+            <button type="button" className="sub-btn-secondary" onClick={() => { setStep(0); setPending(null); setMessage(''); setMethodChosen(false) }}>
               {t('Back to plans')}
             </button>
             <button type="button" className="sub-btn-primary" onClick={downloadReceipt}>

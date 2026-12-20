@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import * as api from '../../api/endpoints'
 import QRCodeSVG from 'react-qr-code'
+import ChosenPaymentMethod from '../../components/ChosenPaymentMethod'
 
 const money = (v) =>
   'RWF ' +
@@ -219,6 +220,8 @@ export default function WaiterCheckout() {
   }
 
   // Step: Phone number + method
+  const chosen = PAYMENT_METHODS.find((m) => m.id === selectedMethod) || null
+  const methodHint = (id) => (id === 'cash' ? t("Pay at the counter") : id === 'qr' ? t('Scan with a payment app') : t('Approve a prompt on the customer phone'))
   if (step === 'phone') {
     return (
       <div className="page waiter-checkout waiter-checkout-modern">
@@ -243,51 +246,58 @@ export default function WaiterCheckout() {
             <strong>{money(total)}</strong>
           </div>
 
-          {['mtn_momo', 'airtel_money'].includes(selectedMethod) && (
-            <label className="waiter-checkout-phone-label">{t("Customer's phone number")}</label>
-          )}
-          {['mtn_momo', 'airtel_money'].includes(selectedMethod) && (
-            <input
-              type="tel"
-              value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-              placeholder={t("e.g. 0788123456")}
-              className="waiter-checkout-phone-input"
-            />
-          )}
+          {!chosen ? (
+            <>
+              <div className="waiter-checkout-section-heading"><h2>{t("Choose a payment method")}</h2><span>{t("Secure payment")}</span></div>
+              <div className="waiter-payment-options">
+                {PAYMENT_METHODS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => { setSelectedMethod(m.id); setError(null) }}
+                    className="waiter-payment-option"
+                  >
+                    <span className="waiter-payment-name">{t(m.name)}<small>{methodHint(m.id)}</small></span>
+                  </button>
+                ))}
+              </div>
 
-          <div className="waiter-checkout-section-heading"><h2>{t("Choose a payment method")}</h2><span>{t("Secure payment")}</span></div>
-          <div className="waiter-payment-options">
-            {PAYMENT_METHODS.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setSelectedMethod(m.id)}
-                className={`waiter-payment-option${selectedMethod === m.id ? ' is-selected' : ''}`}
-              >
-                <span className="waiter-payment-name">{t(m.name)}<small>{m.id === 'cash' ? t("Pay at the counter") : m.id === 'qr' ? t('Scan with a payment app') : t('Approve a prompt on the customer phone')}</small></span>
-              </button>
-            ))}
-          </div>
+              {error && (
+                <div className="subscription-lock" style={{ padding: '12px', marginTop: 16 }}>
+                  {t(error)}
+                </div>
+              )}
 
-          {error && (
-            <div className="subscription-lock" style={{ padding: '12px', marginTop: 16 }}>
-              {t(error)}
-            </div>
-          )}
-
-          <div className="waiter-checkout-actions">
-            <button className="secondary-action" onClick={() => navigate('/waiter/cart')}>{t("Back")}</button>
-            <button
-              className="pay-action"
-              disabled={processing}
-              onClick={handleInitiate}
+              <div className="waiter-checkout-actions">
+                <button className="secondary-action" onClick={() => navigate('/waiter/cart')}>{t("Back")}</button>
+              </div>
+            </>
+          ) : (
+            // Only the chosen method stays, then the customer's number and Send.
+            <ChosenPaymentMethod
+              name={t(chosen.name)}
+              hint={methodHint(chosen.id)}
+              onChange={() => { setSelectedMethod(null); setError(null) }}
+              phone={['mtn_momo', 'airtel_money'].includes(chosen.id) ? {
+                label: t("Customer's phone number"),
+                value: phoneNumber,
+                onChange: setPhoneNumber,
+                placeholder: t("e.g. 0788123456"),
+              } : null}
+              error={error ? t(error) : null}
             >
-              {processing
-                ? (selectedMethod === 'qr' ? t("Generating QR…") : selectedMethod === 'cash' ? t("Recording…") : t("Sending prompt…"))
-                : (selectedMethod === 'qr' ? t("Show QR code") : selectedMethod === 'cash' ? t("Continue to cash confirmation") : t("Send payment prompt"))}
-            </button>
-          </div>
+              <button className="secondary-action" onClick={() => navigate('/waiter/cart')}>{t("Back")}</button>
+              <button
+                className="pay-action"
+                disabled={processing}
+                onClick={handleInitiate}
+              >
+                {processing
+                  ? (selectedMethod === 'qr' ? t("Generating QR…") : selectedMethod === 'cash' ? t("Recording…") : t("Sending prompt…"))
+                  : (selectedMethod === 'qr' ? t("Show QR code") : selectedMethod === 'cash' ? t("Continue to cash confirmation") : t("Send payment prompt"))}
+              </button>
+            </ChosenPaymentMethod>
+          )}
         </section>
       </div>
     )
