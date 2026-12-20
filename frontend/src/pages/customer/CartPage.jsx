@@ -1,15 +1,16 @@
 import { usePreferences } from '../../context/PreferencesContext'
 import OrderTicket from '../../components/OrderTicket'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useCustomer } from '../../context/CustomerContext'
 import { fetchOrdersByTable, addItemsToCustomerOrder } from '../../api/endpoints'
 import CustomerAddItemsModal from '../../components/CustomerAddItemsModal'
-import CustomerCartMenu from '../../components/CustomerCartMenu'
 
 export default function CartPage() {
   const { t } = usePreferences()
   const navigate = useNavigate()
+  // Opened from the menu: start at the top of the cart, not where the menu was scrolled.
+  useEffect(() => { window.scrollTo(0, 0) }, [])
   const location = useLocation()
   const {
     cart, updateQuantity, removeFromCart, getCartTotal, getCartCount, placeOrder,
@@ -158,8 +159,8 @@ export default function CartPage() {
     }
   }
 
-  // "Add Items": the menu is on this page, under the cart.
-  const showMenu = () => document.getElementById('cart-menu')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // The cart page shows only the cart: "Add Items" goes back to the menu.
+  const showMenu = () => navigate(menuPath)
 
   return (
     <div className="customer-cart-page" style={styles.container}>
@@ -173,7 +174,8 @@ export default function CartPage() {
       {cart.length === 0 ? (
         <div className="customer-cart-empty">
           <h2>{t("Your Cart is Empty")}</h2>
-          <p>{t("Add items from the menu below.")}</p>
+          <p>{t("Go back to the menu to add items.")}</p>
+          <button style={{ ...styles.primaryBtn, padding: '10px 16px', marginTop: 12 }} onClick={showMenu}>{t("Back to menu")}</button>
         </div>
       ) : (
       <>
@@ -276,8 +278,6 @@ export default function CartPage() {
       </>
       )}
 
-      {/* The menu stays on the cart page: add items without going back. */}
-      <CustomerCartMenu id="cart-menu" />
     </div>
   )
 }

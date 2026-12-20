@@ -30,7 +30,7 @@ import {
   requestMobileMoneyPayment,
   validateMobileMoneyPayoutConfig,
 } from '../services/mobileMoneyProviders.js'
-import { mapWork, orderWorkSql, paymentMethodSql, statusSinceSql, toIso } from '../services/orderWork.js'
+import { mapWork, orderWorkSql, paymentMethodSql, statusSinceSql, toIso, paidSql } from '../services/orderWork.js'
 
 // ──────────────────────────────────────────────
 // Helper: generate receipt number
@@ -1479,33 +1479,6 @@ export async function getReportSummary(req, res) {
        FROM orders WHERE status IN ('Paid', 'Served') AND business_id = $1${salesBranchFilter}`,
       salesParams
     )
-    const { rows: tenderData } = await query(
-      `WITH tender_entries AS (
-         SELECT p.amount, p.method::text AS method
-         FROM payments p
-         JOIN orders o ON o.id = p.order_id
-         WHERE p.business_id = $1 AND o.business_id = $1
-           AND p.paid_at IS NOT NULL
-           AND o.status IN ('Paid', 'Served')
-           AND COALESCE(p.reference, '') NOT LIKE 'REFUND-%'
-           ${scope.branchId ? 'AND p.branch_id = $2 AND o.branch_id = $2' : ''}
-         UNION ALL
-         SELECT o.total_amount AS amount, o.payment_method::text AS method
-         FROM orders o
-         WHERE o.business_id = $1 AND o.status IN ('Paid', 'Served')
-           AND LOWER(o.payment_method) IN ('cash', 'card', 'pos')
-           ${scope.branchId ? 'AND o.branch_id = $2' : ''}
-           AND NOT EXISTS (
-             SELECT 1 FROM payments p
-             WHERE p.order_id = o.id AND p.paid_at IS NOT NULL
-           )
-       )
-       SELECT COALESCE(SUM(amount) FILTER (WHERE LOWER(method) = 'cash'), 0) AS cash_sales,
-              COALESCE(SUM(amount) FILTER (WHERE LOWER(method) IN ('card', 'pos')), 0) AS card_sales
-       FROM tender_entries`,
-      salesParams
-    )
-
     const financialSummary = await getFinancialSummary(scope.businessId, scope.branchId)
 
     // Branch Performance
@@ -1555,8 +1528,17 @@ export async function getReportSummary(req, res) {
     res.json({
       summary: {
         totalSales: financialSummary.totalSales,
-        cashSales: Number(tenderData[0].cash_sales) || 0,
-        cardSales: Number(tenderData[0].card_sales) || 0,
+        // The same paid orders as Total Sales, by how they were paid (financialSummaryService):
+        // cash + card + mobile money + other = sales before refunds.
+        cashSales: financialSummary.byMethod.cash,
+        cardSales: financialSummary.byMethod.card,
+        mobileMoneySales: financialSummary.byMethod.mobileMoney,
+        otherSales: financialSummary.byMethod.other,
+        grossSales: financialSummary.grossSales,
+        refunds: financialSummary.refunds,
+        netSales: financialSummary.netSales,
+        costOfGoods: financialSummary.costOfGoods,
+        operatingExpenses: financialSummary.operatingExpenses,
         netProfit: financialSummary.netProfit,
         vatDue: financialSummary.vatTotal,
         totalOrders: Number(salesData[0].total_orders) || 0,
@@ -2913,6 +2895,7 @@ function orderTicketFields(o) {
     arrivedAt: toIso(o.created_at),
     statusSince: toIso(o.status_since) || null,
     paymentMethod: o.payment_method || null,
+    paid: o.is_paid === true || o.status === 'Paid',
     work: mapWork(o.work),
   }
 }
@@ -2928,10 +2911,10 @@ export async function getQROrders(req, res) {
                     (SELECT u.full_name FROM users u WHERE u.id = o.user_id) AS waiter_name,
                     ${orderWorkSql('o')} AS work,
                     ${statusSinceSql('o')} AS status_since,
-                    ${paymentMethodSql('o')} AS payment_method,
+                    ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
                     (
                       SELECT COALESCE(json_agg(json_build_object(
-                        'productId', p.id,
+                        'productId', p.id, 'image', ${productPictureSql('p')},
                         'name', p.name,
                         'quantity', oi.quantity,
                         'price', oi.unit_price,
@@ -2963,6 +2946,7 @@ export async function getQROrders(req, res) {
         tax: Number(o.tax_amount || 0),
         items: (o.items || []).map((item) => ({
           productId: item.productId,
+          image: item.image || null,
           name: item.name,
           quantity: Number(item.quantity),
           price: Number(item.price),
@@ -3016,10 +3000,10 @@ export async function getWaiterOrders(req, res) {
                     (SELECT u.full_name FROM users u WHERE u.id = o.user_id) AS waiter_name,
                     ${orderWorkSql('o')} AS work,
                     ${statusSinceSql('o')} AS status_since,
-                    ${paymentMethodSql('o')} AS payment_method,
+                    ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
                     (
                       SELECT COALESCE(json_agg(json_build_object(
-                        'productId', p.id,
+                        'productId', p.id, 'image', ${productPictureSql('p')},
                         'name', p.name,
                         'quantity', oi.quantity,
                         'price', oi.unit_price,
@@ -3061,6 +3045,7 @@ export async function getWaiterOrders(req, res) {
         tax: Number(o.tax_amount || 0),
         items: (o.items || []).map((item) => ({
           productId: item.productId,
+          image: item.image || null,
           name: item.name,
           quantity: Number(item.quantity),
           price: Number(item.price),

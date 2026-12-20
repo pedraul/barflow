@@ -51,11 +51,18 @@ export default function Overview() {
     }
   }
 
+  // Every card comes from the same paid orders (backend financialSummaryService), so they agree:
+  // cash + card + mobile money (+ other) = sales before refunds; Total Sales = that minus refunds;
+  // VAT is the part of Total Sales owed as tax (prices include 18% VAT); Net Profit = Total Sales
+  // without VAT, minus the cost of the items sold, salaries and other expenses.
+  const split = [summary?.cashSales, summary?.cardSales, summary?.mobileMoneySales]
+  const otherSales = Number(summary?.otherSales) || 0
+  const refunds = Number(summary?.refunds) || 0
   const kpis = [
-    { label: 'Total Sales', value: fmt(summary?.totalSales), hint: 'All completed & paid orders', trend: '+12.5%', trendUp: true, to: '/owner/revenue' },
-    { label: 'Net Profit', value: fmt(summary?.netProfit), hint: 'Sales minus product and salary costs', trend: '+8.2%', trendUp: true, to: '/owner/revenue' },
-    { label: 'VAT Total', value: fmt(summary?.vatDue), hint: 'VAT from completed sales', trend: '-2.1%', trendUp: false, to: '/owner/revenue' },
-    { label: 'Cash / Card', value: `${fmt(summary?.cashSales)} / ${fmt(summary?.cardSales)}`, hint: 'Split by payment method', trend: '+5.4%', trendUp: true, to: '/owner/revenue' },
+    { label: 'Total Sales', value: fmt(summary?.totalSales), hint: refunds > 0 ? `${t('Paid orders')} ${fmt(summary?.grossSales)} − ${t('refunds')} ${fmt(refunds)} (${t('VAT included')})` : t('Paid orders, VAT included'), to: '/owner/revenue' },
+    { label: 'Net Profit', value: fmt(summary?.netProfit), hint: `${t('Sales without VAT')} ${fmt(summary?.netSales)} − ${t('cost of items')} ${fmt(summary?.costOfGoods)} − ${t('salaries and expenses')} ${fmt(summary?.operatingExpenses)}`, to: '/owner/revenue' },
+    { label: 'VAT Total', value: fmt(summary?.vatDue), hint: t('The 18% VAT inside Total Sales (owed to the tax office)'), to: '/owner/revenue' },
+    { label: otherSales > 0 ? 'Cash / Card / Mobile money / Other' : 'Cash / Card / Mobile money', value: [...split, ...(otherSales > 0 ? [otherSales] : [])].map(fmt).join(' / '), hint: refunds > 0 ? t('Paid orders by how they were paid (before refunds)') : t('Paid orders by how they were paid'), to: '/owner/revenue' },
   ]
 
   return (

@@ -6,8 +6,7 @@ import { getBranchContext } from '../middleware/branchContext.js'
 import { pictureAddress, productPictureSql } from '../utils/productImage.js'
 import {
   actorOf, finishWork, logWorkEvent, mapWork, orderWorkSql, paymentMethodSql, prepStationFor, prepStationsOf, startWork,
-  statusSinceSql, toIso,
-} from '../services/orderWork.js'
+  statusSinceSql, toIso, paidSql } from '../services/orderWork.js'
 
 const router = Router()
 
@@ -24,7 +23,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
               (SELECT u.full_name FROM users u WHERE u.id = o.user_id) AS waiter_name,
               ${orderWorkSql('o')} AS work,
               ${statusSinceSql('o')} AS status_since,
-              ${paymentMethodSql('o')} AS payment_method,
+              ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
               o.customer_name,
               (
                 SELECT COALESCE(json_agg(json_build_object(
@@ -74,7 +73,7 @@ router.get('/bar-orders', authMiddleware, async (req, res) => {
               (SELECT u.full_name FROM users u WHERE u.id = o.user_id) AS waiter_name,
               ${orderWorkSql('o')} AS work,
               ${statusSinceSql('o')} AS status_since,
-              ${paymentMethodSql('o')} AS payment_method,
+              ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
               o.customer_name,
               (
                 SELECT COALESCE(json_agg(json_build_object(
@@ -147,7 +146,8 @@ router.patch('/orders/:id/start', authMiddleware, async (req, res) => {
     if (!order) return res.status(404).json({ error: 'Order not found in your branch.' })
     const station = prepStationFor(order, req)
     const stationName = STATION_NAMES[station]
-    if (!['Open', 'Preparing'].includes(order.status)) {
+    // A paid order may not be prepared yet (paid first): it can still be started.
+    if (!['Open', 'Preparing', 'Paid'].includes(order.status)) {
       return res.status(409).json({ error: `Order ${order.order_number} is already ${order.status}.` })
     }
 
@@ -175,9 +175,9 @@ router.patch('/orders/:id/start', authMiddleware, async (req, res) => {
     if (!entry) return res.status(409).json({ error: 'Someone else just started preparing this order. Refresh the screen.' })
 
     let status = order.status
-    if (order.status === 'Open') {
+    if (order.status === 'Open' || order.status === 'Paid') {
       const { rows } = await query(
-        `UPDATE orders SET status = 'Preparing' WHERE id = $1 AND status = 'Open' RETURNING id`,
+        `UPDATE orders SET status = 'Preparing' WHERE id = $1 AND status IN ('Open', 'Paid') RETURNING id`,
         [order.id]
       )
       if (rows.length) status = 'Preparing'
@@ -446,6 +446,7 @@ function mapKitchenBarOrder(o, req) {
     arrivedAt: toIso(o.created_at),
     statusSince: toIso(o.status_since) || null,
     paymentMethod: o.payment_method || null,
+    paid: o.is_paid === true || o.status === 'Paid',
     completedAt: o.completed_at ? new Date(o.completed_at).toLocaleString() : null,
     work: mapWork(o.work),
   }

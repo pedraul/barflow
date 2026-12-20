@@ -8,8 +8,7 @@ import { resolveOrderStation } from '../utils/orderStation.js'
 import { sealTransactionBy } from '../services/transactionLedger.js'
 import { pictureAddress, productPictureSql } from '../utils/productImage.js'
 import {
-  actorOf, closeOpenWork, logServed, logWorkEvent, mapWork, orderWorkSql, paymentMethodSql, startWork, statusSinceSql,
-} from '../services/orderWork.js'
+  actorOf, closeOpenWork, logServed, logWorkEvent, mapWork, orderWorkSql, paymentMethodSql, startWork, statusSinceSql, paidSql } from '../services/orderWork.js'
 import { needsWaiterConfirmation, tableRegisteredSql } from '../services/paymentService.js'
 import { orderLabel } from '../services/orderHistory.js'
 import { branchScopeForOrder } from './helpers.js'
@@ -29,7 +28,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
               u.full_name AS waiter_name,
               ${orderWorkSql('o')} AS work,
               ${statusSinceSql('o')} AS status_since,
-              ${paymentMethodSql('o')} AS payment_method,
+              ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
               b.name AS business_name,
               b.contact_phone AS business_phone,
               b.contact_email AS business_email,
@@ -183,7 +182,12 @@ router.patch('/orders/:id/status', authMiddleware, async (req, res) => {
   }
 
   try {
-    const result = await query('UPDATE orders SET status = $1 WHERE id = $2 AND business_id = $3 RETURNING id', [status, id, currentBusinessId])
+    // A paid order (paid before it was delivered) that is now served is done: it stays 'Paid'.
+    const result = await query(
+      `UPDATE orders o SET status = CASE WHEN $1 = 'Served' AND ${paidSql('o')} THEN 'Paid'::order_status ELSE $1::order_status END
+       WHERE o.id = $2 AND o.business_id = $3 RETURNING o.id, o.status`,
+      [status, id, currentBusinessId]
+    )
     if (!result.rows.length) {
       return res.status(404).json({ error: 'Order not found in your business' })
     }
@@ -216,7 +220,7 @@ await logAudit({
        businessId: req.user?.businessId,
      })
 
-    res.json({ id, status })
+    res.json({ id, status: result.rows[0].status })
   } catch (error) {
     res.status(error.statusCode || 500).json({ error: error.message })
   }
@@ -569,6 +573,7 @@ function mapOperatorOrder(o, req) {
     arrivedAt: createdAt && Number.isFinite(createdAt.getTime()) ? createdAt.toISOString() : null,
     statusSince: o.status_since ? new Date(o.status_since).toISOString() : null,
     paymentMethod: o.payment_method || null,
+    paid: o.is_paid === true || o.status === 'Paid',
     businessName: o.business_name || '',
     businessPhone: o.business_phone || '',
     businessEmail: o.business_email || '',

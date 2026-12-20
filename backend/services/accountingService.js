@@ -656,7 +656,7 @@ export async function buildReportData(category, scope, { from = null, to = null 
     case 'taxes': {
       const { rows: data } = await query(
         `SELECT o.order_number, ${TABLE_TEXT_SQL} AS table_text, o.source, ${ORDER_METHOD_SQL} AS method,
-                o.total_amount, COALESCE(o.tax_amount, o.total_amount * 0.18) AS vat, o.created_at
+                o.total_amount, (CASE WHEN COALESCE(o.tax_amount, 0) > 0 THEN o.tax_amount ELSE o.total_amount * 18 / 118 END) AS vat, o.created_at
          FROM orders o WHERE ${scoped('o', 'o.created_at')} AND ${PAID_ORDER_SQL}
          ORDER BY o.created_at DESC`,
         params

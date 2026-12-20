@@ -60,6 +60,7 @@ export const mapOrder = (o) => {
     customerPhone: o.customer_phone || '',
     items: (o.items || []).map((item) => ({
       productId: item.productId,
+      image: item.image || null,
       name: item.name,
       quantity: Number(item.quantity),
       price: Number(item.price),
@@ -71,6 +72,7 @@ export const mapOrder = (o) => {
     arrivedAt: toIso(o.created_at),
     statusSince: o.status_since ? toIso(o.status_since) : null,
     paymentMethod: o.payment_method || null,
+    paid: o.is_paid === true || o.status === 'Paid',
     source: o.source || 'waiter',
     station: o.station || null,
     orderType: o.order_type || null,
