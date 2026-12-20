@@ -1,5 +1,5 @@
 -- Documents uploaded by the accountant (receipts, invoices, statements, contracts...).
--- Files are kept in the database so they survive serverless deploys.
+-- Files are kept in the database, so they are included in database backups.
 CREATE TABLE IF NOT EXISTS accounting_documents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   business_id UUID NOT NULL,

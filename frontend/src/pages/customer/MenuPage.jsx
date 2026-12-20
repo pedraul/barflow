@@ -142,7 +142,7 @@ export default function MenuPage() {
           <span className="grid h-5 min-w-5 place-items-center rounded-full bg-emerald-600 px-1 text-xs text-white">{activeOrders.length}</span>
         </button>
       )}
-      <button type="button" onClick={() => setCartOpen((open) => !open)} aria-expanded={cartOpen} aria-controls="customer-cart-panel" className="relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 font-semibold text-slate-800 hover:bg-slate-100"><span>{t("My Cart")}</span><span className="grid h-5 min-w-5 place-items-center rounded-full bg-orange-600 px-1 text-xs text-white">{getCartCount()}</span></button>
+      <button type="button" onClick={() => navigate(`/cart${window.location.search}`)} className="relative flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 font-semibold text-slate-800 hover:bg-slate-100"><span>{t("My Cart")}</span><span className="grid h-5 min-w-5 place-items-center rounded-full bg-orange-600 px-1 text-xs text-white">{getCartCount()}</span></button>
     </header>
 
     {activeOrders.length > 0 && (
@@ -343,6 +343,12 @@ export default function MenuPage() {
           )}
         </section>
       )}
+
+      <div className="sticky bottom-0 z-20 border-t border-slate-200 bg-white/95 p-3 shadow-[0_-4px_16px_rgba(15,23,42,0.08)] backdrop-blur sm:static sm:border-0 sm:bg-transparent sm:p-6 sm:shadow-none">
+        <button type="button" onClick={() => navigate(`/cart${window.location.search}`)} className="mx-auto flex w-full max-w-xl items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 font-bold text-white hover:bg-orange-700">
+          {t('View Cart')} ({getCartCount()})
+        </button>
+      </div>
 
     </main>
   </div>

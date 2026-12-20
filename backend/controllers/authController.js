@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import { query } from '../config/database.js'
+import { getFrontendUrl } from '../utils/frontendUrl.js'
 import bcrypt from 'bcryptjs'
 import { logAudit, getClientIp } from '../utils/audit.js'
 import { sendPasswordResetEmail, sendPasswordResetConfirmationEmail } from '../services/emailNotificationService.js'
@@ -70,7 +71,7 @@ export async function forgotPassword(req, res) {
 
     const resetToken = crypto.randomBytes(32).toString('hex')
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000)
-    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/reset-password?token=${encodeURIComponent(resetToken)}`
+    const resetUrl = `${getFrontendUrl()}/reset-password?token=${encodeURIComponent(resetToken)}`
 
     await query(
       `INSERT INTO password_reset_tokens (user_id, platform_admin_id, token, expires_at)

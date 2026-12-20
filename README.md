@@ -11,13 +11,22 @@ A bar management platform with React frontend and PostgreSQL backend.
 
 ## Getting started
 
-### Frontend
+For local development, BarFlow runs on this computer: the website at http://localhost:5173
+and the backend at http://localhost:5000, with a local PostgreSQL database. HTTP is allowed
+only for localhost development. Deploy the website and API over HTTPS; the Android app
+requires an HTTPS API endpoint and blocks cleartext traffic. See `mobile/README.md`.
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+For production, configure `VITE_API_URL` and `FRONTEND_URL` with HTTPS addresses backed by
+valid TLS certificates and set `NODE_ENV=production` in the backend environment. If TLS
+terminates at a reverse proxy, set `TRUST_PROXY` in the
+backend environment to that proxy's exact IP/CIDR (or a narrow named range); leave it blank
+when the backend terminates HTTPS itself. The proxy must remove client-supplied forwarding
+headers and set its own `X-Forwarded-Proto`.
+
+### Database
+
+1. Create an empty PostgreSQL database, for example `createdb bar_management_system`.
+2. Copy `backend/.env.example` to `backend/.env` and set `DATABASE_URL`. The backend creates the tables on its first start.
 
 ### Backend
 
@@ -46,6 +55,16 @@ demo password (such as `admin@barflow.com` / `admin123`): change those passwords
 - Two-step sign-in sends 6-digit codes by email only (SMS and authenticator apps are not built).
 - `LIVE_UPDATES_CHANNEL=postgres` only when the backend runs as several copies.
 
+### Frontend
+
+Copy `frontend/.env.example` to `frontend/.env`, then:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
 ### Online mobile-money payments
 
 Customer checkout sends collection requests to MTN MoMo and Airtel Money and checks payment status directly with the provider. Copy `backend/.env.example` to `backend/.env` and add the API credentials issued for your Rwanda merchant accounts:
@@ -62,25 +81,3 @@ The example configuration uses provider sandbox URLs. Use production URLs and ap
 Subscription payments use the same provider-confirmed flow: a subscription becomes active only after MTN MoMo or Airtel Money confirms the amount and currency. Platform administrators can separately grant unpaid business access from the business list; this is an access override, not a payment or paid subscription, and remains in effect until an administrator revokes it.
 
 Managers and owners can add branch-specific dining tables under **Tables & QR Codes** and print their QR codes. Each printed code includes the table number and opens the customer menu with the correct business, branch, and table identifiers. The dining-table schema is applied by the backend startup migration.
-
-## Next steps
-
-1. Create the database and apply the initial schema:
-
-```bash
-createdb barflow
-psql -d barflow -f database/001_initial_schema.sql
-```
-
-2. Copy `.env.example` to `.env` and set `DATABASE_URL`.
-3. Add authenticated API endpoints and enforce role permissions on every request.
-
-### Business subdomains
-
-Business workspaces use the registered business name as a URL-safe subdomain, for example:
-
-```text
-https://business-one.your-app.com
-```
-
-Set `VITE_WORKSPACE_DOMAIN=your-app.com` when building the frontend. Configure wildcard DNS (`*.your-app.com`) and make the frontend host serve the SPA for every subdomain. The backend migration `20260923_add_business_slug.sql` creates unique business slugs.
