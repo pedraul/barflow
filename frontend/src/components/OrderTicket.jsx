@@ -10,7 +10,7 @@ import OrderHistory from './OrderHistory'
 import AddItemsToOrderModal from './AddItemsToOrderModal'
 import OrderRestockModal from './OrderRestockModal'
 import {
-  STATION_LABELS, formatDuration, formatTimer, orderStations, readyAt, stationState, stationWork, stepTimes, toTime,
+  STATION_LABELS, formatTimer, orderStations, readyAt, stationState, stationWork, stepTimes, toTime,
   useNow, workDuration, workOf, workerName,
 } from '../utils/orderWork'
 import './OrderTicket.css'
@@ -116,6 +116,21 @@ function buildSteps(order, customer) {
   return { current, steps }
 }
 
+/**
+ * How long the order stayed in each step (ms): until the next thing that happened to it. The
+ * step it is in now counts live while the order is still moving.
+ */
+function stepDurations(order, steps, current, { active, sinceMs, now }) {
+  const marks = Object.values(stepTimes(order)).map(toTime).filter((v) => v != null)
+  return steps.map((step, i) => {
+    if (i === current && order.status !== 'Cancelled' && active && sinceMs != null) return { ...step, live: true, spent: now - sinceMs }
+    const at = toTime(step.at)
+    if (at == null) return step
+    const later = marks.filter((m) => m > at)
+    return later.length ? { ...step, spent: Math.min(...later) - at } : step
+  })
+}
+
 /** Every change, oldest first: when, what, and who (from the work log). */
 function stateChanges(order, t, channel) {
   const work = workOf(order)
@@ -177,7 +192,7 @@ function crewAndNotes(order, now, t, station, customer) {
           ? { key: `p-${s}`, kind: s, name: workerName(entry, t), text: `${label} · ${t('preparing')}`, right: formatTimer(workDuration(entry, now)), tone: 'active', mine }
           : { key: `p-${s}`, kind: s, name: label, anon: true, text: t('preparing'), right: '', tone: 'active', mine })
       } else if (state === 'done' && entry) {
-        rows.push({ key: `p-${s}`, kind: s, name: workerName(entry, t), text: `${label} · ${t('ready in')} ${formatDuration(workDuration(entry, now))}`, right: clock(entry.endedAt), tone: 'done', mine })
+        rows.push({ key: `p-${s}`, kind: s, name: workerName(entry, t), text: `${label} · ${t('ready in')} ${formatTimer(workDuration(entry, now))}`, right: clock(entry.endedAt), tone: 'done', mine })
       } else if (state === 'new' && ['Open', 'Preparing'].includes(status)) {
         rows.push({ key: `p-${s}`, kind: s, name: label, anon: true, text: t('not started'), right: arrived != null ? `${t('waiting')} ${formatTimer(now - arrived)}` : '', tone: 'wait', mine })
       }
@@ -185,7 +200,7 @@ function crewAndNotes(order, now, t, station, customer) {
   }
   for (const w of work) {
     if (w.stage === 'serving' && w.endedAt) {
-      rows.push({ key: `s-${w.id || w.endedAt}`, kind: 'waiter', name: workerName(w, t), text: `${t('Delivered')} · ${t('pickup took')} ${formatDuration(workDuration(w, now))}`, right: clock(w.endedAt), tone: 'done' })
+      rows.push({ key: `s-${w.id || w.endedAt}`, kind: 'waiter', name: workerName(w, t), text: `${t('Delivered')} · ${t('pickup took')} ${formatTimer(workDuration(w, now))}`, right: clock(w.endedAt), tone: 'done' })
     }
   }
   if (status === 'Ready') {
@@ -263,8 +278,10 @@ export default function OrderTicket({
   // Pages with many tickets pass one shared `now`; a lone ticket keeps its own clock.
   const ownNow = useNow(nowProp == null ? 1000 : 3600000)
   const now = nowProp ?? ownNow
-  const [pending, setPending] = useState(null)
-  const [payMethod, setPayMethod] = useState('cash')
+  // Paid needs one more tap (cash or card) unless the screen handles paying itself.
+  const [choosingPay, setChoosingPay] = useState(false)
+  // The step just tapped, shown at once while the change is saved.
+  const [moving, setMoving] = useState(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
   const [showAllChanges, setShowAllChanges] = useState(false)
@@ -287,7 +304,13 @@ export default function OrderTicket({
   const channel = SOURCES[String(order.source || '').toLowerCase()] || (order.source ? String(order.source) : 'BarFlow')
   const active = isActive(order, station)
   const arrived = order.arrivedAt || order.createdAt
-  const since = customer ? null : (stepTimes(order)[status] || order.statusSince || (status === 'Open' ? arrived : null))
+  // When it last entered its current state: a move back (e.g. Ready → New) restarts the clock.
+  const since = customer ? null : (() => {
+    const reached = stepTimes(order)[status]
+    const last = order.statusSince
+    if (reached && last) return toTime(last) > toTime(reached) ? last : reached
+    return reached || last || (status === 'Open' ? arrived : null)
+  })()
   const arrivedMs = toTime(arrived)
   const sinceMs = toTime(since)
   const items = Array.isArray(order.items) ? order.items : []
@@ -296,7 +319,9 @@ export default function OrderTicket({
   const tax = Number(order.tax) || 0
   const pay = paymentBadge(order)
   const method = methodText(order.paymentMethod, t)
-  const { current, steps } = buildSteps(order, customer)
+  const built = buildSteps(order, customer)
+  const current = built.current
+  const steps = customer ? built.steps : stepDurations(order, built.steps, current, { active, sinceMs, now })
   const changes = customer ? [] : stateChanges(order, t, channel === 'QR menu' ? 'QR menu / app' : channel)
   const { rows: crew, notes } = crewAndNotes(order, now, t, station, customer)
   const manageable = !customer && typeof onChanged === 'function'
@@ -342,30 +367,29 @@ export default function OrderTicket({
 
   // ---- Changing the status from the steps -------------------------------------------------
   const stepName = (key) => t(STEP_LABELS[key])
-  const fromIdx = FLOW.indexOf(status)
+  // One tap on a step moves the order there: forward, back or skipping steps.
   const pick = (target) => {
     if (busy || !moves.has(target)) return
     setMessage(null)
     if (target === 'Paid') {
       if (onPay) { onPay(order); return }
-      setPending({ target })
+      setChoosingPay((open) => !open)
       return
     }
-    const toIdx = FLOW.indexOf(target)
-    const stationRole = ['kitchen', 'bar'].includes(role) && station
-    if (stationRole) {
+    setChoosingPay(false)
+    if (['kitchen', 'bar'].includes(role) && station) {
       const at = { new: 0, preparing: 1, done: 2 }[stationState(order, station)]
-      if (toIdx === at) {
+      if (FLOW.indexOf(target) === at) {
         setMessage({ tone: 'success', text: `${t('Your part is already at')} ${stepName(target)}` })
         return
       }
-      if (toIdx === at + 1) { run(target); return }
-    } else if (toIdx === fromIdx + 1) { run(target); return }
-    setPending({ target })
+    }
+    run(target)
   }
 
   const run = async (target, method) => {
     setBusy(true)
+    setMoving(target)
     setMessage(null)
     try {
       if (target === 'Paid') {
@@ -384,22 +408,16 @@ export default function OrderTicket({
       } else {
         await api.changeOrderStatus(order.id, target, branchId)
       }
-      setPending(null)
+      setChoosingPay(false)
       setMessage({ tone: 'success', text: `${t('Now')}: ${stepName(target)}` })
       await onChanged?.()
     } catch (err) {
       setMessage({ tone: 'error', text: t(err.response?.data?.error || err.message || 'Could not change the status.') })
     } finally {
       setBusy(false)
+      setMoving(null)
     }
   }
-
-  const pendingText = (() => {
-    if (!pending) return ''
-    const toIdx = FLOW.indexOf(pending.target)
-    if (pending.target === 'Paid') return `${t('Mark order')} #${orderNo(order.orderNumber)} ${t('as paid')}`
-    return `${t('Move order')} #${orderNo(order.orderNumber)} ${toIdx < fromIdx ? t('back to') : t('to')} “${stepName(pending.target)}”?`
-  })()
 
   const shownChanges = showAllChanges ? changes : changes.slice(-2)
 
@@ -432,17 +450,16 @@ export default function OrderTicket({
             <span className="ot-time-sub">{t('since')} {clock(since)}</span>
           </div>
         ) : (
+          // Finished: the whole order's time, stopped (hh:mm:ss), and when it ended.
           <div className="ot-time-main">
-            <span className="ot-time-label">{statusLabel} {t('at')}</span>
-            <strong className="ot-time-big">{clockParts(since).time}</strong>
-            <span className="ot-time-sub">{clockParts(since).date || (status === 'Cancelled' ? t('order cancelled') : t('order finished'))}</span>
+            <span className="ot-time-label">{t('Total time')}</span>
+            <strong className="ot-time-big">{sinceMs != null && arrivedMs != null ? formatTimer(sinceMs - arrivedMs) : '—'}</strong>
           </div>
         )}
         <div className="ot-time-side">
           <span>{customer ? t('Ordered at') : t('Arrived at')} <b>{clock(arrived)}</b></span>
-          {arrivedMs != null && (active
-            ? <span>{t('Total wait')} <b>{formatTimer(now - arrivedMs)}</b></span>
-            : sinceMs != null && <span>{t('Total time')} <b>{formatTimer(sinceMs - arrivedMs)}</b></span>)}
+          {arrivedMs != null && active && <span>{t('Total wait')} <b>{formatTimer(now - arrivedMs)}</b></span>}
+          {!active && !customer && since && <span>{statusLabel} {t('at')} <b>{clock(since)}</b></span>}
         </div>
       </div>
 
@@ -561,12 +578,23 @@ export default function OrderTicket({
           </legend>
           <div className="ot-steps-row">
             {steps.map((step, i) => {
-              const isCurrent = i === current && status !== 'Cancelled'
+              // The step just tapped shows as chosen straight away, while it is saved.
+              const isCurrent = moving ? step.key === moving : i === current && status !== 'Cancelled'
               const canPick = moves.has(step.key)
-              const cls = `ot-step${step.reached ? ' is-reached' : ''}${isCurrent ? ' is-current' : ''}${isCurrent && !active ? ' is-final' : ''}${canPick ? ' can-pick' : ''}`
+              const choosing = choosingPay && step.key === 'Paid'
+              const cls = `ot-step${step.reached ? ' is-reached' : ''}${isCurrent ? ' is-current' : ''}${isCurrent && !active && !moving ? ' is-final' : ''}${canPick ? ' can-pick' : ''}${moving === step.key ? ' is-moving' : ''}${choosing ? ' is-choosing' : ''}`
               const label = t((customer ? CUSTOMER_LABELS : STEP_LABELS)[step.key])
+              // Under each step: how long the order stayed in it (live for the step it is in now);
+              // a finished order's last step shows when it got there.
+              const time = step.spent != null ? formatTimer(step.spent) : (i === current && step.at ? clockParts(step.at).time : '')
+              const reachedAt = step.at ? `${label} ${t('at')} ${clock(step.at)}` : ''
               return (
-                <label key={step.key} className={cls} title={canPick ? `${t('Move to')} ${label}` : undefined}>
+                <label
+                  key={step.key}
+                  className={cls}
+                  style={{ '--step-color': orderStatusColors(step.key).solid }}
+                  title={canPick ? `${t('Move to')} ${label}` : reachedAt || undefined}
+                >
                   <input
                     type="radio"
                     name={`order-status-${order.id || order.orderId}`}
@@ -581,7 +609,7 @@ export default function OrderTicket({
                     {step.reached && !isCurrent && <Check size={14} strokeWidth={3} />}
                   </span>
                   <span className="ot-step-label">{label}</span>
-                  {!customer && <span className="ot-step-time">{step.at ? clockParts(step.at).time : ''}</span>}
+                  {!customer && <span className={`ot-step-time${step.live && !moving ? ' is-live' : ''}`}>{time}</span>}
                 </label>
               )
             })}
@@ -589,23 +617,17 @@ export default function OrderTicket({
         </fieldset>
         {status === 'Cancelled' && <TicketNote tone="danger">{t('This order was cancelled')}{since ? ` · ${clock(since)}` : ''}</TicketNote>}
 
-        {pending && (
-          <div className="ot-confirm" role="group" aria-label={pendingText}>
-            <p>{pendingText}</p>
-            {pending.target === 'Paid' && (
-              <div className="ot-pay-choice" role="radiogroup" aria-label={t('Payment method')}>
-                {['cash', 'card'].map((m) => (
-                  <label key={m} className={payMethod === m ? 'is-on' : ''}>
-                    <input type="radio" name={`pay-${order.id}`} value={m} checked={payMethod === m} onChange={() => setPayMethod(m)} />
-                    {t(METHODS[m])}
-                  </label>
-                ))}
-              </div>
-            )}
-            <div className="ot-confirm-actions">
-              <TicketButton tone="outline" className="ot-btn-sm" onClick={() => setPending(null)} disabled={busy}>{t('Cancel')}</TicketButton>
-              <TicketButton tone="primary" className="ot-btn-sm" onClick={() => run(pending.target, payMethod)} disabled={busy}>
-                {busy ? t('Saving…') : pending.target === 'Paid' ? t('Mark as paid') : t('Yes, move it')}
+        {choosingPay && (
+          <div className="ot-confirm ot-pay-pick" role="group" aria-label={t('How was it paid?')}>
+            <p>{t('How was it paid?')}</p>
+            <div className="ot-pay-choice">
+              {['cash', 'card'].map((m) => (
+                <TicketButton key={m} tone="teal"className="ot-btn-sm" onClick={() => run('Paid', m)} disabled={busy}>
+                  {t(METHODS[m])}
+                </TicketButton>
+              ))}
+              <TicketButton tone="outline" className="ot-btn-sm ot-pay-cancel" onClick={() => setChoosingPay(false)} disabled={busy} aria-label={t('Cancel')} title={t('Cancel')}>
+                <X size={16} aria-hidden="true" />
               </TicketButton>
             </div>
           </div>

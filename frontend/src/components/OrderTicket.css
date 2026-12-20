@@ -18,7 +18,8 @@
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid #e3e6eb;
+  /* Each state has its own color (utils/orderStatus.js): edge, header and time strip. */
+  border: 2px solid var(--ot-status, #e3e6eb);
   border-radius: 16px;
   background: var(--ot-paper);
   color: var(--ot-text);
@@ -33,8 +34,7 @@
 /* Header: table and status, then number · channel · waiter · customer */
 .order-ticket .ot-head {
   padding: 13px 16px 12px;
-  border-top: 4px solid var(--ot-status);
-  background: var(--ot-navy);
+  background: var(--ot-status, var(--ot-navy));
   color: #ffffff;
 }
 .order-ticket .ot-head-row {
@@ -60,15 +60,15 @@
   gap: 6px;
   padding: 5px 11px;
   border-radius: 999px;
-  background: var(--ot-status);
-  color: #ffffff;
+  background: #ffffff;
+  color: var(--ot-status);
   font-size: 12px !important;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
 }
-.order-ticket .ot-status-dot { width: 7px; height: 7px; border-radius: 999px; background: #ffffff; }
+.order-ticket .ot-status-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--ot-status); }
 .order-ticket:not(.is-finished) .ot-status-dot { animation: ot-pulse 1.6s ease-in-out infinite; }
 @keyframes ot-pulse { 50% { opacity: 0.3; } }
 .order-ticket .ot-meta {
@@ -76,7 +76,7 @@
   flex-wrap: wrap;
   gap: 2px 0;
   margin-top: 4px;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 13px !important;
 }
 .order-ticket .ot-meta span { font-size: 13px !important; }
@@ -378,7 +378,8 @@
   opacity: 0;
   pointer-events: none;
 }
-/* Line from the previous step: green once this step is reached. */
+/* Line from the previous step: in this step's color once it is reached. Each step carries its
+   own state color in --step-color (New blue, Preparing amber, Ready green, Served purple, Paid teal). */
 .order-ticket .ot-step + .ot-step::before {
   content: '';
   position: absolute;
@@ -388,7 +389,8 @@
   height: 3px;
   background: #e2e6ec;
 }
-.order-ticket .ot-step.is-reached + .ot-step.is-reached::before { background: var(--ot-green); }
+.order-ticket .ot-step.is-reached + .ot-step.is-reached::before,
+.order-ticket .ot-step.is-reached + .ot-step.is-current::before { background: var(--step-color); }
 .order-ticket .ot-step-dot {
   position: relative;
   z-index: 1;
@@ -403,13 +405,18 @@
   color: #ffffff;
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
-.order-ticket .ot-step.is-reached .ot-step-dot { border-color: var(--ot-green); background: var(--ot-green); }
+.order-ticket .ot-step.is-reached .ot-step-dot { border-color: var(--step-color); background: var(--step-color); }
 .order-ticket .ot-step.is-current .ot-step-dot {
-  border-color: var(--ot-status);
+  border-color: var(--step-color);
   background: var(--ot-paper);
-  box-shadow: inset 0 0 0 5px var(--ot-paper), inset 0 0 0 12px var(--ot-status);
+  box-shadow: inset 0 0 0 5px var(--ot-paper), inset 0 0 0 12px var(--step-color);
 }
-.order-ticket .ot-step.is-current.is-final .ot-step-dot { background: var(--ot-status); box-shadow: none; }
+.order-ticket .ot-step.is-current.is-final .ot-step-dot { background: var(--step-color); box-shadow: none; }
+/* Just tapped: pulses in its color until the change is saved. */
+.order-ticket .ot-step.is-moving .ot-step-dot { animation: ot-step-pulse 0.9s ease-in-out infinite; }
+@keyframes ot-step-pulse { 50% { transform: scale(1.18); opacity: 0.6; } }
+.order-ticket .ot-step.is-choosing { background: rgba(15, 118, 110, 0.1); }
+.order-ticket .ot-step.is-choosing .ot-step-dot { border-color: var(--step-color); transform: scale(1.12); }
 .order-ticket .ot-step-label {
   max-width: 100%;
   overflow: hidden;
@@ -420,19 +427,36 @@
   white-space: nowrap;
 }
 .order-ticket .ot-step.is-reached .ot-step-label { color: var(--ot-text); }
-.order-ticket .ot-step.is-current .ot-step-label { color: var(--ot-ink); font-weight: 800; }
-.order-ticket .ot-step-time { min-height: 14px; color: var(--ot-muted); font-size: 11px !important; line-height: 1.2; }
-/* Steps that can be chosen */
+.order-ticket .ot-step.is-current .ot-step-label { color: var(--step-color); font-weight: 800; }
+/* How long the order stayed in the step, hh:mm:ss; the step it is in now ticks every second. */
+.order-ticket .ot-step-time {
+  min-height: 14px;
+  color: var(--ot-muted);
+  font-size: 11px !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.order-ticket .ot-step-time.is-live {
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--step-color);
+  color: #ffffff;
+  font-weight: 800;
+}
+/* Steps that can be chosen: one tap moves the order there. */
 .order-ticket .ot-step.can-pick { cursor: pointer; }
 .order-ticket .ot-step.can-pick:hover { background: #eef2f8; }
 .order-ticket .ot-step.can-pick:hover .ot-step-dot { transform: scale(1.12); }
-.order-ticket .ot-step.can-pick:not(.is-reached):not(.is-current) .ot-step-dot { border-color: #93a4bd; }
+.order-ticket .ot-step.can-pick:not(.is-reached):not(.is-current) .ot-step-dot { border-color: var(--step-color); border-style: dashed; }
 .order-ticket .ot-step.can-pick:not(.is-reached):not(.is-current) .ot-step-label { color: var(--ot-text); }
 .order-ticket .ot-step:focus-within .ot-step-dot { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35); }
 .order-ticket .ot-step.is-current:focus-within .ot-step-dot {
-  box-shadow: inset 0 0 0 5px var(--ot-paper), inset 0 0 0 12px var(--ot-status), 0 0 0 3px rgba(37, 99, 235, 0.35);
+  box-shadow: inset 0 0 0 5px var(--ot-paper), inset 0 0 0 12px var(--step-color), 0 0 0 3px rgba(37, 99, 235, 0.35);
 }
-.order-ticket .ot-steps:disabled .ot-step { opacity: 0.6; cursor: progress; }
+.order-ticket .ot-steps:disabled .ot-step { cursor: progress; }
+.order-ticket .ot-steps:disabled .ot-step:not(.is-moving) { opacity: 0.6; }
 
 /* Confirm a move (back, skipping steps, paid) */
 .order-ticket .ot-confirm {
@@ -463,6 +487,10 @@
 }
 .order-ticket .ot-pay-choice label.is-on { border-color: var(--ot-blue); background: #eaf1ff; color: #1d4ed8; }
 .order-ticket .ot-pay-choice input { accent-color: var(--ot-blue); }
+/* Paid: tap Cash or Card and it is done. */
+.order-ticket .ot-pay-pick { border-color: #99d5cf; background: #effaf8; }
+.order-ticket .ot-pay-pick .ot-pay-choice { margin-top: 8px; }
+.order-ticket .ot-pay-pick .ot-pay-cancel { flex: 0 0 44px; padding: 0 !important; }
 
 /* Buttons that move the order on */
 .order-ticket .ot-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
@@ -542,6 +570,8 @@
   .order-ticket .ot-table { font-size: 19px !important; }
   .order-ticket .ot-time-big { font-size: 26px !important; }
   .order-ticket .ot-step-label { font-size: 11px !important; }
+  .order-ticket .ot-step-time { font-size: 10px !important; letter-spacing: -0.02em; }
+  .order-ticket .ot-step-time.is-live { padding: 1px 3px; }
   .order-ticket .ot-step-dot { width: 24px; height: 24px; }
   .order-ticket .ot-step + .ot-step::before { top: 13px; }
   .order-ticket .ot-details { grid-template-columns: minmax(0, 1fr); }
@@ -606,6 +636,11 @@
   box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.6);
 }
 :root[data-theme='dark'] .order-ticket .ot-status-section { background: #0f1729; }
+:root[data-theme='dark'] .order-ticket .ot-time-label,
+:root[data-theme='dark'] .order-ticket .ot-time-big { color: #f8fafc; }
+:root[data-theme='dark'] .order-ticket .ot-pay-pick { background: #042f2e; border-color: #115e59; }
+:root[data-theme='dark'] .order-ticket .ot-step.is-current .ot-step-label { color: var(--ot-ink); }
+:root[data-theme='dark'] .order-ticket .ot-step.is-choosing { background: rgba(45, 212, 191, 0.12); }
 :root[data-theme='dark'] .order-ticket .ot-qty { background: #1e2a44; color: #e2e8f0; }
 :root[data-theme='dark'] .order-ticket .ot-link-btn,
 :root[data-theme='dark'] .order-ticket .ot-btn-outline { border-color: #334155; color: #e2e8f0; box-shadow: inset 0 0 0 1.5px #334155; }
