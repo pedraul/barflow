@@ -162,7 +162,8 @@ router.post('/login', async (req, res) => {
         role: u.role,
         branch: u.branch_name || '',
         branchId: u.verified_branch_id || null,
-        avatar: u.avatar_url || '',
+        // No profile picture in a token: an uploaded one is a large data URL, and the token
+        // travels in every request's header (over the server's header limit = every request fails).
         businessId: u.business_id,
         businessName: u.business_name,
         businessSlug: u.business_slug,
@@ -186,7 +187,6 @@ router.post('/login', async (req, res) => {
       role: u.role,
       branch: u.branch_name || '',
       branchId: u.verified_branch_id || null,
-      avatar: u.avatar_url || '',
       businessId: u.business_id,
       businessName: u.business_name,
       businessSlug: u.business_slug,
@@ -195,6 +195,8 @@ router.post('/login', async (req, res) => {
       unpaidAccessGranted,
       businessVerified,
     }
+    // The picture goes to the app with the user, never into the token: an uploaded one is a
+    // large data URL and the token travels in every request's header (too big = all fail).
     const token = sign(payload)
 
     await logAudit({
@@ -205,7 +207,7 @@ router.post('/login', async (req, res) => {
       ipAddress: getClientIp(req),
     })
 
-    res.json({ token, user: payload })
+    res.json({ token, user: { ...payload, avatar: u.avatar_url || '' } })
   } catch (error) {
     res.status(500).json({ error: error.message })
   }
