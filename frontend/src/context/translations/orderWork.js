@@ -94,6 +94,12 @@ const entries = [
   ["All changes", "Impinduka zose", "Tous les changements"],
   ["Every order in progress: who is working on it, when it arrived and how long it has been in its stage. Tap a step on an order to change its status. Updates automatically.", "Buri tumiza riri gukorwa: urikoraho, igihe ryagereye n’igihe rimaze ku cyiciro ririmo. Kanda ku cyiciro cy’itumiza kugira ngo uhindure aho rigeze. Bivugururwa ubwabyo.", "Chaque commande en cours : qui s’en occupe, quand elle est arrivée et depuis combien de temps elle est à son étape. Touchez une étape d’une commande pour changer son statut. Mise à jour automatique."],
   ["Your part is already at", "Igice cyawe kimaze kugera kuri", "Votre partie est déjà à"],
+  ["How was it paid?", "Byishyuwe gute?", "Comment a-t-elle été payée ?"],
+  // Payment step once a method is chosen (components/ChosenPaymentMethod.jsx)
+  ["Change", "Hindura", "Changer"],
+  ["Approve the payment prompt on your phone", "Emeza ubutumwa bwo kwishyura kuri telefone yawe", "Approuvez la demande de paiement sur votre téléphone"],
+  ["Send payment request", "Ohereza icyifuzo cyo kwishyura", "Envoyer la demande de paiement"],
+  ["Enter your mobile-money number, then press Send payment request.", "Andika nimero yawe ya mobile money, hanyuma ukande Ohereza icyifuzo cyo kwishyura.", "Saisissez votre numéro mobile money, puis appuyez sur Envoyer la demande de paiement."],
   ["Undo", "Subiza inyuma", "Annuler"],
   ["Take back the last step on this order", "Kuraho intambwe iheruka kuri iri tumiza", "Annuler la dernière étape de cette commande"],
   ["Open this order", "Fungura iri tumiza", "Ouvrir cette commande"],
