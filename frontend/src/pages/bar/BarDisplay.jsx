@@ -8,7 +8,7 @@ export default function BarDisplay() {
   return (
     <StationDisplay
       title={t("🍺 Bar Display")}
-      accent="#17a2b8"
+      accent="#0e7490"
       stationLabel="Bar"
       station="bar"
       fetchOrders={api.fetchBarOrders}

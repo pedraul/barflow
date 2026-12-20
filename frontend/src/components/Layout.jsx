@@ -58,6 +58,8 @@ export default function Layout({ children, navLinks, sidebar, logoutButton, link
             <BranchBadge />
             <div className="shift-control-slot"><ShiftControl /></div>
             {logoutButton && <div className="mobile-logout-wrapper">{logoutButton}</div>}
+            {/* Computers: language and theme sit in the bar (floating, they covered Logout). */}
+            <div className="topbar-preferences"><AppPreferences inline /></div>
           </header>
         </>
       )}

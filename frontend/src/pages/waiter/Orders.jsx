@@ -190,12 +190,30 @@ export default function WaiterOrders() {
         <div className="emptyState" style={{ padding: '60px', textAlign: 'center', color: '#6c757d' }}>{t("Loading orders...")}</div>
       ) : (
         <>
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <button onClick={() => setActiveTab('my')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'my' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("My Orders (")}{myOrders.length})</button>
-            <button onClick={() => { setActiveTab('ready'); setSelectedPickupTable(null) }} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'ready' ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'}`}>{t("Ready order pickup (")}{readyOrders.length})</button>
-            <button onClick={() => setActiveTab('open')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'open' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("Open / pending")}</button>
-            <button onClick={() => setActiveTab('served')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'served' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("Served")}</button>
-            <button onClick={() => setActiveTab('paid')} className={`px-4 py-2 rounded-lg text-sm font-semibold ${activeTab === 'paid' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'}`}>{t("Paid by Operator (")}{myPaidOrders.length})</button>
+          {/* Order filters: compact tabs that wrap (phones used to stack them as full-width bars). */}
+          <div className="waiter-order-tabs" role="tablist" aria-label={t("My Orders")}>
+            {[
+              { key: 'my', label: 'My Orders', count: myOrders.length },
+              { key: 'ready', label: 'Ready order pickup', count: readyOrders.length, tone: 'ready' },
+              { key: 'open', label: 'Open / pending' },
+              { key: 'served', label: 'Served' },
+              { key: 'paid', label: 'Paid by Operator', count: myPaidOrders.length },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === tab.key}
+                className={`waiter-order-tab${tab.tone ? ` is-${tab.tone}` : ''}${activeTab === tab.key ? ' is-active' : ''}`}
+                onClick={() => {
+                  setActiveTab(tab.key)
+                  if (tab.key === 'ready') setSelectedPickupTable(null)
+                }}
+              >
+                <span>{t(tab.label)}</span>
+                {tab.count != null && <span className="waiter-order-tab-count">{tab.count}</span>}
+              </button>
+            ))}
           </div>
           {activeTab === 'ready' && selectedPickupTable == null ? (
             myTables.length ? (

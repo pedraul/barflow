@@ -8,7 +8,7 @@ export default function KitchenDisplay() {
   return (
     <StationDisplay
       title={t("👨‍🍳 Kitchen Display")}
-      accent="#fd7e14"
+      accent="#c2410c"
       stationLabel="Kitchen"
       station="kitchen"
       fetchOrders={api.fetchKitchenOrders}

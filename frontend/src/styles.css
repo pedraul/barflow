@@ -14162,3 +14162,32 @@ input:is([type='date'], [type='month'], [type='time'], [type='datetime-local']):
   margin: 0 !important;
 }
 .business-receipt .receipt-item-row > span:first-child { overflow-wrap: anywhere; }
+
+/* ============================================================
+   Readable text in light and dark mode (contrast check of every screen,
+   2026-12-20). Same style, only colours that could not be read.
+   ============================================================ */
+/* Money flow and the payroll cards use --text-1, which was never defined:
+   their totals, names and amounts were near-black even in dark mode. */
+:root {
+  --text-1: var(--text);
+}
+/* Customer menu: the page stayed light grey in dark mode under light text. */
+:root[data-theme='dark'] .customer-storefront {
+  background: var(--bg) !important;
+}
+/* Back links ("← Back to user management"): amber on white was too pale. */
+.back-link {
+  color: var(--brand-text) !important;
+}
+.back-link:hover {
+  color: var(--brand-dark) !important;
+}
+/* Stock: "Out of stock" was dark red on the dark cards. */
+:root[data-theme='dark'] .stock-card-out .stock-card-qty {
+  color: #fca5a5 !important;
+}
+/* Staff access: the "—" (not for this role) was almost white on white. */
+.access-na {
+  color: #64748b;
+}

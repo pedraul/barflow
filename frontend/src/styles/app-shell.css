@@ -812,3 +812,112 @@
   .record-list:has(.record-fab) { padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important; }
   .record-list .record-list-add { display: none !important; }
 }
+
+/* ============================================================
+   Language and theme in the top bar on computers (components/Layout.jsx,
+   layouts/OwnerLayout.jsx). The floating pill sat over the right end of
+   the bar and covered Logout. Phones keep them in the menu.
+   ============================================================ */
+.topbar-preferences {
+  display: none;
+}
+@media (min-width: 769px) {
+  .app-topbar .topbar-preferences {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: 8px;
+  }
+  .app-topbar .topbar-preferences .app-preferences {
+    position: static;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  body:has(.app-topbar .topbar-preferences) .app-preferences:not(.app-preferences--inline) {
+    display: none !important;
+  }
+  /* Dark mode: the bar was left white (styles.css), so its light text and Logout were unreadable. */
+  :root[data-theme='dark'] .app-topbar {
+    background: var(--surface);
+    border-bottom-color: var(--border);
+  }
+}
+
+/* ============================================================
+   Waiter "My Orders" filters (pages/waiter/Orders.jsx): compact tabs
+   that wrap, with the count in a badge. Phones used to stack them as
+   five full-width bars above the orders.
+   ============================================================ */
+/* Beats the phone rule that turns every ".page > div" into a one-column grid. */
+div.waiter-order-tabs.waiter-order-tabs {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.waiter-order-tabs .waiter-order-tab {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  width: auto !important;
+  min-height: 40px !important;
+  margin: 0 !important;
+  padding: 7px 14px !important;
+  border: 1px solid var(--border-2) !important;
+  border-radius: 999px !important;
+  background: var(--surface) !important;
+  color: var(--text-2) !important;
+  font-size: 14px !important;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow: none !important;
+  cursor: pointer;
+}
+.waiter-order-tabs .waiter-order-tab.is-active {
+  border-color: #2563eb !important;
+  background: #2563eb !important;
+  color: #ffffff !important;
+}
+.waiter-order-tabs .waiter-order-tab.is-ready:not(.is-active) {
+  border-color: #a7f3d0 !important;
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+}
+.waiter-order-tabs .waiter-order-tab.is-ready.is-active {
+  border-color: #059669 !important;
+  background: #059669 !important;
+}
+.waiter-order-tabs .waiter-order-tab .waiter-order-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text);
+  font-size: 12px !important;
+  font-weight: 700;
+}
+.waiter-order-tabs .waiter-order-tab.is-active .waiter-order-tab-count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+.waiter-order-tabs .waiter-order-tab.is-ready:not(.is-active) .waiter-order-tab-count {
+  background: #d1fae5;
+  color: #065f46;
+}
+:root[data-theme='dark'] .waiter-order-tabs .waiter-order-tab.is-ready:not(.is-active) {
+  border-color: rgba(16, 185, 129, 0.4) !important;
+  background: rgba(16, 185, 129, 0.12) !important;
+  color: #6ee7b7 !important;
+}
+:root[data-theme='dark'] .waiter-order-tabs .waiter-order-tab.is-ready:not(.is-active) .waiter-order-tab-count {
+  background: rgba(16, 185, 129, 0.25);
+  color: #a7f3d0;
+}

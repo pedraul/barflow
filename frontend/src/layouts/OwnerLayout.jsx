@@ -191,7 +191,7 @@ export default function OwnerLayout({ children }) {
   if (checking) {
     return (
       <div className="flex flex-col min-h-screen">
-        <main className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-4)' }}>{t('Checking subscription status…')}</main>
+        <main className="flex-1 flex items-center justify-center" style={{ color: 'var(--text-3)' }}>{t('Checking subscription status…')}</main>
       </div>
     )
   }
@@ -229,6 +229,8 @@ export default function OwnerLayout({ children }) {
             <div className="mobile-page-title">{t(pageTitleFor(OWNER_ITEMS, pathname))}</div>
             <BranchBadge />
             <button type="button" className="mobile-logout-btn" onClick={handleLogout} title={t('Logout')} style={{ marginLeft: 'auto' }}>{t('Logout')}</button>
+            {/* Computers: language and theme sit in the bar (floating, they covered Logout). */}
+            <div className="topbar-preferences"><AppPreferences inline /></div>
           </header>
         </>
       )}
