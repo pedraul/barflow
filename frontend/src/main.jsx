@@ -18,6 +18,8 @@ import './styles.css'
 import './styles/mobile.css'
 import './styles/app-shell.css'
 import './styles/dark-mode.css'
+// The look (fonts, colours, frame): loaded last so it wins.
+import './styles/theme.css'
 
 const openExternalLinkInEdge = (href) => {
   const normalizedHref = href.startsWith('http://') || href.startsWith('https://') ? href : `https://${href}`

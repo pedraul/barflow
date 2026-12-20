@@ -1,0 +1,908 @@
+/* ==========================================================================
+   BarFlow theme — "ink & tangerine on warm paper"
+   Loaded last (main.jsx), so it sets the look for the website and the app:
+   - warm paper background, ink text, hairline rules instead of soft shadows;
+   - one loud accent (tangerine) for actions, active places and links;
+   - type with character: Bricolage Grotesque (titles, big numbers),
+     Instrument Sans (text), JetBrains Mono (labels, numbers, timers);
+   - an ink-black frame: top bar, menu drawer and the phone tab bar.
+   Tailwind v4 reads its colours from CSS variables, so the slate/gray scales and
+   indigo (the old accent) are re-pointed here and every page follows.
+   ========================================================================== */
+
+:root {
+  /* ---- Fonts ---- */
+  --font: 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Consolas, monospace;
+  --font-sans: var(--font);
+
+  /* ---- Ink & paper ---- */
+  --ink: #1c1915;
+  --ink-2: #2b2620;
+  --ink-line: rgba(255, 253, 249, 0.1);
+  --on-ink: #fffdf9;
+  --on-ink-2: rgba(255, 253, 249, 0.66);
+
+  --bg: #f2eee6;
+  --surface: #fffdf9;
+  --surface-2: #f7f3eb;
+  --surface-3: #ece6da;
+  --surface-hover: #fbf5ec;
+  --border: #e4ddd0;
+  --border-2: #d3caba;
+  --text: #1c1915;
+  --text-2: #433d35;
+  --text-3: #6e6559;
+  --text-4: #a0968a;
+  --text-inverse: #fffdf9;
+
+  /* ---- Tangerine (the one accent) ---- */
+  --brand: #f45d17;
+  --brand-light: #ff7c3b;
+  --brand-dark: #a63909;
+  --brand-subtle: #fff4ec;
+  --brand-glow: rgba(244, 93, 23, 0.22);
+  --brand-fill: #c9440a;          /* white text on it: 4.9:1 */
+  --brand-fill-hover: #a63909;
+  --brand-text: #b43e0a;          /* on paper: 5.3:1 */
+  --accent: #f45d17;
+  --accent-light: #ff7c3b;
+  --accent-subtle: #ffe5d3;
+
+  /* ---- Status (deeper, warmer) ---- */
+  --success: #1f7a4d;
+  --success-bg: #e1f1e6;
+  --success-text: #165c3a;
+  --warning: #b7791f;
+  --warning-bg: #fbefd5;
+  --warning-text: #7a4e0f;
+  --danger: #c2321f;
+  --danger-bg: #fbe4df;
+  --danger-text: #8f2414;
+  --info: #2d5bd7;
+  --info-bg: #e3eafb;
+  --info-text: #1f3f9a;
+
+  /* ---- Shape: tighter corners, hairlines instead of soft shadows ---- */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --shadow-xs: none;
+  --shadow-sm: 0 1px 0 rgba(28, 25, 21, 0.04);
+  --shadow: 0 1px 0 rgba(28, 25, 21, 0.05), 0 2px 6px -2px rgba(28, 25, 21, 0.08);
+  --shadow-md: 0 2px 10px -4px rgba(28, 25, 21, 0.14);
+  --shadow-lg: 0 18px 40px -18px rgba(28, 25, 21, 0.32);
+  --shadow-xl: 0 28px 60px -24px rgba(28, 25, 21, 0.4);
+
+  /* ---- Tailwind palette: slate/gray → warm neutrals, indigo → tangerine ---- */
+  --color-white: #fffdf9;
+  --color-slate-50: #faf7f1;
+  --color-slate-100: #f3eee5;
+  --color-slate-200: #e6dfd2;
+  --color-slate-300: #d3caba;
+  --color-slate-400: #a89d8c;
+  --color-slate-500: #7b7163;
+  --color-slate-600: #5c5449;
+  --color-slate-700: #433d35;
+  --color-slate-800: #2b2620;
+  --color-slate-900: #1c1915;
+  --color-slate-950: #12100d;
+  --color-gray-50: #faf7f1;
+  --color-gray-100: #f3eee5;
+  --color-gray-200: #e6dfd2;
+  --color-gray-300: #d3caba;
+  --color-gray-400: #a89d8c;
+  --color-gray-500: #7b7163;
+  --color-gray-600: #5c5449;
+  --color-gray-700: #433d35;
+  --color-gray-800: #2b2620;
+  --color-gray-900: #1c1915;
+  --color-gray-950: #12100d;
+  --color-zinc-50: #faf7f1;
+  --color-zinc-100: #f3eee5;
+  --color-zinc-200: #e6dfd2;
+  --color-zinc-300: #d3caba;
+  --color-zinc-400: #a89d8c;
+  --color-zinc-500: #7b7163;
+  --color-zinc-600: #5c5449;
+  --color-zinc-700: #433d35;
+  --color-zinc-800: #2b2620;
+  --color-zinc-900: #1c1915;
+  --color-neutral-50: #faf7f1;
+  --color-neutral-100: #f3eee5;
+  --color-neutral-200: #e6dfd2;
+  --color-neutral-300: #d3caba;
+  --color-neutral-400: #a89d8c;
+  --color-neutral-500: #7b7163;
+  --color-neutral-600: #5c5449;
+  --color-neutral-700: #433d35;
+  --color-neutral-800: #2b2620;
+  --color-neutral-900: #1c1915;
+  --color-indigo-50: #fff4ec;
+  --color-indigo-100: #ffe5d3;
+  --color-indigo-200: #ffc9a6;
+  --color-indigo-300: #ffa46f;
+  --color-indigo-400: #ff7c3b;
+  --color-indigo-500: #f45d17;
+  --color-indigo-600: #c9440a;
+  --color-indigo-700: #a63909;
+  --color-indigo-800: #84300d;
+  --color-indigo-900: #6c2a0f;
+  --color-indigo-950: #3a1305;
+  /* Tailwind blue was the stock button/link blue: it joins the accent too. */
+  --color-blue-50: #fff4ec;
+  --color-blue-100: #ffe5d3;
+  --color-blue-200: #ffc9a6;
+  --color-blue-300: #ffa46f;
+  --color-blue-400: #ff7c3b;
+  --color-blue-500: #f45d17;
+  --color-blue-600: #c9440a;
+  --color-blue-700: #a63909;
+  --color-blue-800: #84300d;
+  --color-blue-900: #6c2a0f;
+}
+
+/* Tailwind's shadow utilities: warm and faint instead of grey. */
+* { --tw-shadow-color: rgba(28, 25, 21, 0.06); }
+
+/* ---- Dark: warm charcoal, not navy ---------------------------------------- */
+:root[data-theme='dark'] {
+  --ink: #0d0b09;
+  --ink-2: #1b1814;
+  --bg: #12100d;
+  --surface: #1b1814;
+  --surface-2: #221e19;
+  --surface-3: #2c2720;
+  --surface-hover: #26211b;
+  --border: #2f2a23;
+  --border-2: #3d372e;
+  --text: #f4efe6;
+  --text-2: #d9d1c3;
+  --text-3: #a69c8c;
+  --text-4: #7a7061;
+  --text-inverse: #12100d;
+  --brand: #ff7a3d;
+  --brand-light: #ff9a66;
+  --brand-subtle: #2a1a10;
+  --brand-glow: rgba(255, 122, 61, 0.25);
+  --brand-text: #ff8f57;
+  --accent-subtle: #34200f;
+  --success-bg: #12291c;
+  --success-text: #8fd6a8;
+  --warning-bg: #2e2410;
+  --warning-text: #f0c46b;
+  --danger-bg: #331611;
+  --danger-text: #f6a493;
+  --info-bg: #15203d;
+  --info-text: #a9bff5;
+  --shadow-lg: 0 18px 40px -18px rgba(0, 0, 0, 0.7);
+  --order-tint-default: var(--surface);
+}
+
+/* ==========================================================================
+   Base type
+   ========================================================================== */
+html body {
+  font-family: var(--font);
+  font-size: 15px;
+  color: var(--text-2);
+  background: var(--bg);
+  font-feature-settings: 'ss01', 'cv11';
+}
+:is(h1, h2, h3, h4) {
+  font-family: var(--font-display);
+  color: var(--text);
+  font-optical-sizing: auto;
+}
+h1 { font-weight: 800; letter-spacing: -0.035em; }
+h2 { font-weight: 700; letter-spacing: -0.02em; }
+h3, h4 { font-weight: 650; letter-spacing: -0.01em; }
+
+/* Big numbers and titles set with Tailwind sizes use the display face. */
+:is(.text-2xl, .text-3xl, .text-4xl, .text-5xl, .text-6xl) {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+/* Small uppercase labels ("eyebrows", table heads, section names): mono, like a ticket. */
+.eyebrow,
+:is(.uppercase.tracking-wider, .uppercase.tracking-wide, .uppercase.tracking-widest, .uppercase.tracking-wider) {
+  font-family: var(--font-mono) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em !important;
+}
+.eyebrow {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px !important;
+  color: var(--brand-text) !important;
+}
+.eyebrow::before {
+  content: '';
+  width: 16px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+/* Money and counts line up. */
+:is(td, .tabular-nums, .stat-card strong, .summary-card strong) { font-variant-numeric: tabular-nums; }
+
+a:not([class]) { color: var(--brand-text); }
+
+/* Focus: one clear tangerine ring everywhere. */
+:focus-visible {
+  outline: 2px solid var(--brand) !important;
+  outline-offset: 2px;
+}
+
+::selection { background: var(--accent-subtle); color: var(--text); }
+
+/* ==========================================================================
+   Frame: top bar, menu drawer, floating language/theme
+   ========================================================================== */
+@media (min-width: 769px) {
+  /* The page wrapper's padding is for pages without the frame: the ink bar runs edge
+     to edge and the page inside gets its own room. */
+  html body .page-content:has(.app-topbar) { padding: 0 !important; }
+  html body .page-content:has(.app-topbar) :is(main.app-content, main.flex-1) {
+    padding: 28px 32px 56px !important;
+  }
+  html body .app-topbar {
+    position: sticky !important;
+    top: 0;
+    z-index: 60;
+    display: flex !important;
+    align-items: center;
+    gap: 10px !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 60px !important;
+    height: 60px;
+    margin: 0 !important;
+    /* Room on the right for the language/theme buttons that sit in the bar. */
+    padding: 0 236px 0 14px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: var(--ink) !important;
+    color: var(--on-ink) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+  html body .app-topbar .mobile-brand {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 8px;
+    margin: 0 6px 0 4px;
+    color: var(--on-ink) !important;
+    font-family: var(--font-display) !important;
+    font-size: 21px !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.04em;
+  }
+  html body .app-topbar .mobile-brand::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: var(--brand);
+    transform: rotate(45deg);
+  }
+  html body .app-topbar :is(.mobile-menu-button, .back-btn, .mobile-logout-btn) {
+    height: 38px !important;
+    min-height: 38px !important;
+    padding: 0 14px !important;
+    border: 1px solid var(--ink-line) !important;
+    border-radius: 10px !important;
+    background: transparent !important;
+    color: var(--on-ink) !important;
+    font-family: var(--font) !important;
+    font-size: 14px !important;
+    font-weight: 600 !important;
+    box-shadow: none !important;
+  }
+  html body .app-topbar .mobile-menu-button {
+    width: 40px !important;
+    padding: 0 !important;
+    font-size: 18px !important;
+  }
+  html body .app-topbar :is(.mobile-menu-button, .back-btn, .mobile-logout-btn):hover {
+    background: rgba(255, 253, 249, 0.08) !important;
+    border-color: rgba(255, 253, 249, 0.22) !important;
+  }
+  html body .app-topbar .branch-badge {
+    height: 38px;
+    border: 1px solid var(--ink-line) !important;
+    border-radius: 10px !important;
+    background: rgba(255, 253, 249, 0.06) !important;
+    color: var(--on-ink) !important;
+    box-shadow: none !important;
+  }
+  html body .app-topbar :is(.branch-badge-label) {
+    color: var(--on-ink-2) !important;
+    font-family: var(--font-mono);
+    font-size: 10px !important;
+    letter-spacing: 0.08em;
+  }
+  html body .app-topbar :is(.branch-badge select, .branch-badge-select) {
+    background-color: transparent !important;
+    color: var(--on-ink) !important;
+    border: 0 !important;
+    font-weight: 600;
+  }
+  html body .app-topbar :is(.branch-badge select, .branch-badge-select) option {
+    background: var(--surface);
+    color: var(--text);
+  }
+
+  /* Language and theme sit inside the ink bar (they used to cover Logout). */
+  body:has(.app-topbar) .app-preferences:not(.app-preferences--inline) {
+    top: 11px !important;
+    right: 14px !important;
+    height: 38px;
+    padding: 0 0 0 4px !important;
+    border: 1px solid var(--ink-line) !important;
+    border-radius: 10px !important;
+    background: var(--ink-2) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    z-index: 70 !important;
+  }
+  body:has(.app-topbar) .app-preferences:not(.app-preferences--inline) select {
+    height: 36px;
+    min-height: 36px !important;
+    border: 0 !important;
+    background-color: transparent !important;
+    color: var(--on-ink) !important;
+    box-shadow: none !important;
+  }
+  body:has(.app-topbar) .app-preferences:not(.app-preferences--inline) select option { color: var(--text); background: var(--surface); }
+  body:has(.app-topbar) .app-preferences:not(.app-preferences--inline) .app-preferences-theme {
+    width: 36px !important;
+    height: 36px !important;
+    min-height: 36px !important;
+    border: 0 !important;
+    border-left: 1px solid var(--ink-line) !important;
+    border-radius: 0 10px 10px 0 !important;
+    background: transparent !important;
+    color: var(--on-ink) !important;
+  }
+}
+
+/* Floating language/theme (pages without the frame: login, menu, receipts). */
+html body .app-preferences:not(.app-preferences--inline) {
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  background: var(--surface) !important;
+  box-shadow: var(--shadow) !important;
+}
+html body .app-preferences select {
+  font-family: var(--font);
+  font-weight: 600;
+}
+html body .app-preferences:not(.app-preferences--inline) select {
+  min-height: 36px !important;
+  border: 0 !important;
+  background-color: transparent !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+html body .app-preferences .app-preferences-theme {
+  border-radius: 10px !important;
+  background: var(--surface-2) !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+
+/* Menu drawer: an ink panel. */
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) {
+  background: var(--ink) !important;
+  color: var(--on-ink) !important;
+  border-right: 1px solid var(--ink-line) !important;
+  box-shadow: none !important;
+  font-family: var(--font);
+}
+/* Shadow only while open (a closed drawer sits off-screen and would shade the page edge). */
+html body :is(.sidebar-mobile.sidebar-open, .owner-sidebar-mobile.owner-sidebar-open) {
+  box-shadow: 24px 0 60px -30px rgba(0, 0, 0, 0.55) !important;
+}
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) :is(p.uppercase, .text-xs.uppercase) {
+  color: rgba(255, 253, 249, 0.42) !important;
+  font-size: 10.5px !important;
+}
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .text-white { color: var(--on-ink) !important; }
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) :is(.border-slate-800, .border-slate-700, .border-t) { border-color: var(--ink-line) !important; }
+html body .nav-link {
+  position: relative;
+  min-height: 42px;
+  border-radius: 10px !important;
+  color: var(--on-ink-2) !important;
+  font-size: 14.5px;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+html body .nav-link:hover {
+  background: rgba(255, 253, 249, 0.07) !important;
+  color: var(--on-ink) !important;
+}
+html body .nav-link :is(span, svg) { color: inherit !important; }
+html body .nav-link.is-active {
+  background: rgba(244, 93, 23, 0.16) !important;
+  color: #ffb48c !important;
+  font-weight: 650;
+}
+html body .nav-link.is-active svg { color: var(--brand) !important; }
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .sidebar-logout {
+  border-radius: 10px !important;
+  background: transparent !important;
+  color: #ff9d85 !important;
+  box-shadow: none !important;
+}
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .sidebar-logout:hover { background: rgba(194, 50, 31, 0.18) !important; }
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .drawer-preferences {
+  display: block;
+  padding: 12px 16px;
+  border-top: 1px solid var(--ink-line) !important;
+}
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .branch-badge {
+  border-color: var(--ink-line) !important;
+  background: rgba(255, 253, 249, 0.06) !important;
+  color: var(--on-ink) !important;
+}
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) :is(.branch-badge select, .branch-badge-select) {
+  min-height: 0 !important;
+  border: 0 !important;
+  background-color: transparent !important;
+  color: var(--on-ink) !important;
+  box-shadow: none !important;
+}
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .branch-badge-label { color: var(--on-ink-2) !important; font-family: var(--font-mono); font-size: 10px !important; }
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .branch-badge select option { color: var(--text); background: var(--surface); }
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .app-preferences--inline {
+  border: 1px solid var(--ink-line) !important;
+  border-radius: 10px !important;
+  background: rgba(255, 253, 249, 0.04) !important;
+  box-shadow: none !important;
+}
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .app-preferences--inline select { color: var(--on-ink) !important; background-color: transparent !important; border: 0 !important; }
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .app-preferences--inline select option { color: var(--text); background: var(--surface); }
+html body :is(.sidebar-mobile, .owner-sidebar-mobile) .app-preferences--inline .app-preferences-theme {
+  background: rgba(255, 253, 249, 0.08) !important;
+  color: var(--on-ink) !important;
+}
+html body .sidebar-overlay {
+  background: rgba(18, 16, 13, 0.5) !important;
+  backdrop-filter: blur(2px);
+}
+
+/* ==========================================================================
+   Phone frame: paper top bar with a display title, ink tab bar
+   ========================================================================== */
+@media (max-width: 768px) {
+  html body .app-topbar.mobile-topbar {
+    background: var(--bg) !important;
+    border-bottom: 1px solid var(--border) !important;
+  }
+  html body .mobile-page-title {
+    font-family: var(--font-display);
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+  }
+  html body .app-topbar .branch-badge {
+    border-radius: 10px !important;
+    background: var(--surface) !important;
+  }
+
+  html body .mobile-tabbar {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 6px !important;
+    border: 1px solid var(--ink-line);
+    border-radius: 18px;
+    background: var(--ink) !important;
+    box-shadow: 0 16px 34px -14px rgba(18, 16, 13, 0.55) !important;
+  }
+  html body .mobile-tabbar .mobile-tab {
+    min-height: 52px !important;
+    gap: 3px;
+    border-radius: 13px !important;
+    color: rgba(255, 253, 249, 0.58) !important;
+  }
+  html body .mobile-tabbar .mobile-tab svg {
+    width: 21px;
+    height: 21px;
+    padding: 0;
+    background: transparent !important;
+  }
+  html body .mobile-tabbar .mobile-tab span {
+    font-family: var(--font);
+    font-size: 10.5px !important;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  html body .mobile-tabbar .mobile-tab.is-active {
+    background: var(--brand-fill) !important;
+    color: #fffdf9 !important;
+  }
+  html body .mobile-tabbar .mobile-tab.is-active span { font-weight: 700; }
+  html body.has-mobile-tabbar {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom));
+  }
+  html body.has-mobile-tabbar :is(.error-toast, .customer-cart-toast) {
+    bottom: calc(96px + env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* ==========================================================================
+   Surfaces: cards, stat cards, sections
+   ========================================================================== */
+html body :is(.card, .section-card, .summary-card, .stat-card, .user-section) {
+  border: 1px solid var(--border) !important;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+}
+html body :is(.card, .section-card, .summary-card, .stat-card, .user-section):hover { box-shadow: none !important; }
+html body .summary-card::before { display: none !important; }
+html body :is(.stat-card, .summary-card) strong,
+html body :is(.stat-card, .summary-card) .stat-value {
+  font-family: var(--font-display) !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.035em;
+  color: var(--text) !important;
+}
+html body :is(.stat-card, .summary-card) :is(span, p, small) {
+  color: var(--text-3);
+}
+
+/* Dashboard number tiles (components/ui/SharedComponents StatCard). */
+html body .stat-tile {
+  height: auto !important;
+  min-height: 118px;
+  gap: 14px;
+  text-align: left !important;
+  align-items: stretch !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 14px !important;
+  background: var(--surface) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+html body .stat-tile * { text-align: left !important; }
+html body .stat-tile .text-2xl { font-size: 30px !important; font-weight: 800 !important; line-height: 1.05; color: var(--text) !important; }
+html body .stat-tile:hover { border-color: var(--text-4) !important; }
+html body .stat-tile [class*='text-blue'],
+html body .stat-tile button {
+  justify-content: flex-start !important;
+  color: var(--brand-text) !important;
+  font-weight: 650;
+}
+
+/* The coloured stripe down a card's left edge (a stock template look): removed. */
+html body .absolute.left-0.top-0.bottom-0:is(.w-1, .w-2) { display: none !important; }
+
+/* Tailwind cards (bg-white + border + rounded): hairline, no float. */
+html body main :is(.rounded-lg, .rounded-xl, .rounded-2xl).border:is(.bg-white, .shadow, .shadow-sm, .shadow-md) {
+  box-shadow: none !important;
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+html body :is(.pay-action, .btn-primary, .btn-small, .btn-renew, .plan-action, .login-submit) {
+  border: 1px solid var(--brand-fill) !important;
+  border-radius: 10px !important;
+  background: var(--brand-fill) !important;
+  background-image: none !important;
+  color: #fffdf9 !important;
+  font-family: var(--font) !important;
+  font-weight: 650 !important;
+  letter-spacing: 0.005em;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+html body :is(.pay-action, .btn-primary, .btn-small, .btn-renew, .plan-action, .login-submit):hover:not(:disabled) {
+  border-color: var(--brand-fill-hover) !important;
+  background: var(--brand-fill-hover) !important;
+}
+html body :is(.secondary-action, .btn-secondary) {
+  border: 1.5px solid var(--border-2) !important;
+  border-radius: 10px !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  font-family: var(--font) !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html body :is(.secondary-action, .btn-secondary):hover:not(:disabled) {
+  border-color: var(--text) !important;
+  background: var(--surface) !important;
+}
+html body .danger-action { border-radius: 10px !important; }
+
+/* Tailwind accent buttons and links follow tangerine (indigo is re-pointed above;
+   these replace the old amber hover overrides). */
+.hover\:bg-indigo-50:hover { background-color: var(--color-indigo-50) !important; }
+.hover\:bg-indigo-100:hover { background-color: var(--color-indigo-100) !important; }
+.hover\:bg-indigo-200:hover { background-color: var(--color-indigo-200) !important; }
+.hover\:bg-indigo-500:hover,
+.hover\:bg-indigo-600:hover { background-color: var(--color-indigo-600) !important; }
+.hover\:bg-indigo-700:hover,
+.hover\:bg-indigo-800:hover { background-color: var(--color-indigo-700) !important; }
+.hover\:text-indigo-600:hover,
+.hover\:text-indigo-700:hover,
+.hover\:text-indigo-800:hover { color: var(--color-indigo-700) !important; }
+.focus\:ring-indigo-500:focus,
+.focus\:ring-indigo-500:focus-visible {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px var(--brand-glow) !important;
+}
+
+/* ==========================================================================
+   Fields
+   ========================================================================== */
+html body :is(input:not([type='radio']):not([type='checkbox']):not([type='range']):not([type='color']):not([type='file']), select, textarea) {
+  border: 1.5px solid var(--border-2);
+  border-radius: 10px !important;
+  background-color: var(--surface);
+  color: var(--text);
+  font-family: var(--font);
+  box-shadow: none;
+}
+html body :is(input:not([type='radio']):not([type='checkbox']):not([type='range']), select, textarea):hover {
+  border-color: var(--text-4);
+}
+html body :is(input:not([type='radio']):not([type='checkbox']):not([type='range']), select, textarea):focus {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px var(--brand-glow) !important;
+  outline: none !important;
+}
+html body :is(input, select, textarea)::placeholder { color: var(--text-4); }
+html body :is(input[type='checkbox'], input[type='radio']) { accent-color: var(--brand-fill); }
+
+/* ==========================================================================
+   Tables: mono heads, hairline rows
+   ========================================================================== */
+html body table thead th {
+  background: var(--surface-2) !important;
+  color: var(--text-3) !important;
+  font-family: var(--font-mono) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--border) !important;
+}
+html body table tbody td { border-bottom: 1px solid var(--border); }
+html body table tbody tr:hover { background: var(--surface-hover) !important; }
+
+/* ==========================================================================
+   Modals and toasts
+   ========================================================================== */
+html body .modal-backdrop { background: rgba(18, 16, 13, 0.55) !important; backdrop-filter: blur(3px); }
+html body :is(.modal, .modal-content, .confirm-dialog) {
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--shadow-xl) !important;
+}
+
+/* ==========================================================================
+   Order ticket: the theme's type
+   ========================================================================== */
+html body .order-ticket,
+:root[data-theme='dark'] body .order-ticket {
+  font-family: var(--font);
+  border-radius: 14px;
+}
+html body .order-ticket .ot-table { font-family: var(--font-display); letter-spacing: -0.03em; }
+html body .order-ticket :is(.ot-time-big, .ot-step-time, .ot-crew-right, .ot-log time, .ot-meta span:first-child) {
+  font-family: var(--font-mono);
+  letter-spacing: -0.02em;
+}
+html body .order-ticket .ot-time-big { font-weight: 700; }
+html body .order-ticket :is(.ot-title, .ot-time-label, .ot-total-label, .ot-details dt, .ot-status, .ot-badge) {
+  font-family: var(--font-mono);
+  letter-spacing: 0.05em;
+}
+html body .order-ticket .ot-total-value { font-family: var(--font-display); letter-spacing: -0.03em; }
+
+/* ==========================================================================
+   Sign in: one card on ink — the brand picture on top (its orange waves
+   cropped off), a paper form below with a display title.
+   ========================================================================== */
+html body .login-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid !important;
+  place-items: center;
+  padding: 32px 16px !important;
+  background:
+    radial-gradient(900px 520px at 50% -12%, rgba(244, 93, 23, 0.22), transparent 62%),
+    var(--ink) !important;
+}
+html body .login-card {
+  display: flex !important;
+  flex-direction: column;
+  width: min(460px, 100%) !important;
+  max-width: none !important;
+  overflow: hidden;
+  padding: 0 !important;
+  border: 1px solid var(--ink-line) !important;
+  border-radius: 22px !important;
+  background: var(--surface) !important;
+  box-shadow: 0 40px 90px -40px rgba(0, 0, 0, 0.85) !important;
+}
+html body .login-card::after,
+html body .login-card::before { display: none !important; }
+html body .login-hero {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  /* Keep the logo and "Order · Manage · Grow", crop the waves under it. */
+  aspect-ratio: 1151 / 458;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  object-fit: cover;
+  object-position: 50% 0%;
+}
+html body .login-form {
+  display: flex !important;
+  flex-direction: column;
+  gap: 14px !important;
+  padding: 28px 32px 30px !important;
+  background: var(--surface) !important;
+}
+html body .login-form .login-title {
+  display: block;
+  margin: 0 0 4px !important;
+  color: var(--text) !important;
+  font-family: var(--font-display) !important;
+  font-size: 32px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.04em;
+  line-height: 1.05 !important;
+}
+html body .login-screen .login-field {
+  height: 52px;
+  border: 1.5px solid var(--border-2) !important;
+  border-radius: 12px !important;
+  background: var(--surface) !important;
+  box-shadow: none !important;
+}
+html body .login-screen .login-field:focus-within {
+  border-color: var(--brand) !important;
+  box-shadow: 0 0 0 3px var(--brand-glow) !important;
+}
+html body .login-screen .login-field input {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text) !important;
+  font-size: 15.5px !important;
+}
+html body .login-screen .login-field svg { color: var(--text-3) !important; }
+html body .login-screen .login-field input::placeholder { color: var(--text-4) !important; }
+html body .login-screen .login-submit {
+  height: 52px;
+  border-radius: 12px !important;
+  font-size: 16px !important;
+}
+html body .login-screen .login-link { color: var(--brand-text) !important; font-weight: 650; }
+html body .login-screen :is(.login-remember, .login-signup) { color: var(--text-2) !important; }
+html body .login-screen .login-admin-switch {
+  border: 1.5px solid var(--border-2) !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  color: var(--text) !important;
+  box-shadow: none !important;
+}
+html body .login-screen .login-admin-switch:hover { border-color: var(--text) !important; }
+
+/* Phones: full screen, picture on top, the form as a sheet under it. */
+@media (max-width: 560px) {
+  html body .login-screen {
+    place-items: stretch;
+    padding: 0 !important;
+  }
+  html body .login-card {
+    width: 100% !important;
+    min-height: 100dvh;
+    border: 0 !important;
+    border-radius: 0 !important;
+  }
+  html body .login-form {
+    flex: 1;
+    padding: 26px 20px 36px !important;
+  }
+  html body .login-form .login-title { font-size: 30px !important; }
+}
+
+/* ==========================================================================
+   Order ticket colours: paper and ink instead of white and navy
+   ========================================================================== */
+html body .order-ticket,
+:root[data-theme='dark'] body .order-ticket {
+  --ot-navy: var(--ink);
+  --ot-ink: var(--text);
+  --ot-text: var(--text-2);
+  --ot-muted: var(--text-3);
+  --ot-faint: var(--text-4);
+  --ot-line: var(--border);
+  --ot-paper: var(--surface);
+  --ot-soft: var(--surface-2);
+  --ot-blue: var(--brand-fill);
+  border-color: var(--ot-status, var(--border));
+}
+html body .order-ticket .ot-status-section { background: var(--surface-2) !important; }
+html body .order-ticket .ot-qty { background: var(--surface-3) !important; color: var(--text) !important; }
+html body .order-ticket .ot-btn-primary { background: var(--brand-fill); }
+html body .order-ticket .ot-confirm { border-color: var(--border-2); background: var(--surface-2); }
+
+/* Customer menu (QR): the page follows the paper background. */
+html body .customer-storefront { background: var(--bg) !important; }
+
+/* ==========================================================================
+   Dark mode touches
+   ========================================================================== */
+:root[data-theme='dark'] html body,
+:root[data-theme='dark'] body { background: var(--bg); }
+:root[data-theme='dark'] .login-screen .login-field svg { color: var(--text-3) !important; }
+:root[data-theme='dark'] .nav-link.is-active { color: #ffb48c !important; }
+/* The older dark styles paint Tailwind blue/indigo text and tints light blue: use the accent. */
+:root[data-theme='dark'] :is(.text-blue-500, .text-blue-600, .text-blue-700, .text-indigo-500, .text-indigo-600, .text-indigo-700),
+:root[data-theme='dark'] .stat-tile :is([class*='text-blue'], button) { color: var(--brand-text) !important; }
+:root[data-theme='dark'] :is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100) { background-color: var(--brand-subtle) !important; color: var(--brand-text) !important; }
+:root[data-theme='dark'] :is(.bg-blue-600, .bg-indigo-600) { background-color: var(--brand-fill) !important; }
+:root[data-theme='dark'] .app-topbar { border-bottom: 1px solid var(--ink-line) !important; }
+:root[data-theme='dark'] .mobile-tabbar { border-color: rgba(255, 253, 249, 0.12) !important; }
+
+/* ==========================================================================
+   Hard-coded Tailwind colours from older screens → the theme
+   (stock blue/indigo/violet → tangerine, navy panels → ink, cool greys → paper)
+   ========================================================================== */
+html body :is(.bg-\[\#0066FF\], .bg-\[\#4F46E5\], .bg-\[\#5B41DE\], .bg-\[\#4C33CF\]) { background-color: var(--brand-fill) !important; }
+html body :is(.hover\:bg-\[\#4C33CF\]:hover) { background-color: var(--brand-fill-hover) !important; }
+html body :is(.bg-\[\#0B132B\], .bg-\[\#0A1128\], .bg-\[\#1f2a44\], .bg-\[\#2b3a5c\]) { background-color: var(--ink) !important; }
+html body .hover\:bg-\[\#2b3a5c\]:hover { background-color: var(--ink-2) !important; }
+html body :is(.bg-\[\#F8FAFC\], .bg-\[\#F8F9FD\]) { background-color: var(--bg) !important; }
+html body :is(.text-\[\#0F172A\], .text-\[\#0B132B\], .text-\[\#1E1B4B\]) { color: var(--text) !important; }
+html body :is(.text-\[\#4F46E5\], .text-\[\#5B41DE\], .text-\[\#0066FF\]) { color: var(--brand-text) !important; }
+html body .text-\[\#818CF8\] { color: var(--brand-light) !important; }
+html body .border-\[\#4F46E5\] { border-color: var(--brand) !important; }
+
+/* Settings side menus (owner, platform admin): ink, with the tangerine active tab. */
+@media (min-width: 769px) {
+  html body :is(.owner-settings-tabs, .platform-settings-sidebar) {
+    border-color: var(--ink-line) !important;
+    background: var(--ink) !important;
+    box-shadow: none !important;
+  }
+  html body :is(.owner-settings-tabs, .platform-settings-sidebar) button:hover {
+    background: rgba(255, 253, 249, 0.07) !important;
+    color: var(--on-ink) !important;
+  }
+  html body .owner-settings-tabs :is(button.text-slate-900, button.font-bold, .settings-tab.is-active),
+  html body .platform-settings-sidebar button.bg-indigo-50 {
+    border-color: transparent !important;
+    background: rgba(244, 93, 23, 0.16) !important;
+    color: #ffb48c !important;
+    box-shadow: none !important;
+  }
+  html body .owner-settings-tabs :is(button.text-slate-900, button.font-bold, .settings-tab.is-active) svg { color: var(--brand) !important; }
+}
+html body .owner-settings-tabs .settings-tab.is-active {
+  background: var(--brand-fill) !important;
+  border-color: var(--brand-fill) !important;
+  box-shadow: none !important;
+}
