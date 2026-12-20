@@ -6,6 +6,7 @@ import { login, platformLogin } from '../../api/endpoints'
 import { buildWorkspaceUrl } from '../../config/workspaceUrl'
 import { usePreferences } from '../../context/PreferencesContext'
 import { rememberedChoice, setRememberMe } from '../../config/rememberMe'
+import { retrySignIn, signInError } from '../../utils/retrySignIn'
 
 // Solid person and lock icons, as in the BarFlow sign-in design.
 const PersonIcon = () => (
@@ -28,6 +29,8 @@ export default function Login() {
   const [form, setForm] = useState({ username: '', password: '', email: '', password2: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  // The server did not answer yet (restarting or waking up): trying again, see retrySignIn.
+  const [waiting, setWaiting] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [remember, setRemember] = useState(rememberedChoice)
   const isAdmin = mode === 'admin'
@@ -44,7 +47,7 @@ export default function Login() {
     setLoading(true)
     try {
       if (mode === 'admin') {
-        const data = await platformLogin(form.email, form.password2)
+        const data = await retrySignIn(() => platformLogin(form.email.trim(), form.password2), { onWait: () => setWaiting(true) })
         setRememberMe(remember)
         if (data.requires2FA) {
           const params = new URLSearchParams({
@@ -60,7 +63,7 @@ export default function Login() {
         setAuth({ token: data.token, user: data.user })
         navigate('/admin/dashboard')
       } else {
-         const data = await login(form.username, form.password)
+         const data = await retrySignIn(() => login(form.username.trim(), form.password), { onWait: () => setWaiting(true) })
          setRememberMe(remember)
          if (data.requires2FA) {
            const params = new URLSearchParams({
@@ -101,10 +104,11 @@ export default function Login() {
       if (status === 403 && data?.code === 'SUBSCRIPTION_PENDING') {
         setError(t('Your business subscription is pending activation. Please complete payment and wait for admin verification.'))
       } else {
-        setError(err.response?.data?.error || err.response?.data?.message || t('Login failed. Please try again.'))
+        setError(signInError(err, t))
       }
     } finally {
       setLoading(false)
+      setWaiting(false)
     }
   }
 
@@ -166,7 +170,7 @@ export default function Login() {
           </div>
 
           <button type="submit" disabled={loading} className="login-submit">
-            {loading ? t('Signing in...') : isAdmin ? t('Admin Log In') : t('Log In')}
+            {loading ? (waiting ? t('Connecting to the server…') : t('Signing in...')) : isAdmin ? t('Admin Log In') : t('Log In')}
           </button>
 
           {!isAdmin && (

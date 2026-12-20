@@ -50,7 +50,10 @@ router.get('/permissions', authMiddleware, async (req, res) => {
 })
 
 router.post('/login', async (req, res) => {
-  const { username, password } = req.body
+  const { password } = req.body
+  // Phones often add a capital letter or a space to the username ("Nova", "nova "): ignore
+  // spaces around it and letter case, preferring an exact match if two accounts differ only by case.
+  const username = String(req.body?.username || '').trim()
   if (!username || !password) {
     return res.status(400).json({ error: 'Username and password are required.' })
   }
@@ -64,7 +67,9 @@ router.post('/login', async (req, res) => {
        LEFT JOIN branches b ON b.id = u.branch_id
          AND b.business_id = u.business_id AND b.is_active = TRUE
        LEFT JOIN businesses bu ON bu.id = u.business_id
-       WHERE (u.username = $1 OR u.email = $1) AND u.is_active = TRUE LIMIT 1`,
+       WHERE (LOWER(u.username) = LOWER($1) OR LOWER(u.email) = LOWER($1)) AND u.is_active = TRUE
+       ORDER BY (u.username = $1 OR u.email = $1) DESC
+       LIMIT 1`,
       [username]
     )
 

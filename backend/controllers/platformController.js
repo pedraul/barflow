@@ -41,7 +41,8 @@ export async function platformLogin(req, res) {
   }
   try {
     const { rows } = await query(
-      'SELECT * FROM platform_admins WHERE email = $1 LIMIT 1',
+      // Email addresses: letter case and spaces around them do not matter.
+      'SELECT * FROM platform_admins WHERE LOWER(email) = LOWER(BTRIM($1)) ORDER BY (email = BTRIM($1)) DESC LIMIT 1',
       [email]
     )
     if (!rows.length) {

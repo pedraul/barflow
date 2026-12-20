@@ -1,5 +1,7 @@
 export default {
   rw: {
+    'Connecting to the server…': 'Turimo guhuza na seriveri…',
+    "Can't reach the BarFlow server right now. Check the internet connection and try again.": 'Ntibishoboka kugera kuri seriveri ya BarFlow ubu. Reba interineti hanyuma wongere ugerageze.',
     'Search order #, table, name, item': 'Shakisha nimero, ameza, izina, ikintu',
     'Search orders': 'Shakisha amabwiriza',
     'Clear search': 'Siba ibyo washakishaga',
@@ -262,6 +264,8 @@ export default {
     'Your salary payment status for the last 12 months.': 'Imiterere y’ubwishyu bw’umushahara wawe mu mezi 12 ashize.',
   },
   fr: {
+    'Connecting to the server…': 'Connexion au serveur…',
+    "Can't reach the BarFlow server right now. Check the internet connection and try again.": 'Impossible de joindre le serveur BarFlow pour le moment. Vérifiez la connexion Internet et réessayez.',
     'Search order #, table, name, item': 'N° de commande, table, nom, article',
     'Search orders': 'Rechercher des commandes',
     'Clear search': 'Effacer la recherche',
