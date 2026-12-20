@@ -13,6 +13,8 @@ import { ToastProvider } from './context/ToastContext'
 import { CollapseOnNavigation } from './components/OnlyOneOpen'
 import './styles.css'
 import './styles/mobile.css'
+// The look (fonts, colours, frame): loaded last so it wins.
+import './styles/theme.css'
 
 const openExternalLinkInEdge = (href) => {
   const normalizedHref = href.startsWith('http://') || href.startsWith('https://') ? href : `https://${href}`
