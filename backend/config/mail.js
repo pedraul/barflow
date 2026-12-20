@@ -1,5 +1,4 @@
 import nodemailer from 'nodemailer'
-import './env.js'
 
 // The one email connection for every message BarFlow sends (password reset, 2FA codes,
 // registration and subscription notices).
@@ -9,6 +8,7 @@ import './env.js'
 //   EMAIL_USER / EMAIL_APP_PASSWORD       a Gmail address and its 16-letter app password
 // SMTP_HOST defaults to Gmail (smtp.gmail.com, port 587). SMTP_FROM (or EMAIL_FROM) sets the
 // sender; by default the account itself, which Gmail requires anyway.
+// Settings are read when an email is sent, so whichever way the server loaded .env applies.
 // (Only the SMTP_* names used to be read, so a .env with EMAIL_USER / EMAIL_APP_PASSWORD sent
 // nothing: "Missing credentials for PLAIN".)
 
