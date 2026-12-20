@@ -2,6 +2,7 @@ package com.barflow.app;
 
 import android.app.KeyguardManager;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -26,15 +27,19 @@ import androidx.core.content.ContextCompat;
  * App lock: before BarFlow shows anything, the phone's own unlock is required —
  * fingerprint or face, or the phone PIN, pattern or password.
  *
- * Asked when the app opens and every time it comes back after the user left it (Home,
- * another app, recent apps, screen off). Screens the app opens itself (print dialog,
- * downloaded file, photo picker, browser link) do not lock it again on return, unless the
- * user stays away longer than OWN_SCREEN_LIMIT_MS. While locked, a cover hides the app,
- * also in the recent-apps screen. Phones without a screen lock open normally: there is
- * nothing to check against.
+ * Asked only when the app was away for LOCK_AFTER_MS (30 minutes) or more: left with Home,
+ * another app, recent apps or screen off, or closed and opened again. Coming back sooner opens
+ * the app straight away. (It used to ask on every return.) The time of the last use is kept on
+ * the phone, so closing and reopening the app within 30 minutes does not ask either; after the
+ * phone restarts it always asks. While away, a cover hides the app in the recent-apps screen.
+ * Phones without a screen lock open normally: there is nothing to check against.
  */
 final class AppLock {
-    private static final long OWN_SCREEN_LIMIT_MS = 5 * 60_000;
+    private static final long LOCK_AFTER_MS = 30 * 60_000;
+    private static final String PREFS = "barflow_app_lock";
+    // SystemClock.elapsedRealtime() when the app was last in use. That clock counts from the
+    // phone's start, so changing the phone's time cannot skip the lock, and a restart resets it.
+    private static final String LAST_ACTIVE = "last_active_elapsed";
     private static final int AUTHENTICATORS =
         BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
 
@@ -42,14 +47,15 @@ final class AppLock {
     private final View cover;
     private final BiometricPrompt prompt;
     private final BiometricPrompt.PromptInfo promptInfo;
+    private final SharedPreferences prefs;
     private boolean locked = true;
     private boolean prompting = false;
-    private long backgroundedAt = 0;
     private boolean expectingReturn = false;
 
     /** Call from onCreate, after super.onCreate. */
     AppLock(AppCompatActivity activity) {
         this.activity = activity;
+        this.prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         this.cover = buildCover();
         activity.addContentView(cover, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -74,7 +80,8 @@ final class AppLock {
             .setAllowedAuthenticators(AUTHENTICATORS)
             .build();
 
-        if (!deviceSecure()) unlock();
+        // Opened again within 30 minutes of the last use: no need to unlock.
+        if (!deviceSecure() || !awayTooLong()) unlock();
     }
 
     boolean isLocked() {
@@ -92,11 +99,7 @@ final class AppLock {
             unlock();
             return;
         }
-        if (backgroundedAt > 0 && !prompting) {
-            long away = SystemClock.elapsedRealtime() - backgroundedAt;
-            if (!expectingReturn || away >= OWN_SCREEN_LIMIT_MS) locked = true;
-            backgroundedAt = 0;
-        }
+        if (!prompting && !locked && awayTooLong()) locked = true;
         expectingReturn = false;
         if (locked) {
             cover.setVisibility(View.VISIBLE);
@@ -115,7 +118,20 @@ final class AppLock {
     /** Call from onStop: the app is no longer visible (left, or covered by another screen). */
     void onStop() {
         if (prompting) return; // the PIN screen itself hides the app
-        backgroundedAt = SystemClock.elapsedRealtime();
+        // Only an unlocked app was in use; a locked one keeps the time of its last real use.
+        if (!locked) markActive();
+    }
+
+    /** True when the last use was LOCK_AFTER_MS or more ago, or before the phone restarted. */
+    private boolean awayTooLong() {
+        long last = prefs.getLong(LAST_ACTIVE, -1);
+        long now = SystemClock.elapsedRealtime();
+        if (last < 0 || now < last) return true;
+        return now - last >= LOCK_AFTER_MS;
+    }
+
+    private void markActive() {
+        prefs.edit().putLong(LAST_ACTIVE, SystemClock.elapsedRealtime()).apply();
     }
 
     private void authenticate() {
@@ -131,6 +147,7 @@ final class AppLock {
     private void unlock() {
         locked = false;
         cover.setVisibility(View.GONE);
+        markActive();
     }
 
     private boolean deviceSecure() {

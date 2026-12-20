@@ -86,8 +86,10 @@ In a normal browser none of this runs, so the website is unchanged.
 
 Before the app shows anything, Android asks for the phone's own unlock: fingerprint or
 face, or the phone PIN, pattern or password (`android/app/src/main/java/com/barflow/app/AppLock.java`).
-It asks when the app opens and every time the user comes back after leaving it (Home,
-another app, recent apps, screen off). Screens the app opens itself (print dialog, downloaded
-file, photo picker, browser link) don't ask again on return unless the user was away more than
-five minutes. While locked, the app is covered, also in the recent-apps screen, and Back
-leaves the app. Phones without a screen lock open normally.
+It asks only when the app has been away for **30 minutes or more**: left with Home, another app,
+recent apps or screen off, or closed and opened again. Coming back sooner opens the app straight
+away. After the phone restarts it always asks. While away, the app is covered in the recent-apps
+screen, and while locked, Back leaves the app. Phones without a screen lock open normally.
+
+The phone's back button goes to the previous page, like the Back button at the top of the app;
+on the home page it puts the app in the background.

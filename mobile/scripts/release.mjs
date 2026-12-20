@@ -1,8 +1,10 @@
 // Builds the signed BarFlow install file (APK) to share with testers: `npm run release`.
-// Output: mobile/release/BarFlow.apk (latest) plus a copy named with its version.
+// Output: mobile/release/BarFlow.apk (latest) plus a copy named with its version. Only the
+// KEEP_VERSIONS newest versioned copies are kept; older ones are deleted (every build shared with
+// testers is also on its GitHub release, and any version can be rebuilt from its commit).
 // Each build gets a higher version number, so phones install it as an update over the last one.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, unlinkSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -43,6 +45,14 @@ mkdirSync(outDir, { recursive: true })
 const latest = path.join(outDir, 'BarFlow.apk')
 copyFileSync(built, latest)
 copyFileSync(built, path.join(outDir, `BarFlow-${versionName}.apk`))
+
+// Keep the folder small: the newest versioned copies only (names sort by date and time).
+const KEEP_VERSIONS = 3
+const versioned = readdirSync(outDir).filter((name) => /^BarFlow-\d+\.\d+\.\d{8}\.\d{4}\.apk$/.test(name)).sort()
+for (const old of versioned.slice(0, Math.max(0, versioned.length - KEEP_VERSIONS))) {
+  unlinkSync(path.join(outDir, old))
+  console.log(`Removed old build ${old}`)
+}
 
 console.log(`
 BarFlow ${versionName} (version code ${versionCode}) is ready to share:

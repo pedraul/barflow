@@ -3,6 +3,7 @@ package com.barflow.app;
 import android.content.Intent;
 import android.content.IntentSender;
 import android.os.Bundle;
+import android.webkit.WebView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.Nullable;
@@ -21,17 +22,30 @@ public class MainActivity extends BridgeActivity {
         // Fingerprint / phone PIN before the app opens (see AppLock).
         appLock = new AppLock(this);
 
-        // While locked, Back leaves the app instead of reaching the pages behind the lock.
+        // The phone's back button goes to the previous page, like the Back button at the top of
+        // the app (frontend/src/components/BackButton.jsx, window.__barflowGoBack). On the home
+        // page, or while locked, the app goes to the background instead. (It used to fall through
+        // to Android's default, which closed the app: reopening it started on the home page.)
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (appLock.isLocked()) {
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                if (appLock.isLocked() || webView == null) {
                     moveTaskToBack(true);
                     return;
                 }
-                setEnabled(false);
-                getOnBackPressedDispatcher().onBackPressed();
-                setEnabled(true);
+                webView.evaluateJavascript(
+                    "(function(){try{return window.__barflowGoBack?window.__barflowGoBack()===true:null}catch(e){return null}})()",
+                    (result) -> {
+                        if ("true".equals(result)) return;
+                        // The page could not answer (still loading): use the page history.
+                        if ("null".equals(result) && webView.canGoBack()) {
+                            webView.goBack();
+                            return;
+                        }
+                        moveTaskToBack(true);
+                    }
+                );
             }
         });
     }

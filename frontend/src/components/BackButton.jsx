@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { usePreferences } from '../context/PreferencesContext'
+import { isNativeApp } from '../config/nativeApp'
 
 // Pages visited in this tab (or app session), oldest first. The router's own history covers
 // normal use; this list covers the cases where it starts over: a page reload, a refresh on
@@ -45,6 +46,8 @@ export function NavigationTrail() {
 /**
  * Going back: the previous page, for every role, on the website and in the app.
  * The home page (`fallback`) only when there is no earlier page at all.
+ * The returned function answers true when it went somewhere, false when already on the home
+ * page (the phone's back button then leaves the app, see NativeBackHandler).
  */
 export function useGoBack(fallback) {
   const navigate = useNavigate()
@@ -55,7 +58,7 @@ export function useGoBack(fallback) {
     // Normal case: the router knows the previous page.
     if ((window.history.state?.idx ?? 0) > 0) {
       navigate(-1)
-      return
+      return true
     }
     const role = String(user?.role || '').toLowerCase()
     const home = user?.isPlatformAdmin ? '/admin/dashboard' : role ? `/dashboard/${role}` : '/login'
@@ -63,7 +66,7 @@ export function useGoBack(fallback) {
     // there is nothing earlier to go back to.
     const clean = (path) => path.replace(/\/+$/, '') || '/'
     const homes = [fallback, home, role && `/${role}`, user?.isPlatformAdmin && '/admin'].filter(Boolean).map(clean)
-    if (homes.includes(clean(pathname))) return
+    if (homes.includes(clean(pathname))) return false
 
     // The router started over (reload, app reopened): use the recorded pages.
     const here = pathname + search
@@ -72,11 +75,31 @@ export function useGoBack(fallback) {
     const previous = at > 0 ? trail[at - 1] : at === -1 ? trail[trail.length - 1] : null
     if (previous && previous !== here) {
       navigate(previous, { replace: true })
-      return
+      return true
     }
     // Nothing earlier: the home page, without stacking another copy of it.
     navigate(fallback || home, { replace: true })
+    return true
   }
+}
+
+/**
+ * The phone's back button in the Android app (mobile/android/.../MainActivity.java asks
+ * window.__barflowGoBack()). Same as the top-bar Back button: the previous page; on the home
+ * page it answers false and the app goes to the background, as Android apps do.
+ * Without this, Android's default closed the app, and reopening it started on the home page.
+ * Rendered once inside the router and AuthProvider (App.jsx). Does nothing on the website.
+ */
+export function NativeBackHandler() {
+  const goBack = useGoBack()
+  const latest = useRef(goBack)
+  latest.current = goBack
+  useEffect(() => {
+    if (!isNativeApp) return undefined
+    window.__barflowGoBack = () => latest.current() === true
+    return () => { delete window.__barflowGoBack }
+  }, [])
+  return null
 }
 
 /** Top-bar back button. */
