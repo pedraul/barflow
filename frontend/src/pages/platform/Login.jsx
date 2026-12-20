@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { login, platformLogin } from '../../api/endpoints'
 import { buildWorkspaceUrl } from '../../config/workspaceUrl'
 import { usePreferences } from '../../context/PreferencesContext'
+import { retrySignIn, signInError } from '../../utils/retrySignIn'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -13,6 +14,8 @@ export default function Login() {
   const [form, setForm] = useState({ username: '', password: '', email: '', password2: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  // The server did not answer yet (restarting or waking up): trying again, see retrySignIn.
+  const [waiting, setWaiting] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -20,7 +23,7 @@ export default function Login() {
     setLoading(true)
     try {
       if (mode === 'admin') {
-        const data = await platformLogin(form.email, form.password2)
+        const data = await retrySignIn(() => platformLogin(form.email.trim(), form.password2), { onWait: () => setWaiting(true) })
         if (data.requires2FA) {
           const params = new URLSearchParams({
             email: data.user?.email || form.email,
@@ -35,7 +38,7 @@ export default function Login() {
         setAuth({ token: data.token, user: data.user })
         navigate('/admin/dashboard')
       } else {
-         const data = await login(form.username, form.password)
+         const data = await retrySignIn(() => login(form.username.trim(), form.password), { onWait: () => setWaiting(true) })
          if (data.requires2FA) {
            const params = new URLSearchParams({
              tempToken: data.tempToken,
@@ -75,10 +78,11 @@ export default function Login() {
       if (status === 403 && data?.code === 'SUBSCRIPTION_PENDING') {
         setError(t('Your business subscription is pending activation. Please complete payment and wait for admin verification.'))
       } else {
-        setError(err.response?.data?.error || err.response?.data?.message || t('Login failed. Please try again.'))
+        setError(signInError(err, t))
       }
     } finally {
       setLoading(false)
+      setWaiting(false)
     }
   }
 
@@ -102,7 +106,7 @@ export default function Login() {
         <div className="flex bg-amber-200/40 rounded-xl p-1 mb-6">
           <button
             onClick={() => { setMode('business'); setError('') }}
-            className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
+            className={`login-mode-tab flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
               mode === 'business' ? 'bg-amber-400 text-[#1c1917] shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-amber-50'
             }`}
           >
@@ -110,7 +114,7 @@ export default function Login() {
           </button>
           <button
             onClick={() => { setMode('admin'); setError('') }}
-            className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
+            className={`login-mode-tab flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
               mode === 'admin' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -134,6 +138,11 @@ export default function Login() {
                   type="text"
                   value={form.username}
                   onChange={(e) => setForm({ ...form, username: e.target.value })}
+                  // Phone keyboards must not capitalise or "correct" a username.
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="username"
                   className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                   placeholder={t('Enter your username')}
                   required
@@ -155,7 +164,7 @@ export default function Login() {
                 disabled={loading}
                 className="w-full py-2.5 bg-amber-700 hover:bg-amber-800 text-white font-semibold rounded-lg transition disabled:opacity-50"
               >
-                {loading ? t('Signing in...') : t('Sign In')}
+                {loading ? (waiting ? t('Connecting to the server…') : t('Signing in...')) : t('Sign In')}
               </button>
               <p className="text-center text-sm text-slate-500">
                 {t("Don't have an account?")}{' '}
@@ -177,6 +186,10 @@ export default function Login() {
                   type="email"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  autoComplete="username"
                   className="w-full px-3.5 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none"
                   placeholder="admin@barflow.com"
                   required
@@ -198,7 +211,7 @@ export default function Login() {
                 disabled={loading}
                 className="w-full py-2.5 bg-slate-800 hover:bg-amber-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
               >
-                {loading ? t('Signing in...') : t('Admin Sign In')}
+                {loading ? (waiting ? t('Connecting to the server…') : t('Signing in...')) : t('Admin Sign In')}
               </button>
               <p className="text-center text-sm text-slate-500">
                 <Link to="/forgot-password" className="text-indigo-600 font-semibold hover:underline">

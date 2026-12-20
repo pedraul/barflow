@@ -13771,3 +13771,16 @@ svg {
 :root[data-theme='dark'] .staff-registry-table .staff-registry-actions {
   background: var(--surface) !important;
 }
+
+/* Sign-in page: the Business / Admin switch keeps its own colours on phones. The phone rule that
+   fills every "bg-amber" button with the dark brand colour turned the yellow Business Login tab
+   orange-red with white text, so the website looked different on phones and computers. */
+button.login-mode-tab.login-mode-tab[class*="bg-amber"] {
+  background: #fbbf24 !important;
+  border-color: #fbbf24 !important;
+  color: #1c1917 !important;
+}
+button.login-mode-tab.login-mode-tab[class*="bg-amber"]:hover:not(:disabled) {
+  background: #f59e0b !important;
+  border-color: #f59e0b !important;
+}
