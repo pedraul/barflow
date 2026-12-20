@@ -83,38 +83,43 @@ export default function Login() {
   }
 
   return (
-    <div className="web-login min-h-screen flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
-        {/* Brand (styles/theme.css .web-login-*) */}
-        <div className="web-login-brand">
-          <h1 className="web-login-wordmark">BarFlow</h1>
-          <p className="web-login-tagline">{t('Multi-business management platform')}</p>
+        {/* Brand */}
+        <div className="text-center mb-8">
+          <div className="inline-flex items-center gap-3 mb-2">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-400 flex items-center justify-center">
+              <span className="text-white font-bold text-lg">B</span>
+            </div>
+            <h1 className="text-5xl sm:text-6xl leading-none font-black uppercase">
+              <span className="text-yellow-300">BAR</span><span className="text-emerald-400">FLOW</span>
+            </h1>
+          </div>
+          <p className="text-slate-400 text-sm">{t('Multi-business management platform')}</p>
         </div>
 
         {/* Mode Toggle */}
-        <div className="web-login-modes" role="tablist">
+        <div className="flex bg-amber-200/40 rounded-xl p-1 mb-6">
           <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'business'}
             onClick={() => { setMode('business'); setError('') }}
-            className={`web-login-mode${mode === 'business' ? ' is-on' : ''}`}
+            className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
+              mode === 'business' ? 'bg-amber-400 text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900 hover:bg-amber-50'
+            }`}
           >
             {t('Business Login')}
           </button>
           <button
-            type="button"
-            role="tab"
-            aria-selected={mode === 'admin'}
             onClick={() => { setMode('admin'); setError('') }}
-            className={`web-login-mode${mode === 'admin' ? ' is-on' : ''}`}
+            className={`flex-1 py-2.5 text-sm font-semibold rounded-lg transition-all ${
+              mode === 'admin' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-white'
+            }`}
           >
             {t('Admin Login')}
           </button>
         </div>
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="web-login-card space-y-4">
+        <form onSubmit={handleSubmit} className="bg-white rounded-2xl p-6 shadow-xl space-y-4">
           {error && (
             <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3">
               {error}
@@ -148,7 +153,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={loading}
-                className="pay-action web-login-submit w-full disabled:opacity-50"
+                className="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
               >
                 {loading ? t('Signing in...') : t('Sign In')}
               </button>
@@ -191,7 +196,7 @@ export default function Login() {
               <button
                 type="submit"
                 disabled={loading}
-                className="pay-action web-login-submit w-full disabled:opacity-50"
+                className="w-full py-2.5 bg-slate-800 hover:bg-amber-600 text-white font-semibold rounded-lg transition disabled:opacity-50"
               >
                 {loading ? t('Signing in...') : t('Admin Sign In')}
               </button>

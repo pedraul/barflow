@@ -9,8 +9,7 @@ export function SidebarLink({ icon, label, badge, badgeColor, status, active, on
     <a
       href="#"
       onClick={(e) => { e.preventDefault(); onClick?.() }}
-      className={`nav-link${active ? ' is-active' : ''} flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-700 hover:text-white transition group ${active ? 'font-medium' : ''} text-slate-300 ${className}`}
-      aria-current={active ? 'page' : undefined}
+      className={`flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-700 hover:text-white transition group ${active ? 'font-medium' : ''} text-slate-300 ${className}`}
     >
       <div className="flex items-center gap-3">
         <span className={active ? 'text-slate-300' : 'text-slate-400 group-hover:text-white'}>{icon}</span>
@@ -30,7 +29,7 @@ export function StatCard({ label, value, linkText, onClick }) {
   const { t } = usePreferences()
   return (
     <div
-      className={`stat-tile bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col justify-between h-32 ${onClick ? 'cursor-pointer transition hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500' : ''}`}
+      className={`bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-col justify-between h-32 ${onClick ? 'cursor-pointer transition hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500' : ''}`}
       role={onClick ? 'link' : undefined}
       tabIndex={onClick ? 0 : undefined}
       aria-label={onClick ? `${t(label)}: ${value}. ${linkText ? t(linkText) : t('View details')}` : undefined}
