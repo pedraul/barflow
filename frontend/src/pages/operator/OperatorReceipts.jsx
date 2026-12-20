@@ -12,6 +12,8 @@ import { fetchOperatorOrders } from '../../api/endpoints'
 import api from '../../api/axios'
 import { useLiveTick } from '../../live/liveUpdates'
 import { ChefHat, CheckCircle2, FileText, Printer, GlassWater, FileSpreadsheet, User, LogOut } from 'lucide-react'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 const MONEY = (v) => `${Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
 
 function SidebarLink({ icon, label, badge, badgeColor, status, active, onClick }) {
@@ -41,6 +43,7 @@ export default function OperatorReceipts() {
   const [receipts, setReceipts] = useState([])
   const [loading, setLoading] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [search, setSearch] = useState('')
   const location = useLocation()
 
   // Following any link or tab collapses the menu so only the chosen page is shown.
@@ -63,6 +66,7 @@ export default function OperatorReceipts() {
   }, [token, liveTick])
 
   const printedReceipts = receipts.filter((r) => r.status === 'Served' || r.status === 'Paid')
+  const shownReceipts = filterOrdersBySearch(receipts, search)
 
   return (
     <div className="operator-shell flex flex-col md:flex-row min-h-screen bg-slate-50 text-slate-800 font-sans antialiased">
@@ -207,11 +211,16 @@ export default function OperatorReceipts() {
             </div>
 
             <div className="p-4 space-y-4">
+              {receipts.length > 0 && (
+                <OrderSearchBar value={search} onChange={setSearch} shown={shownReceipts.length} total={receipts.length} />
+              )}
               {loading ? (
                 <div className="text-center text-slate-400 py-8">{t("Loading receipts...")}</div>
               ) : receipts.length === 0 ? (
                 <div className="text-center text-slate-400 py-8">{t("No receipts")}</div>
-              ) : receipts.map((receipt) => (
+              ) : shownReceipts.length === 0 ? (
+                <div className="text-center text-slate-400 py-8">{t("No orders match your search.")}</div>
+              ) : shownReceipts.map((receipt) => (
                 <div key={receipt.id} className="border border-slate-100 rounded-xl p-4 transition space-y-3" style={orderCardStyle(receipt.status)}>
                   <OrderTableHeading order={receipt} />
                   <div className="flex justify-between items-center">

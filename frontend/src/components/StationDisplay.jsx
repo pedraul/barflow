@@ -8,6 +8,8 @@ import { orderStatusColors } from '../utils/orderStatus'
 import { useLiveRefresh } from '../live/liveUpdates'
 import OrderTicket, { TicketButton, TicketNote } from './OrderTicket'
 import { stationState, useNow } from '../utils/orderWork'
+import OrderSearchBar from './OrderSearchBar'
+import { filterOrdersBySearch } from '../utils/orderSearch'
 
 const STATUS_FILTERS = [
   { key: 'new', label: 'New', status: 'Open' },
@@ -86,6 +88,7 @@ export default function StationDisplay({
 
   // One step at a time per order (start, ready, undo), so a double tap does not send two.
   const [busyId, setBusyId] = useState(null)
+  const [search, setSearch] = useState('')
   const runStep = async (id, step) => {
     setBusyId(id)
     try {
@@ -112,10 +115,13 @@ export default function StationDisplay({
 
   // An order going to both stations stays 'Preparing' until both finished: here it is new
   // until this station starts, and 'waiting for the other station' once this part is done.
-  const newOrders = orders.filter((o) => o.status === 'Open' || (o.status === 'Preparing' && stationState(o, station) === 'new'))
-  const preparingOrders = orders.filter((o) => o.status === 'Preparing' && stationState(o, station) !== 'new')
-  const readyOrders = orders.filter((o) => o.status === 'Ready')
-  const paidOrders = orders.filter((o) => o.status === 'Paid')
+  // The search bar narrows every section (and the counters) to the matching orders.
+  const searching = search.trim() !== ''
+  const searched = filterOrdersBySearch(orders, search)
+  const newOrders = searched.filter((o) => o.status === 'Open' || (o.status === 'Preparing' && stationState(o, station) === 'new'))
+  const preparingOrders = searched.filter((o) => o.status === 'Preparing' && stationState(o, station) !== 'new')
+  const readyOrders = searched.filter((o) => o.status === 'Ready')
+  const paidOrders = searched.filter((o) => o.status === 'Paid')
 
   // Status filter from the counters (?status=new|preparing|ready|paid).
   const filter = STATUS_FILTERS.some((f) => f.key === statusFilter) ? statusFilter : ''
@@ -184,6 +190,15 @@ export default function StationDisplay({
 
       {error && <div style={styles.errorBox}>{t('Error:')} {error}</div>}
 
+      {orders.length > 0 && (
+        <OrderSearchBar value={search} onChange={setSearch} shown={searched.length} total={orders.length} />
+      )}
+      {searching && orders.length > 0 && searched.length === 0 && (
+        <div style={styles.emptyState}>
+          <h2>{t('No orders match your search.')}</h2>
+        </div>
+      )}
+
       {show('new') && newOrders.length > 0 && (
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>{t(newHeading)}</h2>
@@ -236,7 +251,7 @@ export default function StationDisplay({
         </div>
       )}
 
-      {filter && counts[filter] === 0 && (
+      {filter && counts[filter] === 0 && !(searching && searched.length === 0) && (
         <div style={styles.emptyState}>
           <h2>{t('No')} {t(activeFilter.label).toLowerCase()} {t('orders right now')}</h2>
           <Link to={{ search: '' }} style={{ color: accent, fontWeight: 700 }}>{t('Show all orders')}</Link>

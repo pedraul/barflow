@@ -3,10 +3,11 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { fetchOrders } from '../../api/endpoints'
 import { useAuth } from '../../context/AuthContext'
 import { usePreferences } from '../../context/PreferencesContext'
-import { getOrderLocation } from '../../utils/orderDisplay'
 import { useLiveRefresh } from '../../live/liveUpdates'
 import OrderTicket from '../../components/OrderTicket'
 import { useNow } from '../../utils/orderWork'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { matchesOrderSearch } from '../../utils/orderSearch'
 
 const ACTIVE_STATUSES = ['Open', 'Preparing', 'Ready', 'Served']
 const STATUS_TABS = [
@@ -32,8 +33,6 @@ const STATUS_STYLES = {
   Paid: 'bg-slate-200 text-slate-800',
   Cancelled: 'bg-rose-100 text-rose-800',
 }
-
-const orderNo = (n) => String(n ?? 0).padStart(3, '0')
 
 function periodStart(period) {
   if (period === 'all') return null
@@ -99,21 +98,14 @@ export default function AllOrdersPage({ eyebrow = 'Orders' }) {
     return c
   }, [orders])
 
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    return orders.filter((o) => {
-      if (tab === 'active' && !ACTIVE_STATUSES.includes(o.status)) return false
-      if (tab !== 'active' && tab !== 'all' && o.status !== tab) return false
-      if (mineOnly && o.waiterId !== user?.id) return false
-      if (!q) return true
-      const haystack = [
-        orderNo(o.orderNumber), getOrderLocation(o), o.waiterName, o.source, o.station,
-        ...(o.items || []).map((i) => i.name),
-        ...(o.work || []).map((w) => w.userName),
-      ].join(' ').toLowerCase()
-      return haystack.includes(q)
-    })
-  }, [orders, tab, search, mineOnly, user?.id])
+  const tabOrders = useMemo(() => orders.filter((o) => {
+    if (tab === 'active' && !ACTIVE_STATUSES.includes(o.status)) return false
+    if (tab !== 'active' && tab !== 'all' && o.status !== tab) return false
+    if (mineOnly && o.waiterId !== user?.id) return false
+    return true
+  }), [orders, tab, mineOnly, user?.id])
+  // Same search as every other order list (utils/orderSearch.js).
+  const visible = useMemo(() => tabOrders.filter((o) => matchesOrderSearch(o, search)), [tabOrders, search])
 
   // When a status link is chosen, bring its orders into view (skip on first load).
   useEffect(() => {
@@ -149,16 +141,8 @@ export default function AllOrdersPage({ eyebrow = 'Orders' }) {
         })}
       </nav>
 
+      <OrderSearchBar value={search} onChange={setSearch} shown={visible.length} total={tabOrders.length} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="relative min-w-[220px] flex-1">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('Search order #, table, waiter or item')}
-            className="w-full rounded-lg border border-slate-300 py-2 pl-3 pr-3 text-sm"
-          />
-        </div>
         <select value={period} onChange={(e) => setPeriod(e.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm">
           {PERIODS.map((p) => <option key={p.key} value={p.key}>{t(p.label)}</option>)}
         </select>

@@ -7,8 +7,9 @@ import OrderTicket from '../../components/OrderTicket'
 import { orderStatusColors } from '../../utils/orderStatus'
 import { useNow } from '../../utils/orderWork'
 import { useLiveRefresh } from '../../live/liveUpdates'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { matchesOrderSearch } from '../../utils/orderSearch'
 
-const orderNo = (n) => String(n ?? 0).padStart(3, '0')
 
 // Sections in the order an order moves through them.
 const SECTIONS = [
@@ -64,15 +65,8 @@ export default function OrderTrackingPage({ eyebrow = 'Orders' }) {
     return () => clearInterval(interval)
   }, [load])
 
-  const visible = useMemo(() => {
-    const q = search.trim().toLowerCase()
-    if (!q) return orders
-    return orders.filter((o) => [
-      orderNo(o.orderNumber), o.tableNumber && `table ${o.tableNumber}`, o.tableName, o.waiterName, o.branchName,
-      ...(o.work || []).map((w) => w.userName),
-      ...(o.items || []).map((i) => i.name),
-    ].filter(Boolean).join(' ').toLowerCase().includes(q))
-  }, [orders, search])
+  // Same search as every other order list (utils/orderSearch.js).
+  const visible = useMemo(() => orders.filter((o) => matchesOrderSearch(o, search)), [orders, search])
 
   const grouped = useMemo(() => {
     const map = Object.fromEntries(SECTIONS.map((s) => [s.key, []]))
@@ -115,14 +109,8 @@ export default function OrderTrackingPage({ eyebrow = 'Orders' }) {
         ))}
       </nav>
 
+      <OrderSearchBar value={search} onChange={setSearch} shown={visible.length} total={orders.length} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('Search order #, table, worker or item')}
-          className="min-w-[220px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
-        />
         <label className="inline-flex items-center gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={showFinished} onChange={(e) => setShowFinished(e.target.checked)} />
           {t('Show orders finished today')}

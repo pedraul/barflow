@@ -6,6 +6,8 @@ import OrderStatusBadge from '../../components/OrderStatusBadge'
 import OrderTicket from '../../components/OrderTicket'
 import { useLiveRefresh } from '../../live/liveUpdates'
 import { useOnlyOneOpen } from '../../components/OnlyOneOpen'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const LIFECYCLE = ['Open', 'Preparing', 'Ready', 'Served', 'Paid']
@@ -23,6 +25,8 @@ export default function OwnerQRWorkspace() {
   const [expandedId, setExpandedId, ordersRef] = useOnlyOneOpen(null)
   const [history, setHistory] = useState({})
   const [restockOrder, setRestockOrder] = useState(null)
+  const [search, setSearch] = useState('')
+  const shownOrders = filterOrdersBySearch(orders, search)
 
   const load = async () => {
     const data = await fetchQROrders(status ? { status } : {})
@@ -90,10 +94,14 @@ export default function OwnerQRWorkspace() {
           </select>
         </div>
 
+        <OrderSearchBar value={search} onChange={setSearch} shown={shownOrders.length} total={orders.length} />
+
         {loading ? (
           <p className="text-center text-slate-400 mt-8">{t('Loading...')}</p>
         ) : orders.length === 0 ? (
           <p className="text-center text-slate-400 mt-8">{t('No QR orders found.')}</p>
+        ) : shownOrders.length === 0 ? (
+          <p className="text-center text-slate-400 mt-8">{t('No orders match your search.')}</p>
         ) : (
           <div className="border border-slate-200 rounded-lg overflow-x-auto">
             <table className="w-full text-xs border-collapse">
@@ -109,7 +117,7 @@ export default function OwnerQRWorkspace() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {orders.map((o) => {
+                {shownOrders.map((o) => {
                   const canRestock = ['Open', 'Preparing'].includes(o.status)
                   return (
                     <tr key={o.id} className="hover:bg-indigo-50">

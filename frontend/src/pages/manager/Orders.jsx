@@ -10,6 +10,8 @@ import Modal from '../../components/Modal'
 import OrderHistory from '../../components/OrderHistory'
 import { OrderTicketModal } from '../../components/OrderTicket'
 import { formatClock, lastEntry } from '../../utils/orderWork'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const SOURCE_OPTIONS = ['', 'qr', 'waiter']
@@ -34,6 +36,8 @@ export default function ManagerOrders() {
   const [source, setSource] = useState('')
   const [branch, setBranch] = useState('')
   const [branches, setBranches] = useState([])
+  const [search, setSearch] = useState('')
+  const shownOrders = filterOrdersBySearch(orders, search)
 
   const load = async () => {
     setLoading(true)
@@ -166,6 +170,8 @@ export default function ManagerOrders() {
           </button>
         </div>
 
+        <OrderSearchBar value={search} onChange={setSearch} shown={shownOrders.length} total={orders.length} />
+
         {error && (
           <div className="subscription-lock" style={{ padding: '12px', marginBottom: 16 }}>
             {t('Error:')} {error}
@@ -179,6 +185,10 @@ export default function ManagerOrders() {
         ) : orders.length === 0 ? (
           <p style={{ textAlign: 'center', color: 'var(--text-4)', marginTop: '2rem' }}>
             {t('No orders found.')}
+          </p>
+        ) : shownOrders.length === 0 ? (
+          <p style={{ textAlign: 'center', color: 'var(--text-4)', marginTop: '2rem' }}>
+            {t('No orders match your search.')}
           </p>
         ) : (
           <div className="user-table-wrap">
@@ -199,7 +209,7 @@ export default function ManagerOrders() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((o) => {
+                {shownOrders.map((o) => {
                   const canRestock = ['Open', 'Preparing'].includes(o.status)
                   return (
                   <tr key={o.id}>

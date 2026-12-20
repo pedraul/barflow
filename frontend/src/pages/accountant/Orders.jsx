@@ -6,6 +6,8 @@ import OrderStatusBadge from '../../components/OrderStatusBadge'
 import { orderTableText, orderWaiterText } from '../../components/OrderTableHeading'
 import { useLiveRefresh } from '../../live/liveUpdates'
 import { OrderTicketModal } from '../../components/OrderTicket'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 
 const STATUS_OPTIONS = ['', 'Open', 'Preparing', 'Ready', 'Served', 'Paid', 'Cancelled']
 const SOURCE_OPTIONS = ['', 'qr', 'waiter']
@@ -28,6 +30,8 @@ export default function AccountantOrders() {
   const [source, setSource] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [search, setSearch] = useState('')
+  const shownOrders = filterOrdersBySearch(orders, search)
 
   const load = async () => {
     setLoading(true)
@@ -147,6 +151,8 @@ export default function AccountantOrders() {
           </div>
         )}
 
+        <OrderSearchBar value={search} onChange={setSearch} shown={shownOrders.length} total={orders.length} />
+
         {loading ? (
           <p style={{ textAlign: 'center', color: 'var(--text-4)', marginTop: '2rem' }}>
             {t('Loading orders…')}
@@ -154,6 +160,10 @@ export default function AccountantOrders() {
         ) : orders.length === 0 ? (
           <p style={{ textAlign: 'center', color: 'var(--text-4)', marginTop: '2rem' }}>
             {t('No orders found.')}
+          </p>
+        ) : shownOrders.length === 0 ? (
+          <p style={{ textAlign: 'center', color: 'var(--text-4)', marginTop: '2rem' }}>
+            {t('No orders match your search.')}
           </p>
         ) : (
           <div className="user-table-wrap">
@@ -173,7 +183,7 @@ export default function AccountantOrders() {
                 </tr>
               </thead>
               <tbody>
-                {orders.map((o) => (
+                {shownOrders.map((o) => (
                   <tr key={o.id}>
                     <td className="obw-strong" style={{ fontWeight: 800 }}>{orderTableText(o, t)}{orderWaiterText(o, t) && <div style={{ fontSize: 10, fontWeight: 600, color: '#64748b' }}>{orderWaiterText(o, t)}</div>}</td>
                     <td>{o.orderNumber ?? o.id}</td>

@@ -7,6 +7,8 @@ import { useOrders } from '../../context/OrdersContext'
 import { useAuth } from '../../context/AuthContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
 import { useNow } from '../../utils/orderWork'
+import OrderSearchBar from '../../components/OrderSearchBar'
+import { filterOrdersBySearch } from '../../utils/orderSearch'
 
 export default function WaiterOrders() {
   // Reload when someone else in the business changes data (web or app).
@@ -30,6 +32,7 @@ export default function WaiterOrders() {
   const [refundError, setRefundError] = useState('')
   const [refundMsg, setRefundMsg] = useState(null)
   const [activeTab, setActiveTab] = useState(location.state?.orderFilter || 'my')
+  const [search, setSearch] = useState('')
   const { trackOrder } = useOrders()
   const { user } = useAuth()
   const currentWaiterId = user?.id
@@ -75,7 +78,7 @@ export default function WaiterOrders() {
 
   const myOrders = orders.filter((o) => o.waiterId === currentWaiterId)
   const myPaidOrders = myOrders.filter((o) => o.status === 'Paid')
-  const displayOrders = activeTab === 'ready'
+  const tabOrders = activeTab === 'ready'
     ? selectedPickupTable == null
       ? []
       : readyOrders.filter((order) => String(order.tableNumber ?? '') === selectedPickupTable)
@@ -84,6 +87,7 @@ export default function WaiterOrders() {
     : activeTab === 'open' ? myOrders.filter((order) => String(order.status || '').trim().toLowerCase() === 'open')
     : activeTab === 'served' ? myOrders.filter((order) => String(order.status || '').trim().toLowerCase() === 'served')
     : myOrders
+  const displayOrders = filterOrdersBySearch(tabOrders, search)
 
   useEffect(() => {
     loadOrders()
@@ -236,6 +240,7 @@ export default function WaiterOrders() {
             ) : <p>{t('You have no tables assigned to you.')}</p>
           ) : (
             <>
+              <OrderSearchBar value={search} onChange={setSearch} shown={displayOrders.length} total={tabOrders.length} />
               {activeTab === 'ready' && (
                 <div className="waiter-pickup-heading">
                   <button type="button" className="secondary-action" onClick={() => setSelectedPickupTable(null)}>{t('← All assigned tables')}</button>
@@ -283,7 +288,9 @@ export default function WaiterOrders() {
                 </div>
               ) : (
                 <div className="emptyState" style={{ padding: '36px', textAlign: 'center', color: '#6c757d' }}>
-                  {activeTab === 'ready'
+                  {search.trim() && tabOrders.length
+                    ? <p>{t('No orders match your search.')}</p>
+                    : activeTab === 'ready'
                     ? <p>{t('No ready orders for this table.')}</p>
                     : orders.length === 0
                       ? <><h2 style={{ margin: '0 0 8px' }}>{t("No orders yet")}</h2><p>{t("Create a new order from the New Order page.")}</p></>
