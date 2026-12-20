@@ -40,7 +40,8 @@ export default function StationDisplay({
 }) {
   // 'kitchen' or 'bar': the part of an order this screen prepares (orders can go to both).
   const station = stationProp || (String(stationLabel).toLowerCase() === 'bar' ? 'bar' : 'kitchen')
-  const now = useNow(1000)
+  // Order tickets run their own clocks (components/LiveTimer.jsx): this page does not tick.
+  const now = Date.now()
   // Reload when someone else in the business changes data (web or app).
   useLiveRefresh(() => loadOrders())
   const { user } = useAuth()
@@ -82,7 +83,8 @@ export default function StationDisplay({
     setLoading(true)
     setError(null)
     loadOrders()
-    const interval = setInterval(loadOrders, 5000)
+    // Changes arrive at once through live updates; this is only a backup reload.
+    const interval = setInterval(loadOrders, 15000)
     return () => clearInterval(interval)
   }, [fetchOrders, branchId])
 

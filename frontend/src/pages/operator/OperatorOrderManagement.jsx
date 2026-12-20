@@ -63,7 +63,8 @@ export default function OperatorOrderManagement() {
 
   useEffect(() => { load() }, [])
   useEffect(() => {
-    const id = setInterval(load, 8000)
+    // Changes arrive at once through live updates; this is only a backup reload.
+    const id = setInterval(load, 15000)
     return () => clearInterval(id)
   }, [])
 

@@ -8,6 +8,7 @@ import { apiBaseURL } from '../api/axios'
 import { orderCardStyle, orderStatusColors } from '../utils/orderStatus'
 import { getOrderLocation } from '../utils/orderDisplay'
 import OrderHistory from './OrderHistory'
+import LiveTimer from './LiveTimer'
 import AddItemsToOrderModal from './AddItemsToOrderModal'
 import OrderRestockModal from './OrderRestockModal'
 import {
@@ -142,7 +143,7 @@ function buildSteps(order, customer) {
 function stepDurations(order, steps, current, { active, sinceMs, now }) {
   const marks = Object.values(stepTimes(order)).map(toTime).filter((v) => v != null)
   return steps.map((step, i) => {
-    if (i === current && order.status !== 'Cancelled' && active && sinceMs != null) return { ...step, live: true, spent: now - sinceMs }
+    if (i === current && order.status !== 'Cancelled' && active && sinceMs != null) return { ...step, live: true, liveFrom: sinceMs }
     const at = toTime(step.at)
     if (at == null) return step
     const later = marks.filter((m) => m > at)
@@ -208,12 +209,12 @@ function crewAndNotes(order, now, t, station, customer) {
       const mine = station === s
       if (state === 'preparing') {
         rows.push(entry
-          ? { key: `p-${s}`, kind: s, name: workerName(entry, t), text: `${label} · ${t('preparing')}`, right: formatTimer(workDuration(entry, now)), tone: 'active', mine }
+          ? { key: `p-${s}`, kind: s, name: workerName(entry, t), text: `${label} · ${t('preparing')}`, right: <LiveTimer from={entry.startedAt} />, tone: 'active', mine }
           : { key: `p-${s}`, kind: s, name: label, anon: true, text: t('preparing'), right: '', tone: 'active', mine })
       } else if (state === 'done' && entry) {
         rows.push({ key: `p-${s}`, kind: s, name: workerName(entry, t), text: `${label} · ${t('ready in')} ${formatTimer(workDuration(entry, now))}`, right: clock(entry.endedAt), tone: 'done', mine })
       } else if (state === 'new' && ['Open', 'Preparing'].includes(status)) {
-        rows.push({ key: `p-${s}`, kind: s, name: label, anon: true, text: t('not started'), right: arrived != null ? `${t('waiting')} ${formatTimer(now - arrived)}` : '', tone: 'wait', mine })
+        rows.push({ key: `p-${s}`, kind: s, name: label, anon: true, text: t('not started'), right: arrived != null ? <>{t('waiting')} <LiveTimer from={arrived} /></> : '', tone: 'wait', mine })
       }
     }
   }
@@ -224,18 +225,18 @@ function crewAndNotes(order, now, t, station, customer) {
   }
   if (status === 'Ready') {
     const ready = readyAt(order)
-    notes.push({ key: 'ready', tone: 'wait', text: ready ? `${t('Ready since')} ${clock(ready)} · ${t('waiting for pickup')} ${formatTimer(now - toTime(ready))}` : t('Ready — waiting for pickup') })
+    notes.push({ key: 'ready', tone: 'wait', text: ready ? <>{t('Ready since')} {clock(ready)} · {t('waiting for pickup')} <LiveTimer from={ready} /></> : t('Ready — waiting for pickup') })
   }
   const openPayment = work.filter((w) => w.stage === 'payment' && !w.endedAt).pop() || null
   const payer = openPayment?.userName || order.waiterName || t('the waiter')
   if (order.paymentState === 'cash_pending') {
     notes.push({ key: 'pay', tone: 'wait', text: order.waiterConfirms === false
       ? t('Cash payment waiting to be confirmed')
-      : `${t('Cash payment waiting for')} ${payer} ${t('to collect it and scan the table')}${openPayment ? ` · ${formatTimer(workDuration(openPayment, now))}` : ''}` })
+      : <>{t('Cash payment waiting for')} {payer} {t('to collect it and scan the table')}{openPayment ? <> · <LiveTimer from={openPayment.startedAt} /></> : null}</> })
   } else if (order.paymentState === 'provider_pending') {
     notes.push({ key: 'pay', tone: 'wait', text: t('Mobile money payment in progress') })
   } else if (order.paymentState === 'awaiting_waiter' || (status === 'Paid' && openPayment)) {
-    notes.push({ key: 'pay', tone: 'wait', text: `${t('Paid — waiting for')} ${payer} ${t('to scan the table')}${openPayment ? ` · ${formatTimer(workDuration(openPayment, now))}` : ''}` })
+    notes.push({ key: 'pay', tone: 'wait', text: <>{t('Paid — waiting for')} {payer} {t('to scan the table')}{openPayment ? <> · <LiveTimer from={openPayment.startedAt} /></> : null}</> })
   }
   for (const w of work) {
     if (w.stage === 'payment' && w.endedAt) {
@@ -280,7 +281,7 @@ export function TicketNote({ tone = 'info', children }) {
 
 export default function OrderTicket({
   order,
-  now: nowProp,
+  now: _now, // no longer needed: running times update themselves (LiveTimer)
   station = null,
   detailed = false,
   variant = 'staff',
@@ -299,9 +300,9 @@ export default function OrderTicket({
 }) {
   const { t } = usePreferences()
   const { user } = useAuth()
-  // Pages with many tickets pass one shared `now`; a lone ticket keeps its own clock.
-  const ownNow = useNow(nowProp == null ? 1000 : 3600000)
-  const now = nowProp ?? ownNow
+  // Running times are <LiveTimer>s that update themselves; the ticket is drawn again only when
+  // the order changes (pages no longer pass a ticking `now`). Finished times use this moment.
+  const now = Date.now()
   // Paid needs one more tap (cash or card) unless the screen handles paying itself.
   const [choosingPay, setChoosingPay] = useState(false)
   // The step just tapped, shown at once while the change is saved.
@@ -470,7 +471,7 @@ export default function OrderTicket({
         ) : active ? (
           <div className="ot-time-main">
             <span className="ot-time-label">{t('Time in')} {statusLabel}</span>
-            <strong className="ot-time-big">{sinceMs != null ? formatTimer(now - sinceMs) : '—'}</strong>
+            <strong className="ot-time-big">{sinceMs != null ? <LiveTimer from={sinceMs} /> : '—'}</strong>
             <span className="ot-time-sub">{t('since')} {clock(since)}</span>
           </div>
         ) : (
@@ -482,7 +483,7 @@ export default function OrderTicket({
         )}
         <div className="ot-time-side">
           <span>{customer ? t('Ordered at') : t('Arrived at')} <b>{clock(arrived)}</b></span>
-          {arrivedMs != null && active && <span>{t('Total wait')} <b>{formatTimer(now - arrivedMs)}</b></span>}
+          {arrivedMs != null && active && <span>{t('Total wait')} <b><LiveTimer from={arrivedMs} /></b></span>}
           {!active && !customer && since && <span>{statusLabel} {t('at')} <b>{clock(since)}</b></span>}
         </div>
       </div>
@@ -620,7 +621,7 @@ export default function OrderTicket({
               const label = t((customer ? CUSTOMER_LABELS : STEP_LABELS)[step.key])
               // Under each step: how long the order stayed in it (live for the step it is in now);
               // a finished order's last step shows when it got there.
-              const time = step.spent != null ? formatTimer(step.spent) : (i === current && step.at ? clockParts(step.at).time : '')
+              const time = step.live ? <LiveTimer from={step.liveFrom} /> : step.spent != null ? formatTimer(step.spent) : (i === current && step.at ? clockParts(step.at).time : '')
               const reachedAt = step.at ? `${label} ${t('at')} ${clock(step.at)}` : ''
               return (
                 <label

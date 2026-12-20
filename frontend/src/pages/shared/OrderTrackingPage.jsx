@@ -38,7 +38,8 @@ export default function OrderTrackingPage({ eyebrow = 'Orders' }) {
   const { activeBranchId } = useOwner()
   const isOwner = String(user?.role || '').toLowerCase() === 'owner'
   const branchId = isOwner ? activeBranchId : user?.branchId
-  const now = useNow(1000)
+  // Order tickets run their own clocks (components/LiveTimer.jsx): this page does not tick.
+  const now = Date.now()
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
