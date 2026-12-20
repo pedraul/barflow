@@ -7,12 +7,12 @@ import authMiddleware from '../middleware/authMiddleware.js'
 import roleMiddleware from '../middleware/roleMiddleware.js'
 import { getBranchContext } from '../middleware/branchContext.js'
 import {
-  actorOf, closeOpenWork, logServed, mapWork, orderWorkSql, paymentMethodSql, statusSinceSql, toIso, WORK_STAGES,
-} from '../services/orderWork.js'
+  actorOf, closeOpenWork, logServed, mapWork, orderWorkSql, paymentMethodSql, statusSinceSql, toIso, WORK_STAGES, paidSql } from '../services/orderWork.js'
 import { scanTable } from '../services/tableService.js'
 import { getOrderHistory, orderLabel, recordOrderEvent } from '../services/orderHistory.js'
 import { buildReceiptDocument } from '../services/receiptDocument.js'
 import { needsWaiterConfirmation, tableRegisteredSql } from '../services/paymentService.js'
+import { productPictureSql } from '../utils/productImage.js'
 
 const router = Router()
 
@@ -26,11 +26,10 @@ function ordersSelect(where = '', params = []) {
   return {
     text: `
       SELECT o.*, order_waiter.full_name AS waiter_name, order_branch.name AS branch_name, ${orderWorkSql('o')} AS work,
-        ${statusSinceSql('o')} AS status_since, ${paymentMethodSql('o')} AS payment_method, (
+        ${statusSinceSql('o')} AS status_since, ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid, (
         SELECT COALESCE(json_agg(json_build_object(
-          'productId', oi.product_id,
+          'productId', oi.product_id, 'image', ${productPictureSql('p')},
           'name', p.name,
-          'imageUrl', p.image_url,
           'quantity', oi.quantity,
           'price', oi.unit_price,
           'lineTotal', oi.line_total
@@ -176,11 +175,11 @@ router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), asyn
               (SELECT MAX(h.created_at) FROM order_status_history h
                 WHERE h.order_id = o.id AND h.status = o.status::text) AS status_since,
               ${PAYMENT_STATE_SQL} AS payment_state,
-              ${paymentMethodSql('o')} AS payment_method,
+              ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
               ${tableRegisteredSql('o')} AS table_registered,
               ${orderWorkSql('o')} AS work,
               (
-                SELECT COALESCE(json_agg(json_build_object('productId', oi.product_id, 'name', p.name, 'quantity', oi.quantity, 'category', p.category, 'imageUrl', p.image_url,
+                SELECT COALESCE(json_agg(json_build_object('productId', oi.product_id, 'image', ${productPictureSql('p')}, 'name', p.name, 'quantity', oi.quantity, 'category', p.category,
                   'price', oi.unit_price, 'lineTotal', oi.line_total)), '[]')
                 FROM order_items oi JOIN products p ON p.id = oi.product_id
                 WHERE oi.order_id = o.id
@@ -221,12 +220,14 @@ router.get('/tracking', authMiddleware, roleMiddleware('manager', 'owner'), asyn
         completedAt: toIso(o.completed_at),
         paymentState: o.payment_state,
         paymentMethod: o.payment_method || null,
+        paid: o.is_paid === true || o.status === 'Paid',
         // The table's waiter confirms this order's payment by scanning the table.
         waiterConfirms: needsWaiterConfirmation(o),
         paymentConfirmedAt: toIso(o.payment_confirmed_at),
         paymentConfirmedBy: o.payment_confirmed_by_name || '',
         items: (o.items || []).map((item) => ({
           productId: item.productId,
+          image: item.image || null,
           name: item.name,
           imageUrl: item.imageUrl || '',
           quantity: Number(item.quantity),
@@ -450,11 +451,11 @@ router.get('/:id', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
     const { rows } = await query(
-      `SELECT o.*, order_waiter.full_name AS waiter_name, order_branch.name AS branch_name, ${orderWorkSql('o')} AS work, (
+      `SELECT o.*, order_waiter.full_name AS waiter_name, order_branch.name AS branch_name, ${orderWorkSql('o')} AS work,
+         ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid, (
          SELECT COALESCE(json_agg(json_build_object(
-           'productId', oi.product_id,
+           'productId', oi.product_id, 'image', ${productPictureSql('p')},
            'name', p.name,
-           'imageUrl', p.image_url,
            'quantity', oi.quantity,
            'price', oi.unit_price,
            'lineTotal', oi.line_total
@@ -623,10 +624,12 @@ router.post('/', authMiddleware, async (req, res) => {
   }
 })
 
-// The order's flow before payment. Paid and Cancelled are final here: payment has its own
-// endpoints (operator mark-paid, the waiter's table scan) and a paid order is refunded instead.
+// The order's flow. Payment has its own endpoints (operator mark-paid, the waiter's table scan),
+// so 'Paid' is never a target here. A paid order can still move through the other steps (it may
+// be paid before it is prepared): its payment stays, and once it is served it is 'Paid' again
+// (paid and delivered = done). Cancelled is final.
 const STATUS_FLOW = ['Open', 'Preparing', 'Ready', 'Served', 'Paid']
-const STATUS_NAMES = { Open: 'New', Preparing: 'Preparing', Ready: 'Ready', Served: 'Served' }
+const STATUS_NAMES = { Open: 'New', Preparing: 'Preparing', Ready: 'Ready', Served: 'Served', Paid: 'Paid' }
 // Who may move an order between which statuses ('all' = any status in the flow, either way).
 // Kitchen and bar use their own screens (start / ready / undo), which track each station.
 const STATUS_MOVERS = {
@@ -690,6 +693,12 @@ router.patch('/:id/status', (req, res, next) => (isOrderId(req.params.id) ? next
     const who = actor.userName || 'staff'
     const fromIdx = STATUS_FLOW.indexOf(from)
     const toIdx = STATUS_FLOW.indexOf(target)
+    // Paid (the status, or a received payment) and now served: the order is done = 'Paid'.
+    const { rows: paidRows } = await client.query(
+      `SELECT ${paidSql('o')} AS paid FROM orders o WHERE o.id = $1`,
+      [order.id]
+    )
+    const finalStatus = target === 'Served' && paidRows[0]?.paid === true ? 'Paid' : target
     if (toIdx > fromIdx) {
       // Forward: Ready closes the preparation still open; Served records the delivery.
       if (fromIdx < 2 && toIdx >= 2) {
@@ -702,7 +711,7 @@ router.patch('/:id/status', (req, res, next) => (isOrderId(req.params.id) ? next
       if (toIdx === 3) await logServed(client, { orderId: order.id, actor, note: 'Delivered' })
     } else {
       // Back: undo what the later steps recorded.
-      if (fromIdx === 3) {
+      if (fromIdx >= 3 && toIdx < 3) {
         await client.query(`DELETE FROM order_work_log WHERE order_id = $1 AND stage = 'serving'`, [order.id])
       }
       if (fromIdx >= 2 && toIdx === 1) {
@@ -721,10 +730,10 @@ router.patch('/:id/status', (req, res, next) => (isOrderId(req.params.id) ? next
         await client.query(`DELETE FROM order_work_log WHERE order_id = $1 AND stage = 'preparing'`, [order.id])
       }
     }
-    await client.query('UPDATE orders SET status = $2 WHERE id = $1', [order.id, target])
+    await client.query('UPDATE orders SET status = $2 WHERE id = $1', [order.id, finalStatus])
     await recordOrderEvent(client, {
       orderId: order.id,
-      status: target,
+      status: finalStatus,
       by: who,
       note: target === 'Served' && toIdx > fromIdx
         ? `Delivered by ${who}`
@@ -742,7 +751,7 @@ router.patch('/:id/status', (req, res, next) => (isOrderId(req.params.id) ? next
       metadata: { orderId: order.id, from, to: target },
     })
 
-    res.json({ id: order.id, status: target, from })
+    res.json({ id: order.id, status: finalStatus, from })
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {})
     res.status(error.statusCode || 500).json({ error: error.message })
@@ -944,12 +953,11 @@ router.get('/waiter/history', authMiddleware, async (req, res) => {
               u.full_name AS waiter_name,
               ${orderWorkSql('o')} AS work,
               ${statusSinceSql('o')} AS status_since,
-              ${paymentMethodSql('o')} AS payment_method,
+              ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
               (
                 SELECT COALESCE(json_agg(json_build_object(
-                  'productId', p.id,
+                  'productId', p.id, 'image', ${productPictureSql('p')},
                   'name', p.name,
-                  'imageUrl', p.image_url,
                   'quantity', oi.quantity,
                   'price', oi.unit_price,
                   'lineTotal', oi.line_total
@@ -977,6 +985,7 @@ router.get('/waiter/history', authMiddleware, async (req, res) => {
       total: Number(o.total_amount) || 0,
       items: (o.items || []).map((item) => ({
         productId: item.productId,
+        image: item.image || null,
         name: item.name,
         imageUrl: item.imageUrl || '',
         quantity: Number(item.quantity),
@@ -990,6 +999,7 @@ router.get('/waiter/history', authMiddleware, async (req, res) => {
       orderType: o.order_type || null,
       statusSince: toIso(o.status_since) || null,
       paymentMethod: o.payment_method || null,
+      paid: o.is_paid === true || o.status === 'Paid',
       work: mapWork(o.work),
     }))
 

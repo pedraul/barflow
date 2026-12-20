@@ -717,7 +717,8 @@ router.get('/taxes', ...accountantOnly, async (req, res) => {
         orderNumber: r.order_number,
         table: r.table_number != null ? `Table ${r.table_number}` : r.table_name,
         total: Number(r.total_amount),
-        vat: Number(r.tax_amount ?? Number(r.total_amount) * 0.18),
+        // Prices include VAT: an order without a recorded tax has 18/118 of its total as VAT.
+        vat: Number(r.tax_amount) > 0 ? Number(r.tax_amount) : Number(r.total_amount) * 18 / 118,
         status: r.status,
         date: new Date(r.created_at).toLocaleString(),
       })),

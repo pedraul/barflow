@@ -3,6 +3,7 @@ import { logAudit, getClientIp } from '../utils/audit.js'
 import { isDrinkCategory, resolveOrderStation } from '../utils/orderStation.js'
 import { actorOf, logWorkEvent } from './orderWork.js'
 import { findTableWaiter } from './tableService.js'
+import { productPictureSql } from '../utils/productImage.js'
 
 export async function createOrderCore({
   businessId,
@@ -385,7 +386,7 @@ const productsResult = await query(
     const updatedOrder = await query(
       `SELECT o.*, (
          SELECT COALESCE(json_agg(json_build_object(
-           'productId', oi.product_id,
+           'productId', oi.product_id, 'image', ${productPictureSql('p')},
            'name', p.name,
            'quantity', oi.quantity,
            'price', oi.unit_price,

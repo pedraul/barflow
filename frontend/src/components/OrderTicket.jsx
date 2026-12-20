@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronUp, PackagePlus, Undo2, X } from 'lucide-rea
 import { usePreferences } from '../context/PreferencesContext'
 import { useAuth } from '../context/AuthContext'
 import * as api from '../api/endpoints'
+import { apiBaseURL } from '../api/axios'
 import { orderCardStyle, orderStatusColors } from '../utils/orderStatus'
 import { getOrderLocation } from '../utils/orderDisplay'
 import OrderHistory from './OrderHistory'
@@ -74,11 +75,27 @@ function methodText(method, t) {
   return t(METHODS[key] || key.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()))
 }
 
+/** Paid: the status, or a received payment (an order can be paid before it is prepared or served). */
+const isPaidOrder = (order) => order?.status === 'Paid' || order?.paid === true
+
+/**
+ * The picture of an order item: the address the server sent (imageUrl), or the short reference
+ * of a stored picture ('stored:<product id>:<fingerprint>') turned into its address.
+ */
+function itemPicture(item) {
+  const url = String(item?.imageUrl || '').trim()
+  if (url) return url
+  const raw = String(item?.image || '').trim()
+  const stored = /^stored:([0-9a-f-]{36}):([0-9a-f]+)$/i.exec(raw)
+  if (stored) return `${apiBaseURL}/products/${stored[1]}/image?v=${stored[2]}`
+  return /^(https?:\/\/|data:image\/)/i.test(raw) ? raw : ''
+}
+
 function paymentBadge(order) {
   const { status, paymentState: state } = order
   if (status === 'Cancelled') return { label: 'Cancelled', tone: 'red' }
-  if (status === 'Paid' && ['awaiting_waiter', 'cash_pending'].includes(state)) return { label: 'Paid — awaiting confirmation', tone: 'amber' }
-  if (status === 'Paid') return { label: 'Paid', tone: 'green' }
+  if (isPaidOrder(order) && ['awaiting_waiter', 'cash_pending'].includes(state)) return { label: 'Paid — awaiting confirmation', tone: 'amber' }
+  if (isPaidOrder(order)) return { label: 'Paid', tone: 'green' }
   if (state === 'cash_pending') return { label: 'Cash pending', tone: 'amber' }
   if (state === 'provider_pending') return { label: 'Payment in progress', tone: 'amber' }
   return { label: 'Unpaid', tone: 'grey' }
@@ -107,6 +124,8 @@ function buildSteps(order, customer) {
   const steps = FLOW.map((key, i) => {
     let reached = Boolean(times[key]) || i <= current
     if (status === 'Paid' && hasWork && key !== 'Paid' && key !== 'Open') reached = Boolean(times[key])
+    // Paid first (then prepared and served): the Paid step is reached whatever the step now.
+    if (key === 'Paid' && isPaidOrder(order)) reached = true
     return { key, reached, at: reached ? times[key] : null }
   })
   // Served means it was prepared and ready before (Paid can come first, so it does not count).
@@ -230,16 +249,21 @@ function crewAndNotes(order, now, t, station, customer) {
   return { rows, notes }
 }
 
-/** Which steps this person may move the order to from here. */
+/**
+ * Which steps this person may move the order to from here. A paid order still moves through the
+ * other steps (it may be paid before it is prepared); it is never paid twice. Once a paid order
+ * is served the server marks it Paid again (done).
+ */
 function allowedMoves(order, role, station) {
   const status = order.status
+  const paid = isPaidOrder(order)
   const moves = new Set()
-  if (!FLOW.includes(status) || status === 'Paid') return moves
-  if (MANAGERS.includes(role)) FLOW.forEach((s) => s !== status && moves.add(s))
+  if (!FLOW.includes(status)) return moves
+  if (MANAGERS.includes(role)) FLOW.forEach((s) => s !== status && !(s === 'Paid' && paid) && moves.add(s))
   else if (role === 'waiter') {
     if (status === 'Ready') moves.add('Served')
-    if (status === 'Served') { moves.add('Ready'); moves.add('Paid') }
-  } else if (['kitchen', 'bar'].includes(role) && station && ['Open', 'Preparing', 'Ready'].includes(status)) {
+    if (status === 'Served') { moves.add('Ready'); if (!paid) moves.add('Paid') }
+  } else if (['kitchen', 'bar'].includes(role) && station && ['Open', 'Preparing', 'Ready', 'Paid'].includes(status)) {
     // Their own part, relative to where their station is (an order may go to both).
     ;['Open', 'Preparing', 'Ready'].forEach((s) => moves.add(s))
   }
@@ -260,7 +284,7 @@ export default function OrderTicket({
   station = null,
   detailed = false,
   variant = 'staff',
-  showImage = false,
+  showImage = false, // kept for callers: pictures are shown on every ticket now
   showBranch = false,
   tags = null,
   details = [],
@@ -470,7 +494,17 @@ export default function OrderTicket({
           <ul className="ot-items">
             {items.map((item, idx) => (
               <li key={`${item.productId || item.name}-${idx}`} className="ot-item">
-                {showImage && <span className="ot-item-img">{item.imageUrl ? <img src={item.imageUrl} alt="" /> : null}</span>}
+                {/* Every order shows its items' pictures (an item without one shows none). */}
+                {itemPicture(item) && (
+                  <span className="ot-item-img">
+                    <img
+                      src={itemPicture(item)}
+                      alt=""
+                      loading="lazy"
+                      onError={(event) => { event.currentTarget.parentElement.style.display = 'none' }}
+                    />
+                  </span>
+                )}
                 <span className="ot-qty">{item.quantity}×</span>
                 <span className="ot-item-main">
                   <span className="ot-item-name">{item.name}</span>

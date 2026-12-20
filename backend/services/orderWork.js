@@ -188,6 +188,16 @@ export function statusSinceSql(alias = 'o') {
  * SQL: how the order is (being) paid — the latest received payment, else a pending one, else
  * the method saved on the order.
  */
+/**
+ * SQL: whether the order is paid. A paid order may still be prepared, ready or served (it was
+ * paid first), so this comes from its payments, not only from the 'Paid' status.
+ */
+export function paidSql(alias = 'o') {
+  return `(${alias}.status = 'Paid' OR EXISTS (SELECT 1 FROM payments paid_check
+            WHERE paid_check.order_id = ${alias}.id AND paid_check.paid_at IS NOT NULL
+              AND COALESCE(paid_check.reference, '') NOT LIKE 'REFUND-%'))`
+}
+
 export function paymentMethodSql(alias = 'o') {
   return `COALESCE((SELECT p.method::text FROM payments p
             WHERE p.order_id = ${alias}.id
