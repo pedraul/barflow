@@ -1,0 +1,83 @@
+/* The payment step once a method is chosen (components/ChosenPaymentMethod.jsx): one column,
+   chosen method, phone number, buttons — all the same width and left edge. */
+.pay-chosen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  margin: 4px 0 8px;
+  text-align: left;
+}
+.pay-chosen-title {
+  color: #475569;
+  font-size: 13px !important;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.pay-chosen-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 2px solid #2563eb;
+  border-radius: 14px;
+  background: #eff6ff;
+  box-sizing: border-box;
+}
+.pay-chosen-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.pay-chosen-text b { color: #0f172a; font-size: 16px !important; font-weight: 800; }
+.pay-chosen-text small { color: #475569; font-size: 12.5px !important; line-height: 1.3; }
+.pay-chosen-check { flex-shrink: 0; color: #16a34a; }
+.pay-chosen-change {
+  flex-shrink: 0;
+  min-height: 36px !important;
+  padding: 6px 14px !important;
+  border: 1.5px solid #bfdbfe;
+  border-radius: 10px !important;
+  background: #ffffff;
+  color: #1d4ed8;
+  font-size: 14px !important;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pay-chosen-change:hover { background: #dbeafe; }
+.pay-chosen-field { display: flex; flex-direction: column; gap: 6px; width: 100%; margin: 0; }
+.pay-chosen-field > span { color: #1e293b; font-size: 14px !important; font-weight: 700; }
+.pay-chosen-field input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 17px;
+  box-sizing: border-box;
+  outline: none;
+}
+.pay-chosen-field input:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+.pay-chosen-error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 14px !important;
+  font-weight: 600;
+}
+.pay-chosen-actions { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; }
+.pay-chosen-actions > * { margin: 0 !important; }
+/* The main (Send / Pay) button fills the row; a Back button keeps its own width. */
+.pay-chosen-actions > :last-child { flex: 1 1 200px; width: auto; max-width: none !important; min-width: 0 !important; }
+.pay-chosen-actions > :not(:last-child) { flex: 0 0 auto; }
+
+:root[data-theme='dark'] .pay-chosen-title { color: #94a3b8; }
+:root[data-theme='dark'] .pay-chosen-card { background: #172554; border-color: #3b82f6; }
+:root[data-theme='dark'] .pay-chosen-text b { color: #f1f5f9; }
+:root[data-theme='dark'] .pay-chosen-text small { color: #cbd5e1; }
+:root[data-theme='dark'] .pay-chosen-change { background: #0f172a; border-color: #1e40af; color: #bfdbfe; }
+:root[data-theme='dark'] .pay-chosen-field > span { color: #e2e8f0; }
+:root[data-theme='dark'] .pay-chosen-field input { background: #0f172a; border-color: #334155; color: #f1f5f9; }
+:root[data-theme='dark'] .pay-chosen-error { background: #450a0a; color: #fca5a5; }
