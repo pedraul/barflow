@@ -122,7 +122,7 @@ export default function StationDisplay({
   const searched = filterOrdersBySearch(orders, search)
   // A paid order may not be prepared yet (paid first): it still goes through this station. One
   // that has not been served and came in within 12 hours is new until started, then preparing.
-  // (Older paid orders without kitchen work are finished ones and stay with the paid orders.)
+  // (The server leaves out finished orders: served and paid, or paid more than 12 hours ago.)
   const PAID_WORK_WINDOW_MS = 12 * 3600 * 1000
   const servedAlready = (o) => (o.work || []).some((w) => w.stage === 'serving')
   const arrivedMs = (o) => new Date(o.arrivedAt || o.createdAt).getTime()
