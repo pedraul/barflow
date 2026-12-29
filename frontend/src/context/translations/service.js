@@ -295,6 +295,8 @@ const entries = [
   ["← All tables", "← Ameza yose", "← Toutes les tables"],
   ["No ready orders to pick up right now.", "Nta mabwiriza yiteguye yo gufata ubu.", "Aucune commande prête à récupérer pour le moment."],
   ["No ready orders for this table.", "Nta mabwiriza yiteguye kuri aya meza.", "Aucune commande prête pour cette table."],
+  ["Choose a table", "Hitamo ameza", "Choisir une table"],
+  ["Cart", "Agaseke", "Panier"],
   ["Ready! 🎉", "Byiteguye! 🎉", "Prêt ! 🎉"],
   ["Ready:", "Byiteguye:", "Prêt :"],
   ["Receipt Layout Settings", "Igenamiterere ry’imiterere y’inyemezabwishyu", "Paramètres de mise en page du reçu"],
