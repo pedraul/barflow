@@ -33,6 +33,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
               ${orderWorkSql('o')} AS work,
               ${statusSinceSql('o')} AS status_since,
               ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
+              EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id = o.id AND h.status::text IN ('Ready', 'Served')) AS reached_ready,
               o.customer_name,
               (
                 SELECT COALESCE(json_agg(json_build_object(
@@ -83,6 +84,7 @@ router.get('/bar-orders', authMiddleware, async (req, res) => {
               ${orderWorkSql('o')} AS work,
               ${statusSinceSql('o')} AS status_since,
               ${paymentMethodSql('o')} AS payment_method, ${paidSql('o')} AS is_paid,
+              EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id = o.id AND h.status::text IN ('Ready', 'Served')) AS reached_ready,
               o.customer_name,
               (
                 SELECT COALESCE(json_agg(json_build_object(
@@ -430,11 +432,19 @@ router.get('/completed', authMiddleware, async (req, res) => {
 })
 
 function mapKitchenBarOrder(o, req) {
+  const work = mapWork(o.work)
+  // Customers often pay first (QR menu with MoMo, waiter checkout). For the kitchen and bar such an
+  // order is still new until a station starts it: listed as 'Open', it shows under New (with its
+  // Paid badge) instead of under "Paid - waiting for delivery", where nobody would prepare it.
+  // Start / Ready work on it as on any paid order; the order itself stays paid.
+  // (reached_ready is loaded only by the two lists above; the completed list is left as it is.)
+  const paidNotStarted = o.status === 'Paid' && o.reached_ready === false
+    && !work.some((w) => w.stage === 'preparing')
   return {
     id: o.id,
     orderNumber: o.order_number,
     tableNumber: o.table_number,
-    status: o.status,
+    status: paidNotStarted ? 'Open' : o.status,
     source: o.source,
     station: o.station,
     waiterId: o.user_id || null,
@@ -457,7 +467,7 @@ function mapKitchenBarOrder(o, req) {
     paymentMethod: o.payment_method || null,
     paid: o.is_paid === true || o.status === 'Paid',
     completedAt: o.completed_at ? new Date(o.completed_at).toLocaleString() : null,
-    work: mapWork(o.work),
+    work,
   }
 }
 
