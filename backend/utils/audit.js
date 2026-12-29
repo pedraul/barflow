@@ -136,3 +136,21 @@ export function buildAuditVisibilityClause({ role, businessId, userId, actorName
 export function getClientIp(req) {
   return req.headers['x-forwarded-for']?.split(',')[0]?.trim() || req.socket?.remoteAddress || '0.0.0.0'
 }
+
+/**
+ * SQL condition for the activity entries worth the owner's attention (the dashboard's
+ * "Recent Activity"): money (expenses, payroll, transfers, withdrawals, refunds), cancelled
+ * orders and returned items, staff and access changes, menu, stock and settings changes.
+ * Routine work is left out there, and stays in the full activity log: signing in and out, opening
+ * pages and reports, orders being placed, prepared, served and paid, table scans and shifts.
+ */
+export function importantActivitySql(alias = 'al') {
+  const action = `COALESCE(${alias}.action, '')`
+  const module = `COALESCE(${alias}.target_module, '')`
+  return `NOT (
+    ${module} IN ('Authentication', 'Audit Logs', 'Reports', 'Shifts', 'Profile', 'Account')
+    OR ${action} ~* '^(viewed|opened|generated report|exported|downloaded|printed|searched|scanned|requested password|user log(in|out))'
+    OR (${module} IN ('Orders', 'Payments', 'Tables')
+        AND ${action} !~* '(cancel|refund|return|restock|delet|remov|void|discount)')
+  )`
+}

@@ -51,19 +51,32 @@ export default function Overview() {
     }
   }
 
-  // Every card comes from the same paid orders (backend financialSummaryService), so they agree:
-  // cash + card + mobile money (+ other) = sales before refunds; Total Sales = that minus refunds;
-  // VAT is the part of Total Sales owed as tax (prices include 18% VAT); Net Profit = Total Sales
-  // without VAT, minus the cost of the items sold, salaries and other expenses.
-  const split = [summary?.cashSales, summary?.cardSales, summary?.mobileMoneySales]
-  const otherSales = Number(summary?.otherSales) || 0
+  // The owner's eight cards (their sketch, in its order). All money figures come from the same paid
+  // orders (backend financialSummaryService), so they agree: cash + mobile money + Airtel money
+  // (+ card, other) = sales before refunds; Total Sales = that minus refunds; VAT is the 18% inside
+  // Total Sales; Gross Profit = Total Sales without VAT, minus the cost of the items sold.
   const refunds = Number(summary?.refunds) || 0
+  const cardSales = Number(summary?.cardSales) || 0
+  const otherSales = Number(summary?.otherSales) || 0
   const kpis = [
-    { label: 'Total Sales', value: fmt(summary?.totalSales), hint: refunds > 0 ? `${t('Paid orders')} ${fmt(summary?.grossSales)} − ${t('refunds')} ${fmt(refunds)} (${t('VAT included')})` : t('Paid orders, VAT included'), to: '/owner/revenue' },
-    { label: 'Net Profit', value: fmt(summary?.netProfit), hint: `${t('Sales without VAT')} ${fmt(summary?.netSales)} − ${t('cost of items')} ${fmt(summary?.costOfGoods)} − ${t('salaries and expenses')} ${fmt(summary?.operatingExpenses)}`, to: '/owner/revenue' },
-    { label: 'VAT Total', value: fmt(summary?.vatDue), hint: t('The 18% VAT inside Total Sales (owed to the tax office)'), to: '/owner/revenue' },
-    { label: otherSales > 0 ? 'Cash / Card / Mobile money / Other' : 'Cash / Card / Mobile money', value: [...split, ...(otherSales > 0 ? [otherSales] : [])].map(fmt).join(' / '), hint: refunds > 0 ? t('Paid orders by how they were paid (before refunds)') : t('Paid orders by how they were paid'), to: '/owner/revenue' },
+    { label: 'Total Sales', value: summary?.totalSales, hint: refunds > 0 ? `${t('Paid orders')} ${fmt(summary?.grossSales)} − ${t('refunds')} ${fmt(refunds)}` : t('Paid orders, VAT included') },
+    { label: 'Gross Profit', value: summary?.grossProfit, hint: `${t('Sales without VAT')} ${fmt(summary?.netSales)} − ${t('cost of items')} ${fmt(summary?.costOfGoods)}` },
+    { label: 'Total VAT', value: summary?.vatDue, hint: t('The 18% VAT inside Total Sales') },
+    { label: 'Cash', value: summary?.cashSales, hint: t('Paid in cash') },
+    { label: 'Mobile money', value: summary?.mtnMoneySales, hint: t('Paid with MTN MoMo') },
+    { label: 'Airtel money', value: summary?.airtelMoneySales, hint: t('Paid with Airtel Money') },
+    { label: 'Unpaid orders', value: summary?.unpaidOrderValue, hint: t('Placed orders awaiting payment') },
+    { label: 'Cancelled / returned items', value: summary?.cancelledReturnedValue, hint: `${t('Cancelled orders')} ${fmt(summary?.cancelledOrderValue)} + ${t('returned items')} ${fmt(summary?.returnedItemsValue)}` },
+    // Only when there are some, so the payment cards still add up to the paid orders.
+    ...(cardSales > 0 ? [{ label: 'Card', value: cardSales, hint: t('Paid by card (POS)') }] : []),
+    ...(otherSales > 0 ? [{ label: 'Other payments', value: otherSales, hint: t('Paid orders without a recorded method') }] : []),
   ]
+  const when = (iso) => {
+    if (!iso) return ''
+    const date = new Date(iso)
+    const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+    return date.toDateString() === new Date().toDateString() ? time : `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${time}`
+  }
 
   return (
     <div className="p-6 space-y-6">
@@ -93,12 +106,12 @@ export default function Overview() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="owner-kpi-grid grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {kpis.map((k) => (
-          <button type="button" key={k.label} onClick={() => navigate(k.to)} className="w-full text-left bg-white border border-slate-200 rounded-xl p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
-            <p className="text-2xl font-black text-slate-900">{k.value}</p>
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide mt-1">{t(k.label)}</p>
-            <p className="text-xs text-slate-400 mt-1">{t(k.hint)}</p>
+          <button type="button" key={k.label} onClick={() => navigate('/owner/revenue')} className="w-full min-w-0 text-left bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t(k.label)}</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-1 break-words">{fmt(k.value)} <span className="text-xs font-semibold text-slate-400">RWF</span></p>
+            <p className="text-xs text-slate-400 mt-1">{k.hint}</p>
           </button>
         ))}
       </div>
@@ -140,14 +153,19 @@ export default function Overview() {
           <div className="space-y-3 mt-4">
             {activity.length === 0 && <p className="text-sm text-slate-400 text-center py-4">{t('No recent activity')}</p>}
             {activity.map((a, idx) => (
-              <div key={idx} className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-slate-900">{a.title || a.action || t('Activity')}</p>
-                  <p className="text-xs text-slate-500">{a.description || a.details || ''}</p>
+              <div key={a.id || idx} className="flex items-start gap-3 p-3 bg-slate-50 rounded-lg">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-slate-900 break-words">{a.action || t('Activity')}</p>
+                  <p className="text-xs text-slate-500">{[a.actor, a.module && t(a.module)].filter(Boolean).join(' · ')}</p>
                 </div>
-                <span className="text-xs text-slate-400 whitespace-nowrap">{a.time || a.createdAt || ''}</span>
+                <span className="text-xs text-slate-400 whitespace-nowrap">{when(a.timestamp)}</span>
               </div>
             ))}
+            {activity.length > 0 && (
+              <button type="button" onClick={() => navigate('/owner/logs?view=activity')} className="text-sm font-semibold text-indigo-600 hover:underline">
+                {t('Important changes only. See every entry in Logs')}
+              </button>
+            )}
           </div>
           )}
         </div>

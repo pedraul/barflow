@@ -13784,3 +13784,15 @@ button.login-mode-tab.login-mode-tab[class*="bg-amber"]:hover:not(:disabled) {
   background: #f59e0b !important;
   border-color: #f59e0b !important;
 }
+
+/* Owner dashboard cards: two per row, as in the owner's sketch; four per row on wide screens.
+   (Beats the general .grid auto-fit rule and the phone rules for [class*="grid-cols-…"].) */
+.grid.owner-kpi-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  margin-top: 0;
+}
+@media (min-width: 1024px) {
+  .grid.owner-kpi-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
