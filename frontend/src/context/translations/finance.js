@@ -199,6 +199,27 @@ const entries = [
   ["Edit food item", "Hindura ibyokurya", "Modifier le plat"],
   ["Edit Item", "Hindura ikintu", "Modifier l’article"],
   ["Edit item", "Hindura ikintu", "Modifier l’article"],
+  // Owner dashboard cards
+  ["Gross Profit", "Inyungu mbumbe", "Bénéfice brut"],
+  ["Total VAT", "TVA yose", "Total TVA"],
+  ["Airtel money", "Airtel Money", "Airtel Money"],
+  ["Cancelled / returned items", "Ibyahagaritswe / ibyagaruwe", "Annulés / articles retournés"],
+  ["Paid orders", "Komande zishyuwe", "Commandes payées"],
+  ["refunds", "amafaranga yasubijwe", "remboursements"],
+  ["Paid orders, VAT included", "Komande zishyuwe, TVA irimo", "Commandes payées, TVA incluse"],
+  ["Sales without VAT", "Ibyagurishijwe hatarimo TVA", "Ventes hors TVA"],
+  ["cost of items", "igiciro cy’ibyaguzwe", "coût des articles"],
+  ["The 18% VAT inside Total Sales", "TVA ya 18% iri mu byagurishijwe byose", "La TVA de 18 % incluse dans les ventes totales"],
+  ["Paid in cash", "Byishyuwe mu mafaranga", "Payé en espèces"],
+  ["Paid with MTN MoMo", "Byishyuwe na MTN MoMo", "Payé par MTN MoMo"],
+  ["Paid with Airtel Money", "Byishyuwe na Airtel Money", "Payé par Airtel Money"],
+  ["Placed orders awaiting payment", "Komande zitarishyurwa", "Commandes en attente de paiement"],
+  ["Cancelled orders", "Komande zahagaritswe", "Commandes annulées"],
+  ["returned items", "ibyagaruwe", "articles retournés"],
+  ["Paid by card (POS)", "Byishyuwe n’ikarita (POS)", "Payé par carte (TPE)"],
+  ["Other payments", "Ubundi bwishyu", "Autres paiements"],
+  ["Paid orders without a recorded method", "Komande zishyuwe hatanditswe uburyo", "Commandes payées sans moyen enregistré"],
+  ["Important changes only. See every entry in Logs", "Impinduka z’ingenzi gusa. Reba byose muri Logs", "Changements importants seulement. Tout voir dans Journaux"],
 ];
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]));

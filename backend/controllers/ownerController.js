@@ -7,7 +7,7 @@ import crypto from 'crypto'
 import QRCode from 'qrcode'
 import fs from 'fs'
 import path from 'path'
-import { logAudit, getClientIp, serializeAuditLogs } from '../utils/audit.js'
+import { logAudit, getClientIp, serializeAuditLogs, importantActivitySql } from '../utils/audit.js'
 import {
   sendSubscriptionActivation,
   sendAdminSubscriptionActivation,
@@ -1489,6 +1489,27 @@ export async function getReportSummary(req, res) {
          ${scope.branchId ? 'AND o.branch_id = $2' : ''}`,
       salesParams
     )
+    // What was ordered but did not become a sale: cancelled orders, and items returned from orders
+    // (before they were ready). A cancelled order keeps its total, and a return lowers the order's
+    // total and is written to order_item_changes, so no item is counted twice.
+    const orderBranch = scope.branchId ? 'AND o.branch_id = $2' : ''
+    const cancelledReturned = await query(
+      `SELECT
+         (SELECT COALESCE(SUM(o.total_amount), 0) FROM orders o
+          WHERE o.business_id = $1 AND LOWER(BTRIM(o.status::text)) IN ('cancelled', 'canceled') ${orderBranch}) AS cancelled_value,
+         (SELECT COUNT(*) FROM orders o
+          WHERE o.business_id = $1 AND LOWER(BTRIM(o.status::text)) IN ('cancelled', 'canceled') ${orderBranch}) AS cancelled_orders,
+         (SELECT COALESCE(SUM(GREATEST(c.original_quantity - c.updated_quantity, 0) * COALESCE(oi.unit_price, p.selling_price, 0)), 0)
+          FROM order_item_changes c
+          JOIN orders o ON o.id = c.order_id
+          LEFT JOIN order_items oi ON oi.id = c.order_item_id
+          LEFT JOIN products p ON p.id = c.product_id
+          WHERE c.change_type = 'restock' AND o.business_id = $1 ${orderBranch}) AS returned_value`,
+      salesParams
+    ).then((result) => result.rows[0] || {}).catch((error) => {
+      console.error('[owner summary] cancelled/returned:', error.message)
+      return {}
+    })
     const financialSummary = await getFinancialSummary(scope.businessId, scope.branchId)
 
     // Branch Performance
@@ -1505,12 +1526,13 @@ export async function getReportSummary(req, res) {
           scope.branchId ? [scope.businessId, scope.branchId] : [scope.businessId]
     )
 
-    // Recent activity
+    // Recent activity: only the important entries (the Logs page keeps every one).
     const { rows: recentActivity } = await query(
       `SELECT al.id, al.actor_name AS actor, al.action, al.target_module AS module,
               al.ip_address AS ip, al.created_at
        FROM audit_logs al
        WHERE al.business_id = $1
+         AND ${importantActivitySql('al')}
          ${scope.branchId ? `AND EXISTS (
            SELECT 1 FROM users u
            WHERE u.id = al.actor_id AND u.business_id = al.business_id
@@ -1543,6 +1565,8 @@ export async function getReportSummary(req, res) {
         cashSales: financialSummary.byMethod.cash,
         cardSales: financialSummary.byMethod.card,
         mobileMoneySales: financialSummary.byMethod.mobileMoney,
+        mtnMoneySales: financialSummary.byMethod.mtnMoney,
+        airtelMoneySales: financialSummary.byMethod.airtelMoney,
         otherSales: financialSummary.byMethod.other,
         grossSales: financialSummary.grossSales,
         refunds: financialSummary.refunds,
@@ -1550,6 +1574,11 @@ export async function getReportSummary(req, res) {
         costOfGoods: financialSummary.costOfGoods,
         operatingExpenses: financialSummary.operatingExpenses,
         unpaidOrderValue: Number(unpaidData[0].unpaid_order_value) || 0,
+        cancelledOrderValue: Number(cancelledReturned.cancelled_value) || 0,
+        cancelledOrders: Number(cancelledReturned.cancelled_orders) || 0,
+        returnedItemsValue: Number(cancelledReturned.returned_value) || 0,
+        cancelledReturnedValue: (Number(cancelledReturned.cancelled_value) || 0) + (Number(cancelledReturned.returned_value) || 0),
+        grossProfit: financialSummary.grossProfit,
         netProfit: financialSummary.netProfit,
         vatDue: financialSummary.vatTotal,
         totalOrders: Number(salesData[0].total_orders) || 0,

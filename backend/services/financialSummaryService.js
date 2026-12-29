@@ -27,17 +27,19 @@ const ORDER_METHOD_SQL = `LOWER(COALESCE(
     (SELECT pm.method::text FROM payments pm WHERE pm.order_id = o.id AND pm.paid_at IS NOT NULL
        AND COALESCE(pm.reference, '') NOT LIKE 'REFUND-%' ORDER BY pm.paid_at DESC LIMIT 1),
     o.payment_method::text, 'not recorded'))`
+// Payment methods: cash, pos (card), mtn_momo (MTN Mobile Money), airtel_money.
 const METHOD_GROUP = (method) => {
   const m = String(method || '').toLowerCase()
   if (m === 'cash') return 'cash'
   if (['card', 'pos'].includes(m)) return 'card'
-  if (/momo|mtn|airtel|mobile/.test(m)) return 'mobileMoney'
+  if (m.includes('airtel')) return 'airtelMoney'
+  if (/momo|mtn|mobile/.test(m)) return 'mtnMoney'
   return 'other'
 }
 
 const EMPTY = {
-  totalSales: 0, revenue: 0, grossSales: 0, vatTotal: 0, netSales: 0, netProfit: 0, refunds: 0,
-  byMethod: { cash: 0, card: 0, mobileMoney: 0, other: 0 },
+  totalSales: 0, revenue: 0, grossSales: 0, vatTotal: 0, netSales: 0, grossProfit: 0, netProfit: 0, refunds: 0,
+  byMethod: { cash: 0, card: 0, mobileMoney: 0, mtnMoney: 0, airtelMoney: 0, other: 0 },
   costOfGoods: 0, salaries: 0, transfers: 0, otherExpenses: 0, recordedExpenses: 0, expenseCategories: [], operatingExpenses: 0, expenses: 0,
   paidOrders: 0,
 }
@@ -124,8 +126,10 @@ export async function getFinancialSummary(businessId, branchId = null, { from = 
   const vatTotal = Math.max(0, grossVat - refundTotal * VAT_SHARE)
   // What the business keeps from its sales: VAT belongs to the tax office.
   const netSales = Math.max(0, totalSales - vatTotal)
-  const byMethod = { cash: 0, card: 0, mobileMoney: 0, other: 0 }
+  const byMethod = { cash: 0, card: 0, mtnMoney: 0, airtelMoney: 0, other: 0 }
   for (const row of methods.rows) byMethod[METHOD_GROUP(row.method)] += Number(row.amount || 0)
+  // Both mobile money networks together (MTN MoMo + Airtel Money).
+  byMethod.mobileMoney = byMethod.mtnMoney + byMethod.airtelMoney
   const costOfGoods = Number(cost.rows[0]?.cost_of_goods || 0)
   const salaryTotal = Number(salaries.rows[0]?.salaries || 0)
   const transferTotal = Number(transfers.rows[0]?.transfers || 0)
@@ -141,6 +145,8 @@ export async function getFinancialSummary(businessId, branchId = null, { from = 
     grossSales,
     vatTotal,
     netSales,
+    // Gross profit = sales without VAT, minus the cost of the items sold.
+    grossProfit: netSales - costOfGoods,
     // Net profit = sales without VAT, minus cost of items sold and operating expenses.
     netProfit: netSales - expenses,
     byMethod,
