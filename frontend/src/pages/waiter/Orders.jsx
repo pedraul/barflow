@@ -64,9 +64,14 @@ export default function WaiterOrders() {
           readyFromStations.set(order.id, order)
         }
       }
+      // Ready for this waiter to pick up: the orders they took (with or without a table), the
+      // orders of the tables assigned to them, and ready orders nobody looks after yet (such as a
+      // QR order from a table without a waiter). Assigned tables alone left out a waiter's own
+      // orders, so a waiter without assigned tables saw nothing to pick up.
       setReadyOrders(
         Array.from(readyFromStations.values())
-          .filter((order) => assignedTableNumbers.has(String(order.tableNumber ?? '')))
+          .filter((order) => order.waiterId === currentWaiterId || !order.waiterId
+            || assignedTableNumbers.has(String(order.tableNumber ?? '')))
           .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt))
       )
       setError(null)
@@ -78,6 +83,18 @@ export default function WaiterOrders() {
   }
 
   const myOrders = orders.filter((o) => o.waiterId === currentWaiterId)
+  // Pickup tab: the waiter's tables (even with nothing ready yet), then every other table with a
+  // ready order for them; orders without a table are grouped under "No table" (key '').
+  const pickupGroups = (() => {
+    const groups = new Map()
+    for (const table of myTables) groups.set(String(table.tableNumber), { key: String(table.tableNumber), mine: true, count: 0 })
+    for (const order of readyOrders) {
+      const key = order.tableNumber != null ? String(order.tableNumber) : ''
+      if (!groups.has(key)) groups.set(key, { key, mine: false, count: 0 })
+      groups.get(key).count += 1
+    }
+    return [...groups.values()]
+  })()
   const myPaidOrders = myOrders.filter((o) => o.status === 'Paid')
   const tabOrders = activeTab === 'ready'
     ? selectedPickupTable == null
@@ -222,31 +239,28 @@ export default function WaiterOrders() {
             ))}
           </div>
           {activeTab === 'ready' && selectedPickupTable == null ? (
-            myTables.length ? (
+            pickupGroups.length ? (
               <div className="my-tables-grid waiter-pickup-tables">
-                {myTables.map((table) => {
-                  const readyCount = readyOrders.filter((order) => String(order.tableNumber ?? '') === String(table.tableNumber)).length
-                  return (
-                    <button
-                      type="button"
-                      key={table.id}
-                      className="my-table-card is-mine waiter-pickup-table"
-                      onClick={() => setSelectedPickupTable(String(table.tableNumber))}
-                    >
-                      <span className="my-table-number">{t('Table')} {table.tableNumber}</span>
-                      <span className="my-table-stats">{readyCount} {t('ready order(s)')}</span>
-                    </button>
-                  )
-                })}
+                {pickupGroups.map((group) => (
+                  <button
+                    type="button"
+                    key={group.key || 'no-table'}
+                    className={`my-table-card${group.mine ? ' is-mine' : ''} waiter-pickup-table`}
+                    onClick={() => setSelectedPickupTable(group.key)}
+                  >
+                    <span className="my-table-number">{group.key ? `${t('Table')} ${group.key}` : t('No table')}</span>
+                    <span className="my-table-stats">{group.count} {t('ready order(s)')}</span>
+                  </button>
+                ))}
               </div>
-            ) : <p>{t('You have no tables assigned to you.')}</p>
+            ) : <p>{t('No ready orders to pick up right now.')}</p>
           ) : (
             <>
               <OrderSearchBar value={search} onChange={setSearch} shown={displayOrders.length} total={tabOrders.length} />
               {activeTab === 'ready' && (
                 <div className="waiter-pickup-heading">
-                  <button type="button" className="secondary-action" onClick={() => setSelectedPickupTable(null)}>{t('← All assigned tables')}</button>
-                  <h2>{t('Table')} {selectedPickupTable}</h2>
+                  <button type="button" className="secondary-action" onClick={() => setSelectedPickupTable(null)}>{t('← All tables')}</button>
+                  <h2>{selectedPickupTable ? `${t('Table')} ${selectedPickupTable}` : t('No table')}</h2>
                 </div>
               )}
               {displayOrders.length ? (
