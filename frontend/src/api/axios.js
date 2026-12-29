@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { getAccountantBranch, isAccountantSession } from '../utils/accountantBranch'
+import { canChooseBranch, getAccountantBranch, setAccountantBranch } from '../utils/accountantBranch'
 
 const rawApiUrl = import.meta.env.VITE_API_URL || 'https://barflow-backend-tezw.onrender.com'
 // Never talk to the API over plain HTTP from a deployed page (only a local dev server may use http).
@@ -32,8 +32,9 @@ api.interceptors.request.use((config) => {
   }
   config.headers['X-Client-Id'] = clientId
 
-  // Accountants choose the branch they work in; the server checks it belongs to the business.
-  const branch = isAccountantSession() ? getAccountantBranch() : ''
+  // Accountants (and managers given other branches) choose the branch they work in;
+  // the server checks they may work there.
+  const branch = canChooseBranch() ? getAccountantBranch() : ''
   if (branch) {
     config.headers['X-Branch-Id'] = branch
   }
@@ -63,6 +64,11 @@ api.interceptors.response.use(
     keepRefreshedToken(error.response)
     if (error.response?.status === 401 && error.response?.data?.code === 'SESSION_EXPIRED' && localStorage.getItem('auth_token')) {
       window.dispatchEvent(new CustomEvent('barflow:session-expired'))
+    }
+    // The chosen branch was taken away (or closed): go back to the person's own branch.
+    if (error.response?.data?.code === 'BRANCH_NOT_ALLOWED' && getAccountantBranch()) {
+      setAccountantBranch('')
+      window.location.reload()
     }
     const config = error.config
     const retryable = config &&

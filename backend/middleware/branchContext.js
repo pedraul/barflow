@@ -63,7 +63,11 @@ export async function getBranchContext(req, { requestedBranchId = null, allowOwn
     error.statusCode = 403
     throw error
   }
-  if (requestedBranchId && requestedBranchId !== branchId) {
+  // A manager working in another branch the owner gave them (authMiddleware set branchId):
+  // screens that still name the manager's own branch mean "the branch I am working in".
+  const namesOwnBranch = role === 'manager' && requestedBranchId
+    && String(requestedBranchId) === String(req.user?.assignedBranchId || '')
+  if (requestedBranchId && String(requestedBranchId) !== String(branchId) && !namesOwnBranch) {
     const error = new Error('You can only access your assigned branch.')
     error.statusCode = 403
     throw error

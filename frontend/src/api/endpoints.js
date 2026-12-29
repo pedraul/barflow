@@ -171,6 +171,12 @@ export async function createOutgoingPayment(payload) {
   return data
 }
 
+// ===== MANAGER: other branches the owner gave them =====
+export async function fetchManagerBranches() {
+  const { data } = await api.get('/manager/branches')
+  return data
+}
+
 // ===== ACCOUNTANT =====
 export async function fetchAccountantBranches() {
   const { data } = await api.get('/accountant/branches')
@@ -1019,6 +1025,14 @@ export async function fetchStaffPermissions() {
 export async function updateStaffPermissions(userId, permissions) {
   try {
     const { data } = await api.put(`/staff-permissions/${userId}`, { permissions })
+    return data
+  } catch (error) { throw apiError(error) }
+}
+
+/** Owner: the other branches a manager may run (replaces the list). */
+export async function updateManagerBranches(userId, branchIds) {
+  try {
+    const { data } = await api.put(`/staff-permissions/${userId}/branches`, { branchIds })
     return data
   } catch (error) { throw apiError(error) }
 }

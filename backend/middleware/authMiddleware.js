@@ -1,5 +1,6 @@
 import { verify, refreshedToken } from '../config/jwt.js'
 import { query } from '../config/database.js'
+import { grantedBranch } from '../utils/managerBranches.js'
 
 export const REFRESHED_TOKEN_HEADER = 'X-Refreshed-Token'
 
@@ -82,6 +83,21 @@ export default async function authMiddleware(req, res, next) {
           req.user.branchId = branchRows[0].id
           req.user.branchName = branchRows[0].name
         }
+      }
+
+      // Managers the owner gave other branches pick the one they work in the same way.
+      // Only branches the owner granted (never "all"); otherwise they stay in their own branch.
+      if (String(rows[0].role || '').toLowerCase() === 'manager' && requestedBranch
+        && requestedBranch.toLowerCase() !== 'all' && requestedBranch !== String(req.user.branchId || '')) {
+        const branch = await grantedBranch(req.user.id, req.user.businessId, requestedBranch)
+        if (!branch) {
+          return res.status(403).json({
+            error: 'You no longer have access to that branch. Ask the owner, or choose another branch at the top of the page.',
+            code: 'BRANCH_NOT_ALLOWED',
+          })
+        }
+        req.user.branchId = branch.id
+        req.user.branchName = branch.name
       }
     } else {
       req.user = user

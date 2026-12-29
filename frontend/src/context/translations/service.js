@@ -518,6 +518,14 @@ const entries = [
   ["No business", "Nta bucuruzi", "Aucune entreprise"],
   ["No accounts found.", "Nta konti zabonetse.", "Aucun compte trouvé."],
   ["Could not load accounts.", "Ntibyakunze kuzana konti.", "Impossible de charger les comptes."],
+  ["Managers: other branches", "Abayobozi: andi mashami", "Gestionnaires : autres succursales"],
+  ["Turn on a branch to let the manager run it too. They choose the branch they work in at the top of their screen.", "Fungura ishami kugira ngo umuyobozi aricunge na ryo. Ahitamo ishami akoreramo hejuru kuri ecran ye.", "Activez une succursale pour que le gestionnaire la gère aussi. Il choisit la succursale où il travaille en haut de son écran."],
+  ["Own branch:", "Ishami rye:", "Sa succursale :"],
+  ["Branch you are working in", "Ishami ukoreramo", "Succursale où vous travaillez"],
+  ["my branch", "ishami ryanjye", "ma succursale"],
+  ["Select branch", "Hitamo ishami", "Choisir la succursale"],
+  ["You no longer have access to that branch. Ask the owner, or choose another branch at the top of the page.", "Ntukifite uburenganzira kuri iryo shami. Baza nyir’ubucuruzi, cyangwa uhitemo irindi shami hejuru ku rupapuro.", "Vous n’avez plus accès à cette succursale. Demandez au propriétaire, ou choisissez une autre succursale en haut de la page."],
+  ["Only managers can be given other branches.", "Abayobozi bonyine ni bo bashobora guhabwa andi mashami.", "Seuls les gestionnaires peuvent recevoir d’autres succursales."],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))
