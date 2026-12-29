@@ -251,11 +251,12 @@
     border-radius: 16px !important;
   }
 
-  /* Touch-friendly controls. */
-  body.has-mobile-tabbar main button {
+  /* Touch-friendly controls (on/off switches keep their own size and shape). */
+  body.has-mobile-tabbar main button:not(.access-switch) {
     min-height: 40px !important;
     border-radius: 12px !important;
   }
+  body.has-mobile-tabbar main .access-switch { border-radius: 999px !important; }
   body.has-mobile-tabbar main :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), select) {
     min-height: 46px !important;
     border-radius: 12px !important;

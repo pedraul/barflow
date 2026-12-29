@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { fetchStaffPermissions, updateStaffPermissions } from '../../api/endpoints'
+import { fetchStaffPermissions, updateManagerBranches, updateStaffPermissions } from '../../api/endpoints'
 import { usePreferences } from '../../context/PreferencesContext'
 import { useLiveRefresh } from '../../live/liveUpdates'
 
@@ -33,6 +33,7 @@ export default function StaffAccess() {
   const { t } = usePreferences()
   const [catalog, setCatalog] = useState([])
   const [users, setUsers] = useState([])
+  const [branches, setBranches] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [savingKey, setSavingKey] = useState(null)
@@ -43,6 +44,7 @@ export default function StaffAccess() {
       const data = await fetchStaffPermissions()
       setCatalog(data.catalog || [])
       setUsers(data.users || [])
+      setBranches(data.branches || [])
       setError(null)
     } catch (err) {
       setError(err.message)
@@ -66,6 +68,24 @@ export default function StaffAccess() {
       setSavingKey(null)
     }
   }
+
+  // A manager runs their own branch; the owner can give them other branches too.
+  const toggleBranch = async (u, branchId) => {
+    const current = u.extraBranchIds || []
+    const next = current.includes(branchId) ? current.filter((id) => id !== branchId) : [...current, branchId]
+    setSavingKey(`${u.id}:branch:${branchId}`)
+    try {
+      const result = await updateManagerBranches(u.id, next)
+      setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, extraBranchIds: result.extraBranchIds || [] } : x)))
+      setError(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setSavingKey(null)
+    }
+  }
+
+  const managers = useMemo(() => users.filter((u) => String(u.role || '').toLowerCase() === 'manager'), [users])
 
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -100,6 +120,48 @@ export default function StaffAccess() {
       <p className="access-note">
         {t('Granted staff act only within their own branch, cannot manage Manager accounts or themselves, and cannot change anyone’s branch.')}
       </p>
+
+      {/* Only with more than one branch: a manager can be given other branches to run. */}
+      {branches.length > 1 && managers.length > 0 && (
+        <section className="access-branches" aria-labelledby="access-branches-title">
+          <h2 id="access-branches-title">{t('Managers: other branches')}</h2>
+          <p>{t('Turn on a branch to let the manager run it too. They choose the branch they work in at the top of their screen.')}</p>
+          <div className="access-branch-grid">
+            {managers.map((u) => {
+              const others = branches.filter((b) => String(b.id) !== String(u.branchId))
+              const given = u.extraBranchIds || []
+              return (
+                <article key={u.id} className="access-card">
+                  <header className="access-card-head">
+                    <span className="access-avatar">{initials(u.name)}</span>
+                    <div className="min-w-0">
+                      <div className="access-card-name">{u.name}</div>
+                      <div className="access-card-sub">{t('Own branch:')} {u.branch || '—'}</div>
+                    </div>
+                    <span className="access-count">{given.length}/{others.length}</span>
+                  </header>
+                  <ul className="access-card-list">
+                    {others.map((b) => {
+                      const k = `${u.id}:branch:${b.id}`
+                      return (
+                        <li key={b.id}>
+                          <span>{b.name}</span>
+                          <AccessSwitch
+                            checked={given.includes(String(b.id))}
+                            disabled={savingKey === k}
+                            label={`${b.name} — ${u.name}`}
+                            onChange={() => toggleBranch(u, String(b.id))}
+                          />
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </article>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="access-search">
         <input

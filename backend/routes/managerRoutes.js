@@ -14,12 +14,41 @@ import { sealTransaction } from '../services/transactionLedger.js'
 import { getBranchContext } from '../middleware/branchContext.js'
 import { requireGrant } from '../utils/staffPermissions.js'
 import { assignTableWaiter } from '../services/tableService.js'
+import { grantedBranches } from '../utils/managerBranches.js'
 
 const router = Router()
 
 const managerOnly = [authMiddleware, roleMiddleware('manager')]
 const managerOrOwner = [authMiddleware, roleMiddleware('manager', 'owner')]
 const managerOwnerWaiter = [authMiddleware, roleMiddleware('manager', 'owner', 'waiter')]
+
+// GET /api/manager/branches — the branches this manager can work in: their own branch first,
+// then the ones the owner gave them (Staff access). For the branch picker at the top.
+router.get('/branches', ...managerOnly, async (req, res) => {
+  try {
+    const assignedBranchId = req.user.assignedBranchId || null
+    const { rows: own } = assignedBranchId
+      ? await query(
+        'SELECT id, name, address, is_main FROM branches WHERE id = $1 AND business_id = $2 AND is_active = TRUE',
+        [assignedBranchId, req.user.businessId]
+      )
+      : { rows: [] }
+    const extra = await grantedBranches(req.user.id, req.user.businessId)
+    res.json({
+      assignedBranchId,
+      workingBranchId: req.user.branchId || null,
+      branches: [...own, ...extra].map((b) => ({
+        id: b.id,
+        name: b.name,
+        address: b.address || '',
+        isMain: b.is_main === true,
+        isOwn: String(b.id) === String(assignedBranchId),
+      })),
+    })
+  } catch (error) {
+    res.status(500).json({ error: error.message })
+  }
+})
 
 router.get('/transfers/pending', ...managerOrOwner, async (req, res) => {
   try {

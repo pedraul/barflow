@@ -11759,6 +11759,30 @@ svg {
   color: #64748b;
 }
 
+/* ---- Managers: other branches (a manager can be given more branches to run) ---- */
+.access-branches {
+  margin: 4px 0 18px;
+}
+.access-branches h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0f172a;
+}
+.access-branches > p {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: #64748b;
+}
+.access-branch-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+.access-branches .access-card-sub { text-transform: none; }
+:root[data-theme="dark"] .access-branches h2 { color: var(--text); }
+:root[data-theme="dark"] .access-branches > p { color: var(--text-3); }
+
 @media (max-width: 768px) {
   .access-table-wrap { display: none; }
   .access-cards {

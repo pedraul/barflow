@@ -1,9 +1,9 @@
 import React from 'react'
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useContext, useState, useEffect, useMemo } from 'react'
 
 import { logoutUser } from '../api/endpoints'
 import api from '../api/axios'
-import { clearAccountantBranch } from '../utils/accountantBranch'
+import { clearAccountantBranch, getAccountantBranch, getWorkingBranchName } from '../utils/accountantBranch'
 import { startLiveUpdates, stopLiveUpdates } from '../live/liveUpdates'
 
 const AuthContext = createContext(null)
@@ -149,8 +149,17 @@ export function AuthProvider({ children }) {
     setUser((prev) => (prev ? { ...prev, ...changes } : prev))
   }
 
+  // A manager working in another branch the owner gave them: every screen uses that branch
+  // (QR codes, tables, orders...), as the server does. `ownBranchId` keeps their own branch.
+  const workingBranch = getAccountantBranch()
+  const screenUser = useMemo(() => {
+    if (!user || String(user.role || '').toLowerCase() !== 'manager') return user
+    if (!workingBranch || workingBranch === 'all' || String(workingBranch) === String(user.branchId)) return user
+    return { ...user, ownBranchId: user.branchId, branchId: workingBranch, branch: getWorkingBranchName() || user.branch }
+  }, [user, workingBranch])
+
   return (
-    <AuthContext.Provider value={{ user, token, permissions, login, logout, updateUser, fetchPermissions, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user: screenUser, token, permissions, login, logout, updateUser, fetchPermissions, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   )

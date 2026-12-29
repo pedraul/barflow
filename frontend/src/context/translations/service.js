@@ -560,6 +560,14 @@ const entries = [
   ["Could not load the staff list.", "Ntibyashobotse kubona urutonde rw’abakozi.", "Impossible de charger la liste du personnel."],
   ["This email or username is already used by an account on BarFlow: in your business (another branch, a deactivated account or your own owner account) or in another business. Use a different email and username.", "Iyi imeri cyangwa izina ukoresha byamaze gukoreshwa na konti kuri BarFlow: mu bucuruzi bwawe (irindi shami, konti yahagaritswe cyangwa konti yawe ya nyirabwo) cyangwa mu bundi bucuruzi. Koresha indi imeri n’irindi zina.", "Cet e-mail ou ce nom d’utilisateur est déjà utilisé par un compte BarFlow : dans votre entreprise (une autre agence, un compte désactivé ou votre propre compte propriétaire) ou dans une autre entreprise. Utilisez un autre e-mail et un autre nom d’utilisateur."],
   ["Calculated automatically from the annual price.", "Bibarwa ubwabyo uhereye ku giciro cy’umwaka.", "Calculé automatiquement à partir du prix annuel."],
+  ["Managers: other branches", "Abayobozi: andi mashami", "Gestionnaires : autres succursales"],
+  ["Turn on a branch to let the manager run it too. They choose the branch they work in at the top of their screen.", "Fungura ishami kugira ngo umuyobozi aricunge na ryo. Ahitamo ishami akoreramo hejuru kuri ecran ye.", "Activez une succursale pour que le gestionnaire la gère aussi. Il choisit la succursale où il travaille en haut de son écran."],
+  ["Own branch:", "Ishami rye:", "Sa succursale :"],
+  ["Branch you are working in", "Ishami ukoreramo", "Succursale où vous travaillez"],
+  ["my branch", "ishami ryanjye", "ma succursale"],
+  ["Select branch", "Hitamo ishami", "Choisir la succursale"],
+  ["You no longer have access to that branch. Ask the owner, or choose another branch at the top of the page.", "Ntukifite uburenganzira kuri iryo shami. Baza nyir’ubucuruzi, cyangwa uhitemo irindi shami hejuru ku rupapuro.", "Vous n’avez plus accès à cette succursale. Demandez au propriétaire, ou choisissez une autre succursale en haut de la page."],
+  ["Only managers can be given other branches.", "Abayobozi bonyine ni bo bashobora guhabwa andi mashami.", "Seuls les gestionnaires peuvent recevoir d’autres succursales."],
 ]
 
 const rw = Object.fromEntries(entries.map(([key, kinyarwanda]) => [key, kinyarwanda]))
