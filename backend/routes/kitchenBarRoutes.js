@@ -10,6 +10,15 @@ import {
 
 const router = Router()
 
+// The orders a kitchen / bar screen shows: new, preparing and ready ones, and paid ones still
+// waiting for delivery. An order that has been served and paid has been through every step, so it
+// leaves the screen; so does a paid order from more than 12 hours ago (finished long since).
+const ON_STATION_SCREEN_SQL = `(o.status IN ('Open', 'Preparing', 'Ready')
+         OR (o.status = 'Paid'
+             AND o.created_at > NOW() - INTERVAL '12 hours'
+             AND NOT EXISTS (SELECT 1 FROM order_work_log served
+                             WHERE served.order_id = o.id AND served.stage = 'serving')))`
+
 /**
  * GET /api/kitchen/orders
  * Food orders routed to the kitchen (station = 'kitchen' or 'both').
@@ -40,7 +49,7 @@ router.get('/orders', authMiddleware, async (req, res) => {
               ) AS items
        FROM orders o
        WHERE LOWER(o.station) IN ('kitchen', 'both')
-         AND o.status IN ('Open', 'Preparing', 'Ready', 'Paid')
+         AND ${ON_STATION_SCREEN_SQL}
          AND o.business_id = $1
          AND ($2::uuid IS NULL OR o.branch_id = $2)
        ORDER BY 
@@ -90,7 +99,7 @@ router.get('/bar-orders', authMiddleware, async (req, res) => {
               ) AS items
        FROM orders o
        WHERE LOWER(o.station) IN ('bar', 'both')
-         AND o.status IN ('Open', 'Preparing', 'Ready', 'Paid')
+         AND ${ON_STATION_SCREEN_SQL}
          AND o.business_id = $1
          AND ($2::uuid IS NULL OR o.branch_id = $2)
        ORDER BY
