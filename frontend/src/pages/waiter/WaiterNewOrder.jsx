@@ -1,5 +1,5 @@
 import { usePreferences } from '../../context/PreferencesContext'
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { fetchMenu } from '../../api/endpoints'
@@ -28,7 +28,6 @@ export default function WaiterNewOrder() {
   const [selectedSection, setSelectedSection] = useState(null)
   const [selectedCategory, setSelectedCategory] = useState(null)
   const [search, setSearch] = useState('')
-  const [cartOpen, setCartOpen] = useState(false)
   const [cartNotice, setCartNotice] = useState('')
 
   useEffect(() => {
@@ -63,6 +62,14 @@ export default function WaiterNewOrder() {
       // ignore
     }
   }, [])
+
+  // Keep the cart saved as it changes: the cart page (My Cart button, or the app's Cart tab) reads
+  // it from here. The first run is skipped so the empty starting cart does not replace a saved one.
+  const cartSaveReady = useRef(false)
+  useEffect(() => {
+    if (!cartSaveReady.current) { cartSaveReady.current = true; return }
+    try { sessionStorage.setItem('waiter_cart', JSON.stringify(cart)) } catch { /* storage unavailable */ }
+  }, [cart])
 
 const allCategories = useMemo(() => menu?.categories || [], [menu])
   const categories = useMemo(() => {
@@ -111,7 +118,6 @@ const allCategories = useMemo(() => menu?.categories || [], [menu])
     return allItems.filter((item) => item.name.toLowerCase().includes(q))
   }, [allItems, search])
 
-  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0)
   const count = cart.reduce((sum, item) => sum + item.quantity, 0)
 
   const add = (product) => {
@@ -122,7 +128,6 @@ const allCategories = useMemo(() => menu?.categories || [], [menu])
     })
     setCartNotice(product.name + " " + t("added to cart"))
   }
-  const change = (id, delta) => setCart((current) => current.map((item) => item.productId === id ? { ...item, quantity: item.quantity + delta } : item).filter((item) => item.quantity > 0))
   const proceed = () => {
     sessionStorage.setItem('waiter_cart', JSON.stringify(cart))
     // The waiter chooses the table (or Walk-in) on the cart page.
@@ -264,43 +269,6 @@ const allCategories = useMemo(() => menu?.categories || [], [menu])
           </button>
         </div>
 
-        {cartOpen && <aside className="waiter-order-cart p-5 border border-slate-200 bg-white">
-          <div className="flex justify-between border-b pb-4">
-            <h2 className="font-bold text-lg">{t("Your Order (")}{count})</h2>
-            <button onClick={() => setCart([])} className="text-red-600 text-sm">{t("Clear All")}</button>
-          </div>
-          {cart.length === 0 ? (
-            <p className="text-center text-slate-500 py-10">{t("No items added yet.")}</p>
-          ) : (
-            <>
-              <div className="divide-y">
-                {cart.map((item) => (
-                  <div key={item.productId} className="py-4 flex gap-2">
-                    <div className="flex-1">
-                      <strong>{item.name}</strong>
-                      <p className="text-sm">{money(item.price)}</p>
-                      <span className="border rounded inline-flex gap-3 items-center px-2 mt-2">
-                        <button aria-label={t('Decrease quantity')} onClick={() => change(item.productId, -1)} className="px-1 font-bold">-</button>
-                        {item.quantity}
-                        <button aria-label={t('Increase quantity')} onClick={() => change(item.productId, 1)} className="px-1 font-bold">+</button>
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <button aria-label={t('Remove item')} onClick={() => change(item.productId, -item.quantity)} className="text-sm font-semibold text-red-600 hover:underline">{t('Remove')}</button>
-                      <p className="font-bold mt-5">{money(item.price * item.quantity)}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <div className="border-t pt-4 mt-3">
-                <div className="flex justify-between"><span>{t("Subtotal")}</span><span>{money(total)}</span></div>
-                <div className="flex justify-between text-xl font-extrabold mt-3"><span>{t("Total")}</span><span className="text-amber-600">{money(total)}</span></div>
-                <button disabled={!cart.length} onClick={proceed} className="w-full mt-5 bg-gradient-to-r from-amber-500 to-orange-600 text-white py-3 rounded-lg font-bold disabled:opacity-50 flex justify-center gap-2">
-                  {t("View Cart & Place Order")}</button>
-              </div>
-            </>
-          )}
-        </aside>}
       </div>
       <p className="mt-4 text-sm text-slate-500">{t("Waiter:")}{' '}{user?.name || t("Waiter")}{' '}{t("· Orders are sent to the system operator, who routes food to the kitchen and drinks to the bar.")}</p>
     </div>

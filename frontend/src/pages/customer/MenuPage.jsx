@@ -22,11 +22,10 @@ export default function MenuPage() {
   const { t } = usePreferences()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
-  const { menu, menuLoading, menuError, loadMenu, addToCart, cart, updateQuantity, removeFromCart, getCartTotal, getCartCount, tableNumber, currentOrder, setCurrentOrder, setDeferredOrder, resetSession, businessId: ctxBusinessId } = useCustomer()
+  const { menu, menuLoading, menuError, loadMenu, addToCart, cart, updateQuantity, getCartCount, tableNumber, currentOrder, setCurrentOrder, setDeferredOrder, resetSession, businessId: ctxBusinessId } = useCustomer()
   const [selectedSection, setSelectedSection] = useState(null)
   const [selectedCategory, setSelectedCategory] = useState(null)
   const [search, setSearch] = useState('')
-  const [cartOpen, setCartOpen] = useState(false)
   const [cartNotice, setCartNotice] = useState('')
 
   const { user } = useAuth()
@@ -182,48 +181,6 @@ export default function MenuPage() {
         </div>
       </section>
     )}
-
-    {cartOpen && <section id="customer-cart-panel" className="customer-cart-panel w-full border-b border-slate-200 px-4 py-4 md:px-8" aria-label={t("Your cart")}>
-      <div className="mx-auto w-full max-w-screen-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-xl font-extrabold">{' '}{t("My Cart")}{' '}<span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-sm text-amber-800">{getCartCount()}</span></h2>
-            <p className="mt-1 text-sm text-slate-600">{t("Your selected items stay here while you browse.")}</p>
-          </div>
-          <div className="flex items-center gap-3">
-            {cart.length > 0 && <button type="button" onClick={() => cart.forEach((item) => removeFromCart(item.productId))} className="text-sm font-semibold text-slate-500 hover:text-red-600">{t("Clear cart")}</button>}
-            <strong className="text-lg">{money(getCartTotal())}</strong>
-            <button
-              type="button"
-              disabled={cart.length === 0}
-              onClick={() => navigate('/cart')}
-              className="rounded-lg bg-gradient-to-r from-amber-500 to-orange-600 px-5 py-3 font-bold text-white shadow-sm disabled:cursor-not-allowed disabled:opacity-50"
-            >{t("Continue")}</button>
-          </div>
-        </div>
-        {cart.length === 0 ? (
-          <p className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-sm text-slate-500">{t("Your cart is empty. Add items from the menu below.")}</p>
-        ) : (
-          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-            {cart.map((item) => (
-              <div key={item.productId} className="flex min-w-0 items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
-                {item.imageUrl ? <img src={item.imageUrl} alt="" className="h-12 w-12 rounded-md object-cover" /> : null}
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{item.name}</p>
-                  <p className="text-sm text-slate-500">{money(item.price * item.quantity)}</p>
-                </div>
-                <div className="flex items-center gap-2 rounded-md border px-2 py-1">
-                  <button type="button" aria-label={`${t('Remove one')} ${item.name}`} onClick={() => updateQuantity(item.productId, item.quantity - 1)} className="px-1 font-bold">-</button>
-                  <span className="min-w-4 text-center text-sm font-semibold">{item.quantity}</span>
-                  <button type="button" aria-label={`${t('Add one')} ${item.name}`} onClick={() => updateQuantity(item.productId, item.quantity + 1)} className="px-1 font-bold">+</button>
-                </div>
-                <button type="button" aria-label={`${t('Remove')} ${item.name}`} onClick={() => removeFromCart(item.productId)} className="text-sm font-semibold text-red-600 hover:underline">{t("Remove")}</button>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </section>}
 
     <main className="customer-store-main w-full min-h-[calc(100vh-180px)]">
       {search ? null : selectedCategory ? (
