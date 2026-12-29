@@ -51,25 +51,23 @@ export default function Overview() {
     }
   }
 
-  // The owner's eight cards (their sketch, in its order). All money figures come from the same paid
-  // orders (backend financialSummaryService), so they agree: cash + mobile money + Airtel money
-  // (+ card, other) = sales before refunds; Total Sales = that minus refunds; VAT is the 18% inside
-  // Total Sales; Gross Profit = Total Sales without VAT, minus the cost of the items sold.
-  const refunds = Number(summary?.refunds) || 0
+  // The owner's eight cards (their sketch, in its order): label and amount only. All money figures
+  // come from the same paid orders (backend financialSummaryService), so they agree: cash + mobile
+  // money + Airtel money (+ card, other) = sales before refunds; Total Sales = that minus refunds.
   const cardSales = Number(summary?.cardSales) || 0
   const otherSales = Number(summary?.otherSales) || 0
   const kpis = [
-    { label: 'Total Sales', value: summary?.totalSales, hint: refunds > 0 ? `${t('Paid orders')} ${fmt(summary?.grossSales)} − ${t('refunds')} ${fmt(refunds)}` : t('Paid orders, VAT included') },
-    { label: 'Gross Profit', value: summary?.grossProfit, hint: `${t('Sales without VAT')} ${fmt(summary?.netSales)} − ${t('cost of items')} ${fmt(summary?.costOfGoods)}` },
-    { label: 'Total VAT', value: summary?.vatDue, hint: t('The 18% VAT inside Total Sales') },
-    { label: 'Cash', value: summary?.cashSales, hint: t('Paid in cash') },
-    { label: 'Mobile money', value: summary?.mtnMoneySales, hint: t('Paid with MTN MoMo') },
-    { label: 'Airtel money', value: summary?.airtelMoneySales, hint: t('Paid with Airtel Money') },
-    { label: 'Unpaid orders', value: summary?.unpaidOrderValue, hint: t('Placed orders awaiting payment') },
-    { label: 'Cancelled / returned items', value: summary?.cancelledReturnedValue, hint: `${t('Cancelled orders')} ${fmt(summary?.cancelledOrderValue)} + ${t('returned items')} ${fmt(summary?.returnedItemsValue)}` },
+    { label: 'Total Sales', value: summary?.totalSales },
+    { label: 'Gross Profit', value: summary?.grossProfit },
+    { label: 'Total VAT', value: summary?.vatDue },
+    { label: 'Cash', value: summary?.cashSales },
+    { label: 'Mobile money', value: summary?.mtnMoneySales },
+    { label: 'Airtel money', value: summary?.airtelMoneySales },
+    { label: 'Unpaid orders', value: summary?.unpaidOrderValue },
+    { label: 'Cancelled / returned items', value: summary?.cancelledReturnedValue },
     // Only when there are some, so the payment cards still add up to the paid orders.
-    ...(cardSales > 0 ? [{ label: 'Card', value: cardSales, hint: t('Paid by card (POS)') }] : []),
-    ...(otherSales > 0 ? [{ label: 'Other payments', value: otherSales, hint: t('Paid orders without a recorded method') }] : []),
+    ...(cardSales > 0 ? [{ label: 'Card', value: cardSales }] : []),
+    ...(otherSales > 0 ? [{ label: 'Other payments', value: otherSales }] : []),
   ]
   const when = (iso) => {
     if (!iso) return ''
@@ -111,7 +109,6 @@ export default function Overview() {
           <button type="button" key={k.label} onClick={() => navigate('/owner/revenue')} className="w-full min-w-0 text-left bg-white border border-slate-200 rounded-xl p-4 sm:p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-indigo-500">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">{t(k.label)}</p>
             <p className="text-xl sm:text-2xl font-black text-slate-900 mt-1 break-words">{fmt(k.value)} <span className="text-xs font-semibold text-slate-400">RWF</span></p>
-            <p className="text-xs text-slate-400 mt-1">{k.hint}</p>
           </button>
         ))}
       </div>
