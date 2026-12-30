@@ -72,6 +72,7 @@ const entries = [
   ["Approve & send", "Emeza kandi wohereze", "Approuver et envoyer"],
   ["Approve payrolls", "Emeza imishahara", "Approuver les paies"],
   ["Approve refunds", "Emeza gusubiza amafaranga", "Approuver les remboursements"],
+  ["Approve Refunds", "Kwemeza gusubiza amafaranga", "Approuver les remboursements"],
   ["Approve transfers", "Emeza ihererekanya", "Approuver les transferts"],
   ["Approve withdrawals", "Emeza kubikuza", "Approuver les retraits"],
   ["Approved", "Byemejwe", "Approuvé"],

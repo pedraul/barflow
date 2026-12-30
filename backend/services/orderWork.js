@@ -202,6 +202,7 @@ export function paymentMethodSql(alias = 'o') {
   return `COALESCE((SELECT p.method::text FROM payments p
             WHERE p.order_id = ${alias}.id
               AND COALESCE(p.provider_status, 'PENDING') NOT IN ('FAILED', 'TF', 'CANCELLED')
+              AND COALESCE(p.reference, '') NOT LIKE 'REFUND-%'
             ORDER BY (p.paid_at IS NULL), p.paid_at DESC
             LIMIT 1), ${alias}.payment_method::text)`
 }

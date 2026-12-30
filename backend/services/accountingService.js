@@ -9,7 +9,12 @@ import {
   SALARY_PAID_SQL,
   TRANSFER_SENT_SQL,
   REFUND_APPROVED_SQL,
+  REFUND_DATE_SQL,
+  REFUND_MOBILE_MONEY_SQL,
 } from './financialSummaryService.js'
+
+// Payment rows the old refund payout code saved with a REFUND- reference: money that went out, not in.
+const NOT_REFUND_PAYMENT = (alias) => `COALESCE(${alias}.reference, '') NOT LIKE 'REFUND-%'`
 
 // ---------------------------------------------------------------- periods
 
@@ -49,7 +54,7 @@ const scoped = (alias, dateExpr) =>
 
 export const ORDER_METHOD_SQL = `LOWER(COALESCE(
     NULLIF(BTRIM(o.payment_method), ''),
-    (SELECT pay.method::text FROM payments pay WHERE pay.order_id = o.id ORDER BY pay.paid_at DESC NULLS LAST LIMIT 1),
+    (SELECT pay.method::text FROM payments pay WHERE pay.order_id = o.id AND ${NOT_REFUND_PAYMENT('pay')} ORDER BY pay.paid_at DESC NULLS LAST LIMIT 1),
     'cash'))`
 
 const TABLE_TEXT_SQL = `CASE WHEN o.table_number IS NOT NULL THEN 'Table ' || o.table_number
@@ -91,7 +96,12 @@ export async function getBalances(businessId, branchId, asOf = null) {
        FROM orders o WHERE ${scoped('o', 'o.created_at')} AND ${PAID_ORDER_SQL}`,
       params
     ),
-    query(`SELECT COALESCE(SUM(r.amount), 0) AS total FROM refunds r WHERE ${scoped('r', 'r.created_at')} AND ${REFUND_APPROVED_SQL}`, params),
+    query(
+      `SELECT COALESCE(SUM(r.amount) FILTER (WHERE NOT ${REFUND_MOBILE_MONEY_SQL}), 0) AS cash,
+              COALESCE(SUM(r.amount) FILTER (WHERE ${REFUND_MOBILE_MONEY_SQL}), 0) AS other
+       FROM refunds r WHERE ${scoped('r', REFUND_DATE_SQL)} AND ${REFUND_APPROVED_SQL}`,
+      params
+    ),
     query(
       `SELECT COALESCE(SUM(COALESCE(NULLIF(s.net_amount, 0), s.amount)), 0) AS total
        FROM salary_payments s WHERE ${scoped('s', 'COALESCE(s.paid_at, s.created_at)')} AND ${SALARY_PAID_SQL}`,
@@ -118,8 +128,10 @@ export async function getBalances(businessId, branchId, asOf = null) {
       params
     ),
   ])
-  const cashInHand = num(sales.rows[0].cash) - num(refunds.rows[0].total) + num(adjustments.rows[0].cash) - num(expenses.rows[0].cash)
+  // Cash refunds come out of the till; MoMo / Airtel refunds out of the mobile money balance.
+  const cashInHand = num(sales.rows[0].cash) - num(refunds.rows[0].cash) + num(adjustments.rows[0].cash) - num(expenses.rows[0].cash)
   const bankBalance = num(sales.rows[0].other)
+    - num(refunds.rows[0].other)
     - num(salaries.rows[0].total)
     - num(transfers.rows[0].total)
     - num(withdrawals.rows[0].total)
@@ -143,7 +155,7 @@ export async function getCashFlowSeries(businessId, branchId, period) {
       [iso(start), iso(end)]
     ),
     query(`SELECT ${key('o.created_at')} AS k, SUM(o.total_amount) AS v FROM orders o WHERE ${scoped('o', 'o.created_at')} AND ${PAID_ORDER_SQL} GROUP BY 1`, params),
-    query(`SELECT ${key('r.created_at')} AS k, SUM(r.amount) AS v FROM refunds r WHERE ${scoped('r', 'r.created_at')} AND ${REFUND_APPROVED_SQL} GROUP BY 1`, params),
+    query(`SELECT ${key(REFUND_DATE_SQL)} AS k, SUM(r.amount) AS v FROM refunds r WHERE ${scoped('r', REFUND_DATE_SQL)} AND ${REFUND_APPROVED_SQL} GROUP BY 1`, params),
     query(
       `SELECT ${key('o.created_at')} AS k, SUM(oi.quantity * COALESCE(p.cost_price, 0)) AS v
        FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id
@@ -175,10 +187,10 @@ export async function getRecentTransactions(businessId, branchId, limit = 8) {
               ${TABLE_TEXT_SQL} || COALESCE(' · ' || o.order_number, '') AS description,
               p.method::text AS method, p.amount AS amount, 'Received' AS status
        FROM payments p LEFT JOIN orders o ON o.id = p.order_id
-       WHERE p.business_id = $1 AND ($2::uuid IS NULL OR p.branch_id = $2::uuid)
+       WHERE p.business_id = $1 AND ($2::uuid IS NULL OR p.branch_id = $2::uuid) AND ${NOT_REFUND_PAYMENT('p')}
        UNION ALL
-       SELECT r.id::text, 'refund', r.created_at, COALESCE(NULLIF(r.reason, ''), 'Customer refund'),
-              NULL, -r.amount, r.status::text
+       SELECT r.id::text, 'refund', ${REFUND_DATE_SQL}, COALESCE(NULLIF(r.reason, ''), 'Customer refund'),
+              r.payout_method::text, -r.amount, r.status::text
        FROM refunds r WHERE r.business_id = $1 AND ($2::uuid IS NULL OR r.branch_id = $2::uuid)
        UNION ALL
        SELECT s.id::text, 'salary', COALESCE(s.paid_at, s.created_at), 'Salary · ' || COALESCE(s.name, ''),
@@ -320,11 +332,11 @@ async function getSystemEntries(businessId, branchId) {
       `SELECT p.id, COALESCE(p.paid_at, o.created_at) AS date, p.method::text AS method, p.amount, p.reference,
               o.order_number, ${TABLE_TEXT_SQL} AS table_text
        FROM payments p LEFT JOIN orders o ON o.id = p.order_id
-       WHERE ${scope('p')}`,
+       WHERE ${scope('p')} AND ${NOT_REFUND_PAYMENT('p')}`,
       params
     ),
     query(
-      `SELECT r.id, r.created_at AS date, r.amount, r.reason, o.order_number
+      `SELECT r.id, ${REFUND_DATE_SQL} AS date, r.amount, r.reason, o.order_number
        FROM refunds r LEFT JOIN orders o ON o.id = r.order_id
        WHERE ${scope('r')} AND ${REFUND_APPROVED_SQL}`,
       params
@@ -728,7 +740,7 @@ export async function buildReportData(category, scope, { from = null, to = null 
       const { rows: data } = await query(
         `SELECT o.order_number, ${TABLE_TEXT_SQL} AS table_text, p.method::text AS method, p.amount, p.reference, p.paid_at
          FROM payments p LEFT JOIN orders o ON o.id = p.order_id
-         WHERE ${scoped('p', 'COALESCE(p.paid_at, o.created_at)')}
+         WHERE ${scoped('p', 'COALESCE(p.paid_at, o.created_at)')} AND ${NOT_REFUND_PAYMENT('p')}
          ORDER BY p.paid_at DESC NULLS LAST`,
         params
       )
@@ -739,9 +751,9 @@ export async function buildReportData(category, scope, { from = null, to = null 
     }
     case 'refunds': {
       const { rows: data } = await query(
-        `SELECT o.order_number, r.amount, r.reason, r.status, r.created_at
+        `SELECT o.order_number, r.amount, r.reason, r.status, ${REFUND_DATE_SQL} AS created_at
          FROM refunds r LEFT JOIN orders o ON o.id = r.order_id
-         WHERE ${scoped('r', 'r.created_at')} ORDER BY r.created_at DESC`,
+         WHERE ${scoped('r', REFUND_DATE_SQL)} ORDER BY 5 DESC`,
         params
       )
       columns = ['Order', 'Amount', 'Reason', 'Status', 'Date']

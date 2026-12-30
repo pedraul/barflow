@@ -11,6 +11,10 @@ export const PAID_ORDER_SQL = `(LOWER(BTRIM(o.status::text)) = 'paid' OR EXISTS 
 export const SALARY_PAID_SQL = `LOWER(BTRIM(COALESCE(s.status, ''))) IN ('paid', 'approved', 'completed')`
 export const TRANSFER_SENT_SQL = `LOWER(BTRIM(COALESCE(t.status, ''))) IN ('approved', 'completed')`
 export const REFUND_APPROVED_SQL = `LOWER(BTRIM(COALESCE(r.status::text, ''))) = 'approved'`
+// A refund counts on the day its payout was sent (approved_at), not the day it was requested.
+export const REFUND_DATE_SQL = 'COALESCE(r.approved_at, r.created_at)'
+// Refunds paid back through mobile money leave the MoMo / Airtel account, not the cash till.
+export const REFUND_MOBILE_MONEY_SQL = `LOWER(COALESCE(r.payout_method::text, '')) IN ('mtn_momo', 'airtel_money')`
 
 // $1 business, $2 branch (or null = all branches), $3 from, $4 to (null = open).
 const scoped = (alias, dateExpr) =>
@@ -71,7 +75,7 @@ export async function getFinancialSummary(businessId, branchId = null, { from = 
     safe(query(
       `SELECT COALESCE(SUM(r.amount), 0) AS refunds
        FROM refunds r
-       WHERE ${scoped('r', 'r.created_at')} AND ${REFUND_APPROVED_SQL}`,
+       WHERE ${scoped('r', REFUND_DATE_SQL)} AND ${REFUND_APPROVED_SQL}`,
       params
     )),
     safe(query(
