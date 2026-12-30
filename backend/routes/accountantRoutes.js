@@ -616,6 +616,7 @@ router.get('/payments', ...accountantOnly, async (req, res) => {
        FROM payments p
        LEFT JOIN orders o ON o.id = p.order_id
        WHERE p.business_id = $1 AND ($2::uuid IS NULL OR p.branch_id = $2::uuid)
+         AND COALESCE(p.reference, '') NOT LIKE 'REFUND-%'
        ORDER BY p.paid_at DESC NULLS LAST`,
       [businessId, branchId || null]
     )
@@ -763,7 +764,8 @@ router.get('/reports', ...accountantOnly, async (req, res) => {
     const scope = [businessId, branchId || null]
     const { rows: paymentRows } = await query(
       `SELECT COUNT(*) AS payments, COALESCE(SUM(amount), 0) AS total_payments
-       FROM payments WHERE business_id = $1 AND ($2::uuid IS NULL OR branch_id = $2::uuid)`,
+       FROM payments WHERE business_id = $1 AND ($2::uuid IS NULL OR branch_id = $2::uuid)
+         AND COALESCE(reference, '') NOT LIKE 'REFUND-%'`,
       scope
     )
     const { rows: refundRows } = await query(

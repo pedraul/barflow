@@ -468,7 +468,7 @@ router.get('/dashboard', authMiddleware, async (req, res) => {
       [scope.businessId, scope.branchId]
     )
     const todayRefunds = await query(
-      `SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE status = 'approved' AND created_at::date = CURRENT_DATE AND business_id = $1 AND ($2::uuid IS NULL OR branch_id = $2)`,
+      `SELECT COALESCE(SUM(amount), 0) AS total FROM refunds WHERE status = 'approved' AND COALESCE(approved_at, created_at)::date = CURRENT_DATE AND business_id = $1 AND ($2::uuid IS NULL OR branch_id = $2)`,
       [scope.businessId, scope.branchId]
     )
     const totalOrders = await query(

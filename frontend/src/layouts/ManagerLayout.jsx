@@ -29,6 +29,7 @@ const MANAGER_LINKS = [
   { section: 'Finance', items: [
     { path: '/manager/transfer/transfers', label: 'Approve Transfers', icon: <CheckCircle2 size={18} /> },
     { path: '/manager/withdrawals', label: 'Approve Withdrawals', icon: <Wallet size={18} /> },
+    { path: '/manager/transfer/approve-refunds', label: 'Approve Refunds', icon: <CheckCircle2 size={18} /> },
     { path: '/manager/transfer/refunds', label: 'Refunds', icon: <FileText size={18} /> },
     { path: '/manager/transfer/payrolls', label: 'Payrolls', icon: <FileText size={18} /> },
   ]},

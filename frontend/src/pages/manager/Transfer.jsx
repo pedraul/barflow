@@ -4,7 +4,7 @@ import { usePreferences } from '../../context/PreferencesContext'
 
 const CARDS = [
   { to: '/manager/transfer/transfers', title: 'Approve transfers', desc: 'Review and approve outgoing transfers.' },
-  { to: '/manager/transfer/refunds', title: 'Approve refunds', desc: 'Review and approve refund requests.' },
+  { to: '/manager/transfer/approve-refunds', title: 'Approve refunds', desc: 'Review and approve refund requests.' },
   { to: '/manager/transfer/payrolls', title: 'Approve payrolls', desc: 'Review and approve salary payouts.' },
 ]
 

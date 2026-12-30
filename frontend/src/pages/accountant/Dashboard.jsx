@@ -281,8 +281,8 @@ export default function AccountantDashboard() {
           <KpiCard t={t} label="VAT Total" value={data.vatTotal} change={changes.vatTotal} previousLabel={previousLabel} onClick={() => navigate('/accountant/taxes')} />
           <KpiCard t={t} label="Total Expenses" hint="Cost of stock sold, salaries paid, transfers sent and other expenses" value={data.expenses} change={changes.expenses} previousLabel={previousLabel} goodWhenUp={false} onClick={() => navigate('/accountant/reports?category=expenses')} />
           <KpiCard t={t} label="Net Profit" value={data.profit} change={changes.profit} previousLabel={previousLabel} onClick={() => navigate('/accountant/profit')} />
-          <KpiCard t={t} label="Cash in Hand" hint="Cash sales minus refunds and cash adjustments (all time)" value={data.cashInHand} change={changes.cashInHand} previousLabel={previousLabel && 'since the start of the period'} onClick={() => navigate('/accountant/reconciliations?account=Cash%20Till')} />
-          <KpiCard t={t} label="Bank & Mobile Money" hint="Mobile money and card sales minus salaries, transfers and withdrawals paid out (all time)" value={data.bankBalance} change={changes.bankBalance} previousLabel={previousLabel && 'since the start of the period'} onClick={() => navigate('/accountant/payments')} />
+          <KpiCard t={t} label="Cash in Hand" hint="Cash sales minus cash refunds, cash expenses and cash adjustments (all time)" value={data.cashInHand} change={changes.cashInHand} previousLabel={previousLabel && 'since the start of the period'} onClick={() => navigate('/accountant/reconciliations?account=Cash%20Till')} />
+          <KpiCard t={t} label="Bank & Mobile Money" hint="Mobile money and card sales minus mobile money refunds, salaries, transfers and withdrawals paid out (all time)" value={data.bankBalance} change={changes.bankBalance} previousLabel={previousLabel && 'since the start of the period'} onClick={() => navigate('/accountant/payments')} />
           <KpiCard t={t} label="Refunds" value={data.refunds} previousLabel="" onClick={() => navigate('/accountant/refunds')} />
         </div>
 

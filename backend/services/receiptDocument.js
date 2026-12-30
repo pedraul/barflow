@@ -54,6 +54,7 @@ export async function buildReceiptDocument(orderId, { withHistory = false } = {}
        FROM payments p
        LEFT JOIN users receiver ON receiver.id = p.received_by
        WHERE p.order_id = $1 AND p.paid_at IS NOT NULL
+         AND COALESCE(p.reference, '') NOT LIKE 'REFUND-%'
        ORDER BY p.paid_at DESC
        LIMIT 1`,
       [orderId]

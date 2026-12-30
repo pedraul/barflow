@@ -413,6 +413,16 @@ export default function AppRoutes() {
         }
       />
       <Route
+        path="/manager/transfer/approve-refunds"
+        element={
+          <ProtectedRoute checkSubscription allow={['Manager']}>
+            <ManagerLayout>
+              <ApproveRefunds />
+            </ManagerLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/manager/transfer/payrolls"
         element={
           <ProtectedRoute checkSubscription allow={['Manager', 'Owner']}>

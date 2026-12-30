@@ -1384,6 +1384,7 @@ export async function getRevenueLogs(req, res) {
         SELECT p.method::text AS method, p.paid_at
         FROM payments p
         WHERE p.order_id = o.id AND p.paid_at IS NOT NULL
+          AND COALESCE(p.reference, '') NOT LIKE 'REFUND-%'
         ORDER BY p.paid_at DESC
         LIMIT 1
       ) pay ON TRUE

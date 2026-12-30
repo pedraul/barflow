@@ -11,7 +11,9 @@ const router = Router()
 router.get('/', authMiddleware, async (req, res) => {
   try {
     const scope = await getBranchContext(req, { requestedBranchId: req.query.branchId, allowOwnerAll: true })
-    const branchFilter = scope.branchId ? 'WHERE p.business_id = $1 AND p.branch_id = $2' : 'WHERE p.business_id = $1'
+    // REFUND- rows were saved by the old refund payout code: money that went out, not a payment.
+    const branchFilter = (scope.branchId ? 'WHERE p.business_id = $1 AND p.branch_id = $2' : 'WHERE p.business_id = $1')
+      + " AND COALESCE(p.reference, '') NOT LIKE 'REFUND-%'"
     const params = scope.branchId ? [scope.businessId, scope.branchId] : [scope.businessId]
     const { rows } = await query(
       `SELECT p.id, p.order_id, p.method, p.amount, p.reference, p.paid_at

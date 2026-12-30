@@ -147,10 +147,16 @@ export async function initiateOutboundPayout({ type, payoutId, businessId, branc
   return payoutResult(rows[0] || claimed[0])
 }
 
+/**
+ * Asks MTN MoMo / Airtel Money how a payout in 'processing' went and saves the answer.
+ * `changed` is true when this call moved the payout out of 'processing' (completed or failed).
+ * A completed refund lives only in the refunds table: no payment row is written for it, because
+ * the payments table holds money received.
+ */
 export async function checkOutboundPayoutStatus({ type, payoutId, businessId, branchId }) {
   const config = payoutTable(type)
   const { rows } = await query(
-    `SELECT id, ${type === 'refund' ? 'order_id, ' : ''}business_id, branch_id, ${config.phoneColumn} AS phone, amount,
+    `SELECT id, business_id, branch_id, ${config.phoneColumn} AS phone, amount,
             ${config.providerColumn} AS payout_method, status, payout_reference,
             provider_txn_id, provider_status
      FROM ${config.table}
@@ -159,12 +165,7 @@ export async function checkOutboundPayoutStatus({ type, payoutId, businessId, br
   )
   const payout = rows[0]
   if (!payout) throw new Error(`${payoutName(type)} not found.`)
-  if (payout.status !== 'processing') {
-    if (type === 'refund' && payout.status === 'approved' && payout.payout_reference) {
-      await recordCompletedRefundPayout(payout)
-    }
-    return payoutResult(payout)
-  }
+  if (payout.status !== 'processing') return { ...payoutResult(payout), changed: false }
 
   const result = await getMobileMoneyPayoutStatus({
     method: payout.payout_method,
@@ -172,27 +173,16 @@ export async function checkOutboundPayoutStatus({ type, payoutId, businessId, br
     provider_txn_id: payout.provider_txn_id,
     amount: payout.amount,
   })
-  const successfulStatus = config.completedStatus
-  if (result.status === 'completed') {
-    const completedFields = type === 'refund' ? 'id, order_id, business_id, branch_id, amount' : 'id'
-    const { rows: completed } = await query(
-      `UPDATE ${config.table}
-       SET status = $2, provider_status = $3, provider_payload = $4
-       WHERE id = $1 AND status = 'processing'
-       RETURNING ${completedFields}`,
-      [payoutId, successfulStatus, result.providerStatus, JSON.stringify(result.payload || {})]
-    )
-    if (type === 'refund' && completed.length) await recordCompletedRefundPayout(completed[0])
-  } else {
-    const status = result.status === 'failed' ? 'failed' : 'processing'
-    await query(
-      `UPDATE ${config.table}
-       SET status = $2, provider_status = $3, provider_payload = $4
-       WHERE id = $1 AND status = 'processing'
-       RETURNING id`,
-      [payoutId, status, result.providerStatus, JSON.stringify(result.payload || {})]
-    )
-  }
+  const newStatus = result.status === 'completed'
+    ? config.completedStatus
+    : result.status === 'failed' ? 'failed' : 'processing'
+  const { rows: saved } = await query(
+    `UPDATE ${config.table}
+     SET status = $2, provider_status = $3, provider_payload = $4
+     WHERE id = $1 AND status = 'processing'
+     RETURNING id`,
+    [payoutId, newStatus, result.providerStatus, JSON.stringify(result.payload || {})]
+  )
 
   const { rows: updated } = await query(
     `SELECT id, status, ${config.providerColumn} AS payout_method,
@@ -201,16 +191,5 @@ export async function checkOutboundPayoutStatus({ type, payoutId, businessId, br
      WHERE id = $1 AND business_id = $2 AND ($3::uuid IS NULL OR branch_id = $3)`,
     [payoutId, businessId, branchId]
   )
-  return payoutResult(updated[0])
-}
-
-async function recordCompletedRefundPayout(refund) {
-  const paymentReference = `REFUND-${refund.id}`
-  await query(
-    `INSERT INTO payments (order_id, business_id, branch_id, received_by, method, amount, reference, paid_at)
-     SELECT $1, $2, $3, NULL, 'pos', $4, $5, NOW()
-     WHERE NOT EXISTS (SELECT 1 FROM payments WHERE reference = $5)
-     RETURNING id`,
-    [refund.order_id, refund.business_id, refund.branch_id, refund.amount, paymentReference]
-  )
+  return { ...payoutResult(updated[0]), changed: saved.length > 0 && newStatus !== 'processing' }
 }

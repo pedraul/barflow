@@ -10,6 +10,7 @@ import { isTransactionEncryptionConfigured } from './utils/transactionCrypto.js'
 import { migrate, ensureBaseSchema } from './migrations/run.js'
 import { seed, warnAboutDemoPasswords } from './seeders/seed.js'
 import { announceChanges, startSharedLiveChannel } from './services/liveUpdates.js'
+import { startPayoutStatusChecks } from './services/payoutStatusChecks.js'
 import { activityLogger } from './middleware/activityLog.js'
 import { repairProductImages } from './utils/productImage.js'
 import { query } from './config/database.js'
@@ -119,6 +120,10 @@ async function start() {
 
     // Several backend copies: share live updates through PostgreSQL (LIVE_UPDATES_CHANNEL).
     startSharedLiveChannel()
+
+    // Approved mobile-money payouts (refunds, transfers, withdrawals): ask MTN / Airtel for the
+    // result every few minutes, so confirmed payouts count without pressing "Check payout status".
+    startPayoutStatusChecks()
 
     // Says in the log whether password-reset and 2FA emails can be sent.
     checkMail().catch(() => {})
